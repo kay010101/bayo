@@ -40,6 +40,8 @@ export type Store = {
   languages: string[];
   default_lang: string;
   allow_dark: boolean;
+  telegram_chat_id: string | null;
+  telegram_link_code: string | null;
   created_at: Date;
 };
 
@@ -57,6 +59,7 @@ export type Product = {
   images: string[];
   is_visible: boolean;
   sort: number;
+  stock: number | null;
   created_at: Date;
 };
 
@@ -86,6 +89,10 @@ export type Order = {
   payment_status: "unpaid" | "pending" | "paid" | "failed";
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   wayl_url: string | null;
+  discount: number;
+  coupon_code: string | null;
+  flagged: boolean;
+  landmark: string;
   created_at: Date;
 };
 

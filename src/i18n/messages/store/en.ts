@@ -117,6 +117,12 @@ const en: typeof ar = {
     note: "Note: {v}",
   },
   api: {
+    blocked: "We can't take orders from this number. Message the store on WhatsApp",
+    couponInvalid: "That discount code isn't valid",
+    couponExpired: "That discount code has expired",
+    couponUsedUp: "That discount code has been used up",
+    couponMin: "This code works on orders of {min} or more",
+    outOfStock: "Only {left} left of “{product}”",
     notFound: "Store not found",
     paused: "This store is closed for now. Message the store on WhatsApp",
     name: "Enter your name",

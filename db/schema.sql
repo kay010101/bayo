@@ -157,3 +157,57 @@ create table if not exists image_variants (
   data bytea not null,
   primary key (image_id, w)
 );
+
+-- ---------------------------------------------------------------------------------
+-- Wave 3: stock, coupons, fake-order blocklist, order timeline, Telegram alerts
+-- ---------------------------------------------------------------------------------
+alter table products add column if not exists stock int;                    -- null = not tracked (unlimited)
+alter table orders add column if not exists discount int not null default 0;
+alter table orders add column if not exists coupon_code text;
+alter table orders add column if not exists flagged boolean not null default false;   -- merchant marked it fake
+alter table orders add column if not exists landmark text not null default '';        -- أقرب نقطة دالة
+alter table stores add column if not exists telegram_chat_id text;
+alter table stores add column if not exists telegram_link_code text;
+
+create table if not exists coupons (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  code text not null,
+  kind text not null check (kind in ('percent', 'fixed')),
+  value int not null check (value > 0),
+  min_subtotal int not null default 0,
+  max_uses int,
+  used int not null default 0,
+  expires_at timestamptz,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (store_id, code)
+);
+
+create table if not exists blocked_phones (
+  store_id uuid not null references stores(id) on delete cascade,
+  phone text not null,
+  reason text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (store_id, phone)
+);
+
+create table if not exists order_events (
+  id bigserial primary key,
+  order_id uuid not null references orders(id) on delete cascade,
+  status text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists order_events_idx on order_events(order_id, created_at);
+
+-- Every status change (and the first "new") lands in the timeline automatically.
+create or replace function log_order_status() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' or new.status is distinct from old.status then
+    insert into order_events (order_id, status) values (new.id, new.status);
+  end if;
+  return new;
+end $$;
+drop trigger if exists orders_status_log on orders;
+create trigger orders_status_log after insert or update of status on orders
+  for each row execute function log_order_status();

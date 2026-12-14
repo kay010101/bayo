@@ -119,6 +119,12 @@ const ar = {
   },
   /** Errors from the order API, shown under the checkout form. */
   api: {
+    blocked: "ما نگدر نستلم طلب من هذا الرقم. راسل المتجر على الواتساب",
+    couponInvalid: "كود الخصم غلط",
+    couponExpired: "كود الخصم منتهي",
+    couponUsedUp: "كود الخصم خلص استخدامه",
+    couponMin: "كود الخصم يشتغل على طلب من {min} وفوگ",
+    outOfStock: "«{product}» باقي منه {left} بس",
     notFound: "المتجر مو موجود",
     paused: "المتجر متوقف مؤقتاً. راسله على الواتساب",
     name: "اكتب اسمك",

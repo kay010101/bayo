@@ -1,13 +1,17 @@
 import { createHmac } from "node:crypto";
 import { customAlphabet } from "nanoid";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
-import { f } from "@/i18n/format";
+import { f, money, num } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
 import { storeAccess } from "@/lib/platform";
 import { appSecret, decryptSecret } from "@/lib/auth";
 import { getStoreBySlug, isUuid, sql, type OrderItem, type Product, type Store } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { createWaylLink } from "@/lib/wayl";
+import { isBlocked } from "@/lib/order-hooks/blocklist";
+import { redeemCoupon } from "@/lib/order-hooks/coupons";
+import { notifyNewOrder } from "@/lib/order-hooks/notify";
+import { reserveStock } from "@/lib/order-hooks/stock";
 
 const REF_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 symbols
 const newRef = customAlphabet(REF_ALPHABET, 6);
@@ -41,6 +45,9 @@ type Body = {
   /** Random id the checkout makes once per attempt; a resubmit with the same nonce returns the same order. */
   nonce?: unknown;
   items?: unknown;
+  /** أقرب نقطة دالة: a landmark near the address. */
+  landmark?: unknown;
+  coupon?: unknown;
 };
 
 /** Trim, drop control characters (Postgres rejects NUL) and cap length. */
@@ -131,6 +138,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const governorate = clean(b.governorate, 40);
   const address = clean(b.address, 300);
   const note = clean(b.note, 300);
+  const landmark = clean(b.landmark, 120);
+  const couponCode = clean(b.coupon, 40);
   const method = b.method === "wayl" ? "wayl" : "cod";
   const nonce = typeof b.nonce === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.nonce) ? b.nonce : null;
 
@@ -140,6 +149,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (address.length < 4) return bad(t.address, "address");
   if (method === "cod" && !store.cod_enabled) return bad(t.codOff);
   if (method === "wayl" && !(store.wayl_enabled && store.wayl_token_enc)) return bad(t.onlineOff);
+  if (await isBlocked(store.id, phone)) return bad(t.blocked, undefined, 403);
 
   // Same checkout submitted twice (double tap, retry after a timeout): hand back the first order.
   const nonceRef = nonce ? refFromNonce(store.id, phone, nonce) : null;
@@ -201,7 +211,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     items.push({ productId: p.id, name: p.name, price: p.price, qty: ri.qty, choices, image: p.images[0] ?? null });
   }
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
-  const total = subtotal + zone.fee;
+  let total = subtotal + zone.fee;
   if (!Number.isSafeInteger(total) || total > MAX_TOTAL) return bad(t.cartTooBig);
 
   // Without a nonce (old checkout), still catch an identical order from the same phone within 2 minutes.
@@ -214,20 +224,49 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     if (dup) return replay(dup);
   }
 
-  // ---- insert (deterministic ref for a nonce, else random; retry on the rare ref collision)
+  // ---- insert (deterministic ref for a nonce, else random; retry on the rare ref collision).
+  // Coupon use and stock come out in the same transaction, so a failed order changes neither.
   let ref = "";
   let orderId = "";
+  let discount = 0;
+  class Refused extends Error {
+    constructor(public response: Response) {
+      super("refused");
+    }
+  }
   for (let attempt = 0; attempt < 4 && !orderId; attempt++) {
     ref = attempt === 0 && nonceRef ? nonceRef : newRef();
     try {
-      const [row] = await sql<{ id: string }[]>`
-        insert into orders (store_id, ref, customer_name, phone, governorate, address, note, items, subtotal, delivery_fee, total,
-                            payment_method, payment_status)
-        values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${note}, ${sql.json(items)}, ${subtotal},
-                ${zone.fee}, ${total}, ${method}, ${method === "wayl" ? "pending" : "unpaid"})
-        returning id`;
-      orderId = row.id;
+      await sql.begin(async (tx) => {
+        let code: string | null = null;
+        discount = 0;
+        if (couponCode) {
+          const c = await redeemCoupon(tx, store.id, couponCode, subtotal);
+          if (!c.ok) {
+            const msg =
+              c.reason === "expired" ? t.couponExpired
+              : c.reason === "used_up" ? t.couponUsedUp
+              : c.reason === "min_subtotal" ? f(t.couponMin, { min: money(c.min ?? 0, locale) })
+              : t.couponInvalid;
+            throw new Refused(bad(msg, "coupon"));
+          }
+          code = c.code;
+          discount = Math.min(c.discount, subtotal);
+        }
+        const stock = await reserveStock(tx, store.id, items);
+        if (!stock.ok) throw new Refused(bad(f(t.outOfStock, { product: stock.productName, left: num(stock.left, locale) })));
+        total = subtotal - discount + zone.fee;
+        const [row] = await tx<{ id: string }[]>`
+          insert into orders (store_id, ref, customer_name, phone, governorate, address, landmark, note, items, subtotal, delivery_fee,
+                              discount, coupon_code, total, payment_method, payment_status)
+          values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${landmark}, ${note}, ${tx.json(items)}, ${subtotal},
+                  ${zone.fee}, ${discount}, ${code}, ${total}, ${method}, ${method === "wayl" ? "pending" : "unpaid"})
+          returning id`;
+        orderId = row.id;
+      });
     } catch (e) {
+      if (e instanceof Refused) return e.response;
+      orderId = "";
       if (!isUniqueViolation(e)) throw e;
       if (attempt === 0 && nonceRef) {
         // A parallel submit of the same checkout won the race: return its order.
@@ -237,6 +276,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     }
   }
   if (!orderId) return bad(t.unavailable, undefined, 503);
+
+  // Alerts (Telegram etc.) never block or fail the order.
+  void notifyNewOrder(store, { id: orderId, ref, customer_name: name, phone, governorate, total, items, payment_method: method }).catch(() => {});
 
   if (method === "wayl") return startWayl(req, store, slug, orderId, ref, total, items, zone.fee, f(t.waylDelivery, { gov: govName(governorate) }), t.waylFailed);
   return json({ ref });
