@@ -1,6 +1,8 @@
 import type ar from "./ar";
 
 const ckb: typeof ar = {
+  brand: "بایۆ",
+  upload: { signIn: "سەرەتا بچۆ ژوورەوە", noFile: "هیچ وێنەیەک نەگەیشت", tooBig: "وێنەکە لە 12 مێگا گەورەترە", unreadable: "نەمانتوانی وێنەکە بخوێنینەوە. وێنەی JPG یان PNG تاقی بکەرەوە" },
   language: "زمان",
   chooseLanguage: "زمان هەڵبژێرە",
   mode: {

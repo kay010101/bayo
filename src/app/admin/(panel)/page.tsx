@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { dateFmt, f, money, num } from "@/i18n/format";
+import { getI18n } from "@/i18n/server";
 import { sql, type Store } from "@/lib/db";
-import { displayPhone, iqd } from "@/lib/iraq";
+import { displayPhone } from "@/lib/iraq";
 import { getSettings } from "@/lib/platform";
-import { DailyBars, Empty, fmtDate, num, Stat, StoreBadge } from "../ui";
+import { DailyBars, Empty, Stat, StoreBadge } from "../ui";
 
-export const metadata = { title: "نظرة عامة" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return { title: m.admin.nav.overview };
+}
 
 type Row = Store & { phone: string; owner: string };
 
@@ -18,7 +24,10 @@ async function daily(table: "stores" | "orders") {
 }
 
 export default async function Overview() {
-  const settings = await getSettings();
+  const [settings, { m, locale }] = await Promise.all([getSettings(), getI18n()]);
+  const t = m.admin.overview;
+  const n = (v: number) => num(v, locale);
+  const fmtDate = dateFmt(locale);
   const [[c], [o], [rev], signups, orders, followUp, recent] = await Promise.all([
     sql<{ total: number; trial: number; paid_basic: number; paid_pro: number; expired: number; suspended: number; new7: number }[]>`
       select count(*)::int as total,
@@ -56,46 +65,47 @@ export default async function Overview() {
   return (
     <div className="grid gap-8">
       <header>
-        <h1 className="text-3xl font-bold">نظرة عامة</h1>
-        <p className="text-muted mt-1">كل شي يخص المنصة بمكان واحد.</p>
+        <h1 className="text-3xl font-bold">{t.title}</h1>
+        <p className="text-muted mt-1">{t.sub}</p>
       </header>
 
-      <section aria-label="أرقام المنصة" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="كل المتاجر" value={num(c.total)} sub={`${num(c.new7)} جديد هذا الأسبوع`} />
-        <Stat label="مشتركين" value={num(c.paid_basic + c.paid_pro)} sub={`${num(c.paid_basic)} أساسي · ${num(c.paid_pro)} برو`} />
-        <Stat label="بالتجربة" value={num(c.trial)} sub={`${num(c.expired)} منتهي · ${num(c.suspended)} موقوف`} />
-        <Stat label="الدخل الشهري المتوقع" value={iqd(mrr)} sub={`استلمت هذا الشهر ${iqd(Number(rev.month))}`} />
-        <Stat label="طلبات اليوم" value={num(o.today)} sub={`${num(o.d30)} بآخر 30 يوم`} />
-        <Stat label="مبيعات التجار (30 يوم)" value={iqd(Number(o.gmv30))} sub="بدون الطلبات الملغية" />
+      <section aria-label={t.statsLabel} className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Stat label={t.allStores} value={n(c.total)} sub={f(t.newThisWeek, { n: n(c.new7) })} />
+        <Stat label={t.subscribers} value={n(c.paid_basic + c.paid_pro)} sub={`${n(c.paid_basic)} ${m.common.plans.basic} · ${n(c.paid_pro)} ${m.common.plans.pro}`} />
+        <Stat label={t.inTrial} value={n(c.trial)} sub={f(t.trialSub, { expired: n(c.expired), suspended: n(c.suspended) })} />
+        <Stat label={t.mrr} value={money(mrr, locale)} sub={f(t.received, { amount: money(Number(rev.month), locale) })} />
+        <Stat label={t.ordersToday} value={n(o.today)} sub={f(t.orders30, { n: n(o.d30) })} />
+        <Stat label={t.gmv} value={money(Number(o.gmv30), locale)} sub={t.gmvSub} />
       </section>
 
       <section className="grid lg:grid-cols-2 gap-4">
-        <DailyBars title="متاجر جديدة" data={signups} unit="متجر" />
-        <DailyBars title="طلبات على كل المتاجر" data={orders} unit="طلب" />
+        <DailyBars title={t.chartSignups} data={signups} unit={m.admin.count.stores} />
+        <DailyBars title={t.chartOrders} data={orders} unit={m.admin.count.orders} />
       </section>
 
       <section aria-labelledby="follow">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="follow" className="text-xl font-bold">يحتاجون متابعة</h2>
-          <span className="text-sm text-muted">تجربة أو اشتراك ينتهي أو انتهى خلال 3 أيام</span>
+          <h2 id="follow" className="text-xl font-bold">{t.followTitle}</h2>
+          <span className="text-sm text-muted">{t.followSub}</span>
         </div>
         <div className="mt-4">
           {followUp.length === 0 ? (
-            <Empty>ماكو أحد يحتاج متابعة هسه.</Empty>
+            <Empty>{t.followEmpty}</Empty>
           ) : (
             <ul className="panel divide-y divide-line">
               {followUp.map((s) => {
-                const msg = `هلا ${s.owner}، معك فريق بايو 👋 متجرك «${s.name}» ${s.plan === "trial" ? "تجربته" : "اشتراكه"} قريب ينتهي. تحب نفعّلك الاشتراك حتى يبقى متجرك شغّال؟`;
+                // Written in the admin's current language (Iraqi Arabic by default).
+                const msg = f(s.plan === "trial" ? t.waTrial : t.waPlan, { owner: s.owner ?? "", store: s.name });
                 return (
                   <li key={s.id} className="flex flex-wrap items-center gap-3 p-4">
                     <Link href={`/admin/stores/${s.id}`} className="font-semibold hover:underline underline-offset-4 min-w-0 truncate">
                       {s.name}
                     </Link>
                     <StoreBadge store={s} />
-                    <span className="text-sm text-muted" dir="ltr">{s.phone ? displayPhone(s.phone) : ""}</span>
+                    {s.phone && <span className="text-sm text-muted" dir="ltr">{displayPhone(s.phone)}</span>}
                     {s.phone && (
                       <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost ms-auto">
-                        راسله واتساب
+                        {t.whatsapp}
                       </a>
                     )}
                   </li>
@@ -108,8 +118,8 @@ export default async function Overview() {
 
       <section aria-labelledby="recent">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 id="recent" className="text-xl font-bold">آخر المتاجر</h2>
-          <Link href="/admin/stores" className="text-sm font-medium text-bayo hover:underline underline-offset-4">كل المتاجر</Link>
+          <h2 id="recent" className="text-xl font-bold">{t.recentTitle}</h2>
+          <Link href="/admin/stores" className="text-sm font-medium text-bayo hover:underline underline-offset-4">{t.allStoresLink}</Link>
         </div>
         <ul className="mt-4 panel divide-y divide-line">
           {recent.map((s) => (

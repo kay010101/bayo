@@ -1,17 +1,29 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getStoreBySlug } from "@/lib/db";
+import { LangSwitcher, ModeToggle } from "@/components/Preferences";
+import { I18nProvider } from "@/i18n/client";
+import { DIR, HTML_LANG, type Locale } from "@/i18n/config";
+import { f } from "@/i18n/format";
+import { messagesFor } from "@/i18n/messages";
 import { imgUrl } from "@/lib/img";
 import { storeAccess } from "@/lib/platform";
 import { CartLink } from "./CartLink";
+import { loadStore, storeI18n, storeLanguages } from "./store";
 
 type P = { params: Promise<{ slug: string }> };
 
+const OG_LOCALE: Record<Locale, string> = { ar: "ar_IQ", ckb: "ckb_IQ", bad: "kmr_IQ", en: "en_US" };
+
 export async function generateMetadata({ params }: P): Promise<Metadata> {
-  const store = await getStoreBySlug((await params).slug);
+  const store = await loadStore((await params).slug);
   if (!store) return {};
-  return { title: { default: store.name, template: `%s | ${store.name}` }, description: store.tagline || undefined };
+  const { locale } = await storeI18n(store);
+  return {
+    title: { default: store.name, template: `%s | ${store.name}` },
+    description: store.tagline || undefined,
+    openGraph: { locale: OG_LOCALE[locale], siteName: store.name },
+  };
 }
 
 function readableOn(hex: string) {
@@ -25,64 +37,81 @@ function readableOn(hex: string) {
 
 export default async function StoreLayout({ children, params }: P & { children: React.ReactNode }) {
   const { slug } = await params;
-  const store = await getStoreBySlug(slug);
+  const store = await loadStore(slug);
   if (!store) notFound();
 
+  const { locale, m } = await storeI18n(store);
+  const t = m.store;
   const access = storeAccess(store);
   const paused = access.state !== "open";
   const logo = imgUrl(store.logo_image_id);
   const style = { "--accent": store.accent, "--accent-fg": readableOn(store.accent) } as React.CSSProperties;
 
   return (
-    <div className="sf flex flex-col" data-theme={store.theme} style={style}>
-      <header className="sf-line border-b">
-        <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
-          <Link href={`/s/${slug}`} className="flex items-center gap-2.5 min-w-0">
-            {logo ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo} alt="" className="w-10 h-10 rounded-full object-contain bg-surface ring-1 ring-black/5" />
-            ) : (
-              <span className="w-10 h-10 rounded-full grid place-items-center font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
-                {store.name.slice(0, 1)}
-              </span>
-            )}
-            <span className="sf-display text-lg font-bold truncate">{store.name}</span>
-          </Link>
-          {!paused && <CartLink slug={slug} />}
-        </div>
-      </header>
-
-      <main className="flex-1">
-        {paused ? (
-          <div className="mx-auto max-w-md px-4 py-24 text-center">
-            <h1 className="sf-display text-2xl font-bold">{access.state === "suspended" ? "المتجر متوقف" : "المتجر متوقف مؤقتاً"}</h1>
-            <p className="sf-muted mt-2">تقدر تتواصل ويا المتجر على الواتساب لحد ما يرجع.</p>
-            <a href={`https://wa.me/${store.whatsapp}`} className="sf-btn mt-6">
-              راسل المتجر
-            </a>
+    <I18nProvider locale={locale} messages={messagesFor(locale)}>
+      <div
+        className="sf flex flex-col"
+        data-theme={store.theme}
+        data-mode={store.allow_dark ? undefined : "light"}
+        data-locale={locale}
+        lang={HTML_LANG[locale]}
+        dir={DIR[locale]}
+        style={style}
+      >
+        <header className="sf-line border-b">
+          <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
+            <Link href={`/s/${slug}`} className="flex items-center gap-2.5 min-w-0" aria-label={f(t.header.home, { store: store.name })}>
+              {logo ? (
+                // A white plate keeps dark logos visible in dark mode too.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logo} alt="" className="w-10 h-10 shrink-0 rounded-full object-contain bg-white ring-1 ring-black/5" />
+              ) : (
+                <span className="w-10 h-10 shrink-0 rounded-full grid place-items-center font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
+                  {store.name.slice(0, 1)}
+                </span>
+              )}
+              <span className="sf-display text-lg font-bold truncate">{store.name}</span>
+            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <LangSwitcher options={storeLanguages(store)} className="max-sm:[&_select]:w-28" />
+              {store.allow_dark && <ModeToggle />}
+              {!paused && <CartLink slug={slug} />}
+            </div>
           </div>
-        ) : (
-          children
-        )}
-      </main>
+        </header>
 
-      <footer className="sf-line border-t mt-16">
-        <div className="mx-auto max-w-6xl px-4 py-8 flex flex-wrap items-center justify-between gap-4 text-sm">
-          <div className="flex items-center gap-4">
-            <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
-              واتساب
-            </a>
-            {store.instagram && (
-              <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline" dir="ltr">
-                @{store.instagram}
+        <main className="flex-1">
+          {paused ? (
+            <div className="mx-auto max-w-md px-4 py-24 text-center">
+              <h1 className="sf-display text-2xl font-bold">{access.state === "suspended" ? t.paused.suspended : t.paused.title}</h1>
+              <p className="sf-muted mt-2">{t.paused.body}</p>
+              <a href={`https://wa.me/${store.whatsapp}`} className="sf-btn mt-6">
+                {t.paused.contact}
               </a>
-            )}
+            </div>
+          ) : (
+            children
+          )}
+        </main>
+
+        <footer className="sf-line border-t mt-16">
+          <div className="mx-auto max-w-6xl px-4 py-8 flex flex-wrap items-center justify-between gap-4 text-sm">
+            <div className="flex items-center gap-4">
+              <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
+                {t.footer.whatsapp}
+              </a>
+              {store.instagram && (
+                <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline" dir="ltr">
+                  @{store.instagram}
+                </a>
+              )}
+            </div>
+            <Link href="/" className="sf-muted hover:underline underline-offset-4">
+              {t.footer.madeWith}
+            </Link>
           </div>
-          <Link href="/" className="sf-muted hover:underline underline-offset-4">
-            هذا المتجر مسوّى بـ بايو
-          </Link>
-        </div>
-      </footer>
-    </div>
+        </footer>
+      </div>
+    </I18nProvider>
   );
 }

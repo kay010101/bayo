@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { LOCALE_COOKIE, LOCALE_NAME, LOCALES, MODE_COOKIE, type Locale, type Mode } from "@/i18n/config";
 import { f } from "@/i18n/format";
@@ -46,14 +46,17 @@ const ICON: Record<Mode, string> = {
 };
 const NEXT: Record<Mode, Mode> = { system: "light", light: "dark", dark: "system" };
 
+const readMode = () => (document.documentElement.dataset.mode as Mode | undefined) ?? "system";
+const subscribeMode = (cb: () => void) => {
+  const o = new MutationObserver(cb);
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode"] });
+  return () => o.disconnect();
+};
+
 /** Cycles automatic → light → dark. Works instantly, remembered in a cookie. */
 export function ModeToggle({ className = "" }: { className?: string }) {
   const { m } = useI18n();
-  const [mode, setMode] = useState<Mode>("system");
-  useEffect(() => {
-    const v = document.documentElement.dataset.mode as Mode | undefined;
-    if (v) setMode(v);
-  }, []);
+  const mode = useSyncExternalStore(subscribeMode, readMode, () => "system" as Mode);
   const label = m.common.mode[mode];
   return (
     <button
@@ -62,7 +65,6 @@ export function ModeToggle({ className = "" }: { className?: string }) {
         const next = NEXT[mode];
         setCookie(MODE_COOKIE, next);
         document.documentElement.dataset.mode = next;
-        setMode(next);
       }}
       title={label}
       aria-label={f(m.common.mode.switchTo, { mode: label })}

@@ -1,29 +1,41 @@
-import { storeAccess, PLANS } from "@/lib/platform";
+import type { Locale } from "@/i18n/config";
+import { dateFmt, f, num } from "@/i18n/format";
+import { getI18n } from "@/i18n/server";
+import { storeAccess } from "@/lib/platform";
 import type { Store } from "@/lib/db";
 
-export const fmtDate = new Intl.DateTimeFormat("ar-IQ-u-nu-latn", { dateStyle: "medium", timeZone: "Asia/Baghdad" });
-export const fmtDateTime = new Intl.DateTimeFormat("ar-IQ-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Baghdad" });
-export const num = (n: number) => n.toLocaleString("en-US");
+type Forms = { one: string; other: string };
+
+/** "{n} يوم" / "1 day" / "3 days": picks the form for n and fills it with a formatted number. */
+export function plural(n: number, forms: Forms, locale: Locale) {
+  return f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+}
 
 type AccessFields = Pick<Store, "status" | "suspended_reason" | "plan" | "trial_ends_at" | "plan_ends_at">;
 
+// Soft fills with dark text in light mode; deep fills with light text in dark mode. All pairs pass 4.5:1.
 const TONES = {
-  good: "bg-[#e3f4ec] text-[#14653f]",
-  warn: "bg-[#fff3c4] text-[#7a5a00]",
-  bad: "bg-[#fbe4e8] text-[#9b1c33]",
-  info: "bg-[#ebe6ff] text-[#3a1bd1]",
+  good: "bg-[#e3f4ec] text-[#14653f] dark:bg-[#143a2b] dark:text-[#8ee6b9]",
+  warn: "bg-[#fff3c4] text-[#7a5a00] dark:bg-[#3d3210] dark:text-[#ffd96b]",
+  bad: "bg-[#fbe4e8] text-[#9b1c33] dark:bg-[#431823] dark:text-[#ffa3b2]",
+  info: "bg-[#ebe6ff] text-[#3a1bd1] dark:bg-[#2c2357] dark:text-[#c9bdff]",
 } as const;
 
 /** One badge that says what state a store is in, with words, never color alone. */
-export function StoreBadge({ store }: { store: AccessFields }) {
+export async function StoreBadge({ store }: { store: AccessFields }) {
+  const { m, locale } = await getI18n();
+  const t = m.admin.state;
   const a = storeAccess(store);
   let tone: keyof typeof TONES;
   let label: string;
-  if (a.state === "suspended") { tone = "bad"; label = "موقوف"; }
-  else if (a.state === "trial_expired") { tone = "warn"; label = "انتهت التجربة"; }
-  else if (a.state === "plan_expired") { tone = "warn"; label = "انتهى الاشتراك"; }
-  else if (a.kind === "trial") { tone = "info"; label = `تجربة · ${a.daysLeft} يوم`; }
-  else { tone = "good"; label = `${PLANS[store.plan] ?? store.plan}${a.daysLeft != null ? ` · ${a.daysLeft} يوم` : ""}`; }
+  if (a.state === "suspended") { tone = "bad"; label = t.suspended; }
+  else if (a.state === "trial_expired") { tone = "warn"; label = t.trialExpired; }
+  else if (a.state === "plan_expired") { tone = "warn"; label = t.planExpired; }
+  else {
+    tone = a.kind === "trial" ? "info" : "good";
+    const plan = m.common.plans[a.kind === "trial" ? "trial" : store.plan] ?? store.plan;
+    label = a.daysLeft != null ? f(t.withDays, { plan, days: plural(a.daysLeft, m.admin.count.days, locale) }) : plan;
+  }
   return <span className={`inline-flex items-center rounded-full px-2.5 h-6 text-xs font-semibold whitespace-nowrap ${TONES[tone]}`}>{label}</span>;
 }
 
@@ -39,38 +51,49 @@ export function Stat({ label, value, sub }: { label: string; value: string; sub?
   );
 }
 
-/** Daily bars for the last N days: one series, hover tooltip, rounded data ends, 2px gaps. */
-export function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: string }) {
+/**
+ * Daily bars for the last N days: one series, hover tooltip, rounded data ends, 2px gaps.
+ * Time runs left to right (oldest left, today right) in every language.
+ */
+export async function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: Forms }) {
+  const { m, locale, dir } = await getI18n();
   const max = Math.max(1, ...data.map((d) => d.n));
   const total = data.reduce((s, d) => s + d.n, 0);
-  const dayFmt = new Intl.DateTimeFormat("ar-IQ-u-nu-latn", { day: "numeric", month: "short", timeZone: "UTC" });
+  // Days arrive as "YYYY-MM-DD" (already Baghdad days), so format them in UTC to keep the date.
+  const dayFmt = dateFmt(locale, { day: "numeric", month: "short", timeZone: "UTC" });
   return (
     <figure className="panel p-5">
       <figcaption className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">{title}</span>
         <span className="text-sm text-muted">
-          {num(total)} {unit} بآخر {data.length} يوم
+          {f(m.admin.chart.lastDays, { total: plural(total, unit, locale), days: num(data.length, locale) })}
         </span>
       </figcaption>
       <div className="mt-5 relative h-36" dir="ltr">
         <div className="absolute inset-x-0 bottom-0 border-t border-line" aria-hidden />
         <div className="absolute inset-0 flex items-end gap-[2px]">
-          {data.map((d) => (
-            <div key={d.day} className="group relative flex-1 h-full flex items-end" tabIndex={0} aria-label={`${dayFmt.format(new Date(d.day))}: ${d.n} ${unit}`}>
-              <div
-                className="w-full rounded-t-[4px] bg-bayo group-hover:bg-bayo-deep group-focus:bg-bayo-deep"
-                style={{ height: d.n ? `${Math.max(3, (d.n / max) * 100)}%` : "0" }}
-              />
-              <div className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus:block whitespace-nowrap rounded-lg bg-ink text-paper text-xs px-2.5 py-1.5 z-10" dir="rtl">
-                {dayFmt.format(new Date(d.day))} · <b>{d.n}</b> {unit}
+          {data.map((d) => {
+            const day = dayFmt.format(new Date(d.day));
+            return (
+              <div key={d.day} className="group relative flex-1 h-full flex items-end" tabIndex={0} aria-label={`${day}: ${plural(d.n, unit, locale)}`}>
+                <div
+                  className="w-full rounded-t-[4px] bg-bayo group-hover:bg-bayo-deep group-focus:bg-bayo-deep"
+                  style={{ height: d.n ? `${Math.max(3, (d.n / max) * 100)}%` : "0" }}
+                />
+                <div
+                  className="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 hidden group-hover:block group-focus:block whitespace-nowrap rounded-lg bg-ink text-paper shadow-lg text-xs px-2.5 py-1.5 z-10"
+                  dir={dir}
+                >
+                  {day} · <b>{plural(d.n, unit, locale)}</b>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
       <div className="mt-2 flex justify-between text-xs text-muted" dir="ltr">
         <span>{data[0] && dayFmt.format(new Date(data[0].day))}</span>
-        <span>اليوم</span>
+        <span>{m.admin.chart.today}</span>
       </div>
     </figure>
   );

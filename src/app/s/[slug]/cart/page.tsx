@@ -1,14 +1,24 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getStoreBySlug, sql } from "@/lib/db";
+import { sql } from "@/lib/db";
 import { GOVERNORATES } from "@/lib/iraq";
+import { loadStore, storeI18n } from "../store";
 import { Checkout } from "./Checkout";
 
-export const metadata = { title: "السلة" };
+type P = { params: Promise<{ slug: string }> };
 
-export default async function CartPage({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({ params }: P): Promise<Metadata> {
+  const store = await loadStore((await params).slug);
+  if (!store) return {};
+  const { m } = await storeI18n(store);
+  return { title: m.store.meta.cart, robots: { index: false } };
+}
+
+export default async function CartPage({ params }: P) {
   const { slug } = await params;
-  const store = await getStoreBySlug(slug);
+  const store = await loadStore(slug);
   if (!store) notFound();
+  const { m } = await storeI18n(store);
   const rows = await sql<{ governorate: string; fee: number }[]>`
     select governorate, fee from delivery_zones where store_id = ${store.id} and enabled`;
   const zones = GOVERNORATES.flatMap((g) => {
@@ -19,7 +29,7 @@ export default async function CartPage({ params }: { params: Promise<{ slug: str
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="sf-display text-3xl font-bold">السلة</h1>
+      <h1 className="sf-display text-3xl font-bold">{m.store.cart.title}</h1>
       <Checkout slug={slug} zones={zones} cod={store.cod_enabled} online={canPayOnline} />
     </div>
   );

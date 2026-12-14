@@ -6,6 +6,7 @@ import { createSession, destroySession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { getSettings } from "@/lib/platform";
+import { getI18n } from "@/i18n/server";
 
 export type FormState = { error?: string; field?: string; values?: Record<string, string> } | undefined;
 
@@ -17,21 +18,22 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const phoneRaw = String(form.get("phone") ?? "");
   const password = String(form.get("password") ?? "");
   const values = { name, slug, phone: phoneRaw };
-  const settings = await getSettings();
-  if (!settings.signups_open) return { error: "التسجيل متوقف مؤقتاً. جرّب بعدين", values };
+  const [settings, { m }] = await Promise.all([getSettings(), getI18n()]);
+  const e = m.auth.errors;
+  if (!settings.signups_open) return { error: e.signupsClosed, values };
 
-  if (name.length < 2) return { error: "اكتب اسم متجرك", field: "name", values };
+  if (name.length < 2) return { error: e.name, field: "name", values };
   if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug))
-    return { error: "الرابط لازم يكون 3 إلى 30 حرف إنكليزي صغير أو رقم، ويقبل الشَرطة (-) بالنص", field: "slug", values };
-  if (RESERVED.has(slug)) return { error: "هذا الرابط محجوز. جرّب اسم ثاني", field: "slug", values };
+    return { error: e.slugFormat, field: "slug", values };
+  if (RESERVED.has(slug)) return { error: e.slugReserved, field: "slug", values };
   const phone = normalizeIraqiPhone(phoneRaw);
-  if (!phone) return { error: "رقم الموبايل لازم يكون عراقي، مثل 0770 123 4567", field: "phone", values };
-  if (password.length < 6) return { error: "كلمة السر لازم تكون 6 أحرف أو أكثر", field: "password", values };
+  if (!phone) return { error: e.phone, field: "phone", values };
+  if (password.length < 6) return { error: e.passwordShort, field: "password", values };
 
   const [taken] = await sql`select 1 from stores where slug = ${slug}`;
-  if (taken) return { error: "هذا الرابط مستخدم. جرّب اسم ثاني", field: "slug", values };
+  if (taken) return { error: e.slugTaken, field: "slug", values };
   const [phoneTaken] = await sql`select 1 from users where phone = ${phone}`;
-  if (phoneTaken) return { error: "هذا الرقم عنده حساب. سجّل دخول بدل التسجيل", field: "phone", values };
+  if (phoneTaken) return { error: e.phoneTaken, field: "phone", values };
 
   const hash = await bcrypt.hash(password, 10);
   const { storeId, userId } = await sql.begin(async (tx) => {
@@ -55,13 +57,14 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   const phoneRaw = String(form.get("phone") ?? "");
   const password = String(form.get("password") ?? "");
   const values = { phone: phoneRaw };
+  const e = (await getI18n()).m.auth.errors;
   const phone = normalizeIraqiPhone(phoneRaw);
-  if (!phone) return { error: "اكتب رقم موبايل عراقي صحيح", field: "phone", values };
+  if (!phone) return { error: e.loginPhone, field: "phone", values };
 
   const [u] = await sql<{ id: string; store_id: string; password_hash: string }[]>`
     select id, store_id, password_hash from users where phone = ${phone}`;
   if (!u || !(await bcrypt.compare(password, u.password_hash)))
-    return { error: "الرقم أو كلمة السر غلط. تأكد منهم وجرّب مرة ثانية", field: "password", values };
+    return { error: e.loginWrong, field: "password", values };
 
   await createSession({ uid: u.id, sid: u.store_id });
   redirect("/dashboard");

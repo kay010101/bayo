@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useI18n } from "@/i18n/client";
+import { f, money, num } from "@/i18n/format";
 import { useCart } from "@/lib/cart";
-import { iqd } from "@/lib/iraq";
 import type { ProductOption } from "@/lib/db";
 
 type Props = {
@@ -23,6 +24,8 @@ type Props = {
 
 export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   const router = useRouter();
+  const { m, locale } = useI18n();
+  const t = m.store.product;
   const { add } = useCart(slug);
   const [active, setActive] = useState(0);
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -40,7 +43,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
     return true;
   }
 
-  const ask = `https://wa.me/${whatsapp}?text=${encodeURIComponent(`هلا ${storeName}، عندي سؤال عن ${product.name}`)}`;
+  const ask = `https://wa.me/${whatsapp}?text=${encodeURIComponent(f(t.askMessage, { store: storeName, product: product.name }))}`;
 
   return (
     <div className="mt-4 grid md:grid-cols-2 gap-8 md:gap-12">
@@ -56,10 +59,10 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
                 key={img}
                 type="button"
                 onClick={() => setActive(i)}
-                aria-label={`الصورة ${i + 1}`}
+                aria-label={f(t.image, { n: num(i + 1, locale) })}
                 aria-pressed={i === active}
                 className="shrink-0 w-16 h-20 sf-card overflow-hidden ring-offset-2 aria-pressed:ring-2"
-                style={{ ["--tw-ring-color" as string]: "var(--accent)" }}
+                style={{ ["--tw-ring-color" as string]: "var(--accent)", ["--tw-ring-offset-color" as string]: "var(--sf-bg)" }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={`/img/${img}`} alt="" className="w-full h-full object-cover" />
@@ -71,9 +74,14 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
 
       <div className="md:pt-4">
         <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight">{product.name}</h1>
-        <div className="mt-3 flex items-baseline gap-3">
-          <span className="sf-display text-2xl font-bold">{iqd(product.price)}</span>
-          {product.compare_price && <s className="sf-muted">{iqd(product.compare_price)}</s>}
+        <div className="mt-3 flex flex-wrap items-baseline gap-x-3">
+          <span className="sf-display text-2xl font-bold whitespace-nowrap">{money(product.price, locale)}</span>
+          {product.compare_price && (
+            <s className="sf-muted whitespace-nowrap">
+              <span className="sr-only">{m.store.home.oldPrice}: </span>
+              {money(product.compare_price, locale)}
+            </s>
+          )}
         </div>
 
         {product.options.map((o) => (
@@ -81,12 +89,12 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
             <legend className="font-semibold mb-2">
               {o.name}
               {missing === o.name && (
-                <span role="alert" className="ms-2 text-sm font-normal text-red-600">
-                  اختار {o.name} قبل ما تكمل
+                <span role="alert" className="sf-bad ms-2 text-sm font-normal">
+                  {f(t.chooseFirst, { option: o.name })}
                 </span>
               )}
             </legend>
-            <div role="radiogroup" className="flex flex-wrap gap-2">
+            <div role="radiogroup" aria-label={o.name} className="flex flex-wrap gap-2">
               {o.values.map((v) => (
                 <button
                   key={v}
@@ -99,7 +107,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
                   }}
                   className="sf-pill min-w-12 h-11 px-4"
                 >
-                  {v}
+                  <bdi>{v}</bdi>
                 </button>
               ))}
             </div>
@@ -107,13 +115,13 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
         ))}
 
         <div className="mt-6 flex items-center gap-3">
-          <span className="font-semibold">الكمية</span>
-          <div className="flex items-center sf-pill p-0 h-11">
-            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label="قلّل الكمية">
+          <span className="font-semibold" id="qty-label">{t.qty}</span>
+          <div role="group" aria-labelledby="qty-label" className="flex items-center sf-pill p-0 h-11">
+            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t.less}>
               −
             </button>
-            <span className="w-8 text-center font-semibold" aria-live="polite">{qty}</span>
-            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.min(99, q + 1))} aria-label="زيد الكمية">
+            <span className="w-8 text-center font-semibold" aria-live="polite">{num(qty, locale)}</span>
+            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.min(99, q + 1))} aria-label={t.more}>
               +
             </button>
           </div>
@@ -127,7 +135,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
               if (commit()) router.push(`/s/${slug}/cart`);
             }}
           >
-            اطلب الآن
+            {t.buyNow}
           </button>
           <button
             type="button"
@@ -139,16 +147,16 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
               }
             }}
           >
-            <span aria-live="polite">{added ? "انضاف للسلة" : "ضيف للسلة"}</span>
+            <span aria-live="polite">{added ? t.added : t.addToCart}</span>
           </button>
           <a href={ask} target="_blank" rel="noopener" className="sf-muted text-center text-sm underline underline-offset-4 py-2">
-            عندك سؤال؟ راسل المتجر على الواتساب
+            {t.ask}
           </a>
         </div>
 
         {product.description && (
           <div className="mt-8 border-t sf-line pt-6">
-            <h2 className="font-semibold mb-2">التفاصيل</h2>
+            <h2 className="font-semibold mb-2">{t.details}</h2>
             <p className="sf-muted whitespace-pre-line">{product.description}</p>
           </div>
         )}

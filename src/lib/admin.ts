@@ -53,20 +53,4 @@ export async function audit(adminId: string | null, action: string, targetType =
             values (${adminId}, ${action}, ${targetType}, ${targetId}, ${sql.json(detail as never)})`;
 }
 
-export const AUDIT_LABEL: Record<string, string> = {
-  login: "سجّل دخول",
-  login_failed: "محاولة دخول فاشلة",
-  extend_trial: "مدّد التجربة",
-  record_payment: "سجّل دفعة اشتراك",
-  suspend: "أوقف متجر",
-  unsuspend: "رجّع متجر",
-  change_slug: "غيّر رابط متجر",
-  reset_password: "صفّر كلمة سر تاجر",
-  impersonate: "دخل كتاجر",
-  note: "عدّل ملاحظة",
-  delete_store: "حذف متجر",
-  set_plan: "غيّر الباقة",
-  settings: "عدّل إعدادات المنصة",
-  add_admin: "أضاف أدمن",
-  change_password: "غيّر كلمة سره",
-};
+// Labels for audit actions live in the messages: m.admin.audit[action].

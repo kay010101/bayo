@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { signup, type FormState } from "../actions";
 import { FieldError, PasswordInput, SubmitButton } from "@/components/FormBits";
+import { useI18n } from "@/i18n/client";
+import { f } from "@/i18n/format";
 
 function toSlug(v: string) {
   return v
@@ -15,24 +17,26 @@ function toSlug(v: string) {
 }
 
 export function SignupForm({ trialDays }: { trialDays: number }) {
+  const { m } = useI18n();
+  const t = m.auth.signup;
   const [state, action] = useActionState<FormState, FormData>(signup, undefined);
   const [slug, setSlug] = useState(state?.values?.slug ?? "");
   const err = (f: string) => state?.field === f;
 
   return (
     <>
-      <h1 className="text-3xl font-bold">افتح متجرك</h1>
-      <p className="mt-2 text-muted">{trialDays} يوم تجربة بكل المزايا. ما نطلب بطاقة.</p>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <p className="mt-2 text-muted">{f(t.sub, { days: trialDays })}</p>
 
       <form action={action} className="mt-8 grid gap-5" noValidate>
         <label className="field">
-          <span>اسم المتجر</span>
+          <span>{t.name}</span>
           <input
             name="name"
             className="input"
             required
             defaultValue={state?.values?.name}
-            placeholder="مثلاً: لمسة ستور"
+            placeholder={t.namePlaceholder}
             aria-invalid={err("name") || undefined}
             aria-describedby="name-err"
           />
@@ -40,7 +44,7 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
         </label>
 
         <label className="field">
-          <span>رابط متجرك</span>
+          <span>{t.slug}</span>
           <div className="flex items-stretch rounded-[12px] border border-line bg-surface focus-within:border-bayo overflow-hidden" dir="ltr">
             <span className="px-3 grid place-items-center text-muted bg-paper text-sm border-e border-line">bayo/s/</span>
             <input
@@ -57,12 +61,12 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
               aria-describedby="slug-help slug-err"
             />
           </div>
-          <small id="slug-help">حروف إنكليزية وأرقام. هذا الرابط اللي تحطه بالبايو.</small>
+          <small id="slug-help">{t.slugHelp}</small>
           <FieldError id="slug-err" show={err("slug")} message={state?.error} />
         </label>
 
         <label className="field">
-          <span>رقم الواتساب</span>
+          <span>{m.auth.phone}</span>
           <input
             name="phone"
             type="tel"
@@ -76,24 +80,24 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
             aria-invalid={err("phone") || undefined}
             aria-describedby="phone-help phone-err"
           />
-          <small id="phone-help">الطلبات توصلك على هذا الرقم، وبيه تسجّل دخولك.</small>
+          <small id="phone-help">{t.phoneHelp}</small>
           <FieldError id="phone-err" show={err("phone")} message={state?.error} />
         </label>
 
         <label className="field">
-          <span>كلمة السر</span>
+          <span>{m.auth.password}</span>
           <PasswordInput name="password" autoComplete="new-password" invalid={err("password")} describedBy="pw-help pw-err" />
-          <small id="pw-help">6 أحرف أو أكثر.</small>
+          <small id="pw-help">{t.passwordHelp}</small>
           <FieldError id="pw-err" show={err("password")} message={state?.error} />
         </label>
 
-        <SubmitButton pending="نجهّز متجرك…">افتح متجري</SubmitButton>
+        <SubmitButton pending={t.pending}>{t.submit}</SubmitButton>
       </form>
 
       <p className="mt-6 text-center text-muted">
-        عندك حساب؟{" "}
+        {t.haveAccount}{" "}
         <Link href="/login" className="text-bayo font-medium underline-offset-4 hover:underline">
-          سجّل دخول
+          {t.login}
         </Link>
       </p>
     </>

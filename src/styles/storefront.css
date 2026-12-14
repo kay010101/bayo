@@ -1,1 +1,105 @@
-/* Storefront themes: dark variants (owned by the storefront work). */
+/* Storefront themes: dark variants, per-store language and small fixes (owned by the storefront work).
+   Base theme vars live in globals.css (.sf[data-theme=…], inside @layer components). These rules are
+   unlayered on purpose, so they win over the layered base rules without fighting on specificity.
+
+   Mode: <html data-mode="system|light|dark">. A store that turned dark mode off renders
+   <div class="sf" data-mode="light">, so every dark rule below skips .sf[data-mode="light"]. */
+
+.sf {
+  --sf-bad: #c42b43;
+  --sf-btn-edge: transparent;
+}
+
+/* ---------- Soft: clean white → cool graphite ---------- */
+[data-mode="dark"] .sf[data-theme="soft"]:not([data-mode="light"]) {
+  --sf-bg: #15141a;
+  --sf-fg: #f1eff6;
+  --sf-muted: #aaa4b7;
+  --sf-card: #201e27;
+  --sf-line: #322e3c;
+  --sf-bad: #ff7a8e;
+  --sf-btn-edge: rgb(241 239 246 / 0.16);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  [data-mode="system"] .sf[data-theme="soft"]:not([data-mode="light"]) {
+    --sf-bg: #15141a;
+    --sf-fg: #f1eff6;
+    --sf-muted: #aaa4b7;
+    --sf-card: #201e27;
+    --sf-line: #322e3c;
+    --sf-bad: #ff7a8e;
+    --sf-btn-edge: rgb(241 239 246 / 0.16);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- Boutique: warm blush paper → warm cocoa; keeps Naskh and sharp corners ---------- */
+[data-mode="dark"] .sf[data-theme="boutique"]:not([data-mode="light"]) {
+  --sf-bg: #1c1416;
+  --sf-fg: #f6ebe7;
+  --sf-muted: #c2abaf;
+  --sf-card: #291e21;
+  --sf-line: #3d2e32;
+  --sf-bad: #ff8a95;
+  --sf-btn-edge: rgb(246 235 231 / 0.18);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  [data-mode="system"] .sf[data-theme="boutique"]:not([data-mode="light"]) {
+    --sf-bg: #1c1416;
+    --sf-fg: #f6ebe7;
+    --sf-muted: #c2abaf;
+    --sf-card: #291e21;
+    --sf-line: #3d2e32;
+    --sf-bad: #ff8a95;
+    --sf-btn-edge: rgb(246 235 231 / 0.18);
+    color-scheme: dark;
+  }
+}
+
+/* ---------- Night: always dark, whatever the visitor's mode ---------- */
+.sf[data-theme="night"] {
+  --sf-bad: #ff7a8e;
+  --sf-btn-edge: rgb(243 241 247 / 0.16);
+  color-scheme: dark;
+}
+
+/* Error text that stays readable on every theme. */
+.sf .sf-bad {
+  color: var(--sf-bad);
+}
+
+/* A dark accent on a dark page would melt into it: give accent buttons a faint edge in dark themes. */
+.sf .sf-btn:not(.sf-btn-outline) {
+  box-shadow: 0 0 0 1px var(--sf-btn-edge);
+}
+.sf .sf-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* WhatsApp send button: WhatsApp green, dark enough for white text (about 5:1). */
+.sf .sf-wa {
+  background: #15803d;
+  color: #fff;
+}
+
+/* ---------- Per-store language ----------
+   The store can show a different language than <html>, so reset what globals.css sets from the html
+   element: heading face (Kurdish needs Noto Kufi), line height, and Latin-only heading tracking. */
+.sf[data-locale="ar"],
+.sf[data-locale="en"] {
+  --font-display: "Readex Pro Variable", "Readex Pro", system-ui, sans-serif;
+  line-height: 1.7;
+}
+.sf[data-locale="ckb"],
+.sf[data-locale="bad"] {
+  line-height: 1.8;
+}
+.sf[dir="rtl"] :is(h1, h2, h3, .display) {
+  letter-spacing: normal;
+}
+.sf[dir="ltr"] :is(h1, h2, h3, .display) {
+  letter-spacing: -0.015em;
+}

@@ -1,3 +1,5 @@
+import { latinDigits } from "@/i18n/format";
+
 export const GOVERNORATES = [
   "بغداد",
   "البصرة",
@@ -26,7 +28,7 @@ export function iqd(n: number) {
 
 /** Accepts 07xx..., 7xx..., +9647xx..., 009647xx... and returns 9647XXXXXXXXX or null. */
 export function normalizeIraqiPhone(input: string): string | null {
-  const digits = input.replace(/[^\d]/g, "").replace(/^00/, "");
+  const digits = latinDigits(input).replace(/[^\d]/g, "").replace(/^00/, "");
   let local = digits;
   if (local.startsWith("964")) local = local.slice(3);
   if (local.startsWith("0")) local = local.slice(1);

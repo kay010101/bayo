@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 /** Uploads to /api/upload and keeps the resulting image ids in a hidden input (comma-separated). */
 export function ImageUploader({
@@ -20,6 +21,8 @@ export function ImageUploader({
   const [busy, setBusy] = useState(0);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const { m } = useI18n();
+  const t = m.dashboard.uploader;
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -34,7 +37,7 @@ export function ImageUploader({
       const res = await fetch("/api/upload", { method: "POST", body: fd });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.id) setIds((prev) => [...prev, body.id]);
-      else setError(body.error ?? "ما قدرنا نرفع الصورة. جرّب مرة ثانية");
+      else setError(body.error ?? t.failed);
       setBusy((b) => b - 1);
     }
     if (inputRef.current) inputRef.current.value = "";
@@ -59,13 +62,14 @@ export function ImageUploader({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/img/${id}`} alt="" className={`w-full h-full ${kind === "logo" ? "object-contain p-2" : "object-cover"}`} />
             {i === 0 && max > 1 && (
-              <span className="absolute top-1 start-1 chip bg-ink text-paper text-[0.7rem]">الرئيسية</span>
+              <span className="absolute top-1 start-1 chip bg-black/70 text-white text-[0.7rem]">{t.main}</span>
             )}
-            <div className="absolute inset-x-0 bottom-0 flex justify-between bg-ink/70 text-paper text-xs">
+            {/* Sits on the photo, so it stays dark in both modes (bg-ink would turn light in dark mode). */}
+            <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/65 text-white text-xs">
               {max > 1 && (
                 i > 0 && (
-                  <button type="button" className="px-2 py-1" onClick={() => move(i, -1)}>
-                    قدّم
+                  <button type="button" className="px-2 py-1" onClick={() => move(i, -1)} aria-label={t.moveEarlierLabel} title={t.moveEarlierLabel}>
+                    {t.moveEarlier}
                   </button>
                 )
               )}
@@ -73,18 +77,19 @@ export function ImageUploader({
                 type="button"
                 className="px-2 py-1 ms-auto"
                 onClick={() => setIds((prev) => prev.filter((x) => x !== id))}
-                aria-label="احذف الصورة"
+                aria-label={t.removeLabel}
+                title={t.removeLabel}
               >
-                حذف
+                {t.remove}
               </button>
             </div>
           </div>
         ))}
         {Array.from({ length: busy }).map((_, i) => (
-          <div key={`b${i}`} className="w-24 h-24 rounded-[12px] bg-line/60 animate-pulse" aria-label="نرفع الصورة" />
+          <div key={`b${i}`} className="w-24 h-24 rounded-[12px] bg-line/60 animate-pulse" role="status" aria-label={t.uploading} />
         ))}
         {ids.length + busy < max && (
-          <label className="w-24 h-24 rounded-[12px] border-2 border-dashed border-line grid place-items-center text-center text-sm text-muted cursor-pointer hover:border-bayo hover:text-bayo">
+          <label className="w-24 h-24 rounded-[12px] border-2 border-dashed border-line grid place-items-center text-center text-sm leading-snug p-1 text-muted cursor-pointer hover:border-bayo hover:text-bayo">
             <input
               ref={inputRef}
               type="file"
@@ -95,7 +100,7 @@ export function ImageUploader({
             />
             <span>
               <span className="block text-2xl leading-none">+</span>
-              {ids.length ? "صورة ثانية" : "ضيف صورة"}
+              {ids.length ? t.another : t.add}
             </span>
           </label>
         )}

@@ -1,5 +1,8 @@
-import { storeAccess } from "@/lib/platform";
 import { customAlphabet } from "nanoid";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
+import { f } from "@/i18n/format";
+import { messagesFor } from "@/i18n/messages";
+import { storeAccess } from "@/lib/platform";
 import { decryptSecret } from "@/lib/auth";
 import { getStoreBySlug, sql, type OrderItem, type Product } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
@@ -16,17 +19,24 @@ type Body = {
   note?: string;
   website?: string;
   method?: "cod" | "wayl";
+  /** The language the checkout was shown in; error messages come back in it. */
+  locale?: string;
   items?: { productId: string; qty: number; choices: Record<string, string> }[];
 };
 
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
+  const b = ((await req.json().catch(() => null)) ?? {}) as Body;
   const store = await getStoreBySlug(slug);
-  if (!store) return bad("المتجر مو موجود", undefined, 404);
-  if (storeAccess(store).state !== "open")
-    return bad("المتجر متوقف مؤقتاً. راسله على الواتساب", undefined, 403);
+  if (!store) return bad(messagesFor(isLocale(b.locale) ? b.locale : DEFAULT_LOCALE).store.api.notFound, undefined, 404);
 
-  const b = (await req.json().catch(() => ({}))) as Body;
+  // Errors come back in the checkout's language when the store offers it, else in the store's default.
+  const locale: Locale =
+    isLocale(b.locale) && store.languages.includes(b.locale) ? b.locale : isLocale(store.default_lang) ? store.default_lang : DEFAULT_LOCALE;
+  const { common, store: { api: t } } = messagesFor(locale);
+  const govName = (g: string) => common.governorates[g] ?? g;
+
+  if (storeAccess(store).state !== "open") return bad(t.paused, undefined, 403);
   if (b.website) return Response.json({ ref: "OK" }); // honeypot: pretend success for bots
 
   const name = String(b.name ?? "").trim().slice(0, 80);
@@ -36,19 +46,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const note = String(b.note ?? "").trim().slice(0, 300);
   const method = b.method === "wayl" ? "wayl" : "cod";
 
-  if (name.length < 2) return bad("اكتب اسمك", "name");
-  if (!phone) return bad("اكتب رقم موبايل عراقي صحيح، مثل 0770 123 4567", "phone");
-  if (!(GOVERNORATES as readonly string[]).includes(governorate)) return bad("اختار المحافظة", "governorate");
-  if (address.length < 4) return bad("اكتب المنطقة وأقرب نقطة دالة", "address");
-  if (method === "cod" && !store.cod_enabled) return bad("هذا المتجر يقبل الدفع الإلكتروني فقط");
-  if (method === "wayl" && !(store.wayl_enabled && store.wayl_token_enc)) return bad("الدفع الإلكتروني مو مفعّل بهذا المتجر");
+  if (name.length < 2) return bad(t.name, "name");
+  if (!phone) return bad(t.phone, "phone");
+  if (!(GOVERNORATES as readonly string[]).includes(governorate)) return bad(t.governorate, "governorate");
+  if (address.length < 4) return bad(t.address, "address");
+  if (method === "cod" && !store.cod_enabled) return bad(t.codOff);
+  if (method === "wayl" && !(store.wayl_enabled && store.wayl_token_enc)) return bad(t.onlineOff);
 
   const reqItems = (b.items ?? []).filter((i) => /^[0-9a-f-]{36}$/i.test(i.productId) && i.qty > 0).slice(0, 50);
-  if (!reqItems.length) return bad("السلة فارغة");
+  if (!reqItems.length) return bad(t.emptyCart);
 
   const [zone] = await sql<{ fee: number }[]>`
     select fee from delivery_zones where store_id = ${store.id} and governorate = ${governorate} and enabled`;
-  if (!zone) return bad(`المتجر ما يوصل لـ ${governorate} حالياً`, "governorate");
+  if (!zone) return bad(f(t.noDelivery, { gov: govName(governorate) }), "governorate");
 
   // Prices always come from the database, never from the browser.
   const products = await sql<Product[]>`
@@ -56,11 +66,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const items: OrderItem[] = [];
   for (const ri of reqItems) {
     const p = products.find((x) => x.id === ri.productId);
-    if (!p) return bad("منتج بالسلة صار غير متوفر. احذفه وكمّل");
+    if (!p) return bad(t.unavailable);
     const choices: Record<string, string> = {};
     for (const o of p.options) {
       const v = ri.choices?.[o.name];
-      if (!v || !o.values.includes(v)) return bad(`اختار ${o.name} لـ ${p.name}`);
+      if (!v || !o.values.includes(v)) return bad(f(t.chooseOption, { option: o.name, product: p.name }));
       choices[o.name] = v;
     }
     items.push({ productId: p.id, name: p.name, price: p.price, qty: Math.min(99, Math.floor(ri.qty)), choices, image: p.images[0] ?? null });
@@ -85,7 +95,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       total,
       lineItem: [
         ...items.map((i) => ({ label: `${i.name} × ${i.qty}`, amount: i.price * i.qty, type: "increase" as const })),
-        { label: `توصيل ${governorate}`, amount: zone.fee, type: "increase" as const },
+        { label: f(t.waylDelivery, { gov: govName(governorate) }), amount: zone.fee, type: "increase" as const },
       ],
       webhookUrl: `${base}/api/wayl/webhook/${store.id}`,
       webhookSecret: store.wayl_webhook_secret,
@@ -93,7 +103,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     });
     if ("error" in link) {
       await sql`update orders set payment_status = 'failed' where id = ${order.id}`;
-      return bad(`ما قدرنا نجهّز صفحة الدفع (${link.error}). جرّب الدفع عند الاستلام أو راسل المتجر`, undefined, 502);
+      return bad(f(t.waylFailed, { error: link.error }), undefined, 502);
     }
     await sql`update orders set wayl_url = ${link.url} where id = ${order.id}`;
     return Response.json({ ref, payUrl: link.url });

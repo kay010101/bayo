@@ -1,1 +1,115 @@
-/* Landing page: dark mode and direction overrides (owned by the landing work). */
+/* Landing page: dark mode and direction overrides (owned by the landing work).
+   The base landing classes (.glass, .iris-bg, .card, .mq-row, .strike…) live in globals.css.
+   Dark mode only swaps the custom properties below; the rules read them with the light values as fallbacks,
+   so a subtree forced to light (data-mode="light") falls back to the light look. */
+
+@layer components {
+  /* ---------- Dark palette for the landing surfaces ---------- */
+  [data-mode="dark"] {
+    --lp-glass: rgba(27, 21, 48, 0.7);
+    --lp-glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+      0 14px 44px -14px rgba(0, 0, 0, 0.65);
+    --lp-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+    --lp-iris-bg: radial-gradient(120% 140% at 100% 0%, rgba(255, 106, 168, 0.24) 0%, transparent 55%),
+      radial-gradient(120% 140% at 0% 100%, rgba(109, 80, 255, 0.38) 0%, transparent 55%),
+      linear-gradient(135deg, #1e1540 0%, #261838 50%, #2b1a2c 100%);
+    --lp-iris-text: linear-gradient(100deg, #9b85ff 0%, #c98bff 40%, #ff86bb 72%, #ffad7a 100%);
+    --lp-sheen: rgba(255, 255, 255, 0.28);
+  }
+  @media (prefers-color-scheme: dark) {
+    [data-mode="system"] {
+      --lp-glass: rgba(27, 21, 48, 0.7);
+      --lp-glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.07) inset, 0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+        0 14px 44px -14px rgba(0, 0, 0, 0.65);
+      --lp-card-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.7);
+      --lp-iris-bg: radial-gradient(120% 140% at 100% 0%, rgba(255, 106, 168, 0.24) 0%, transparent 55%),
+        radial-gradient(120% 140% at 0% 100%, rgba(109, 80, 255, 0.38) 0%, transparent 55%),
+        linear-gradient(135deg, #1e1540 0%, #261838 50%, #2b1a2c 100%);
+      --lp-iris-text: linear-gradient(100deg, #9b85ff 0%, #c98bff 40%, #ff86bb 72%, #ffad7a 100%);
+      --lp-sheen: rgba(255, 255, 255, 0.28);
+    }
+  }
+  /* A subtree forced to light drops the dark values again. */
+  [data-mode="light"] {
+    --lp-glass: initial;
+    --lp-glass-shadow: initial;
+    --lp-card-shadow: initial;
+    --lp-iris-bg: initial;
+    --lp-iris-text: initial;
+    --lp-sheen: initial;
+  }
+
+  /* [data-mode] raises specificity above the globals.css rules; fallbacks repeat the light values. */
+  [data-mode] .glass {
+    background: var(--lp-glass, rgba(255, 255, 255, 0.62));
+    box-shadow: var(--lp-glass-shadow, 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 10px 40px -12px rgba(28, 20, 51, 0.18));
+  }
+  [data-mode] .card {
+    box-shadow: var(--lp-card-shadow, 0 1px 2px rgba(28, 20, 51, 0.04), 0 18px 40px -24px rgba(28, 20, 51, 0.18));
+  }
+  [data-mode] .iris-bg {
+    background: var(
+      --lp-iris-bg,
+      radial-gradient(120% 140% at 100% 0%, #ffd9ec 0%, transparent 55%),
+      radial-gradient(120% 140% at 0% 100%, #d9d2ff 0%, transparent 55%),
+      linear-gradient(135deg, #f4efff 0%, #ffeef6 50%, #fff2e6 100%)
+    );
+  }
+  [data-mode] .iris-text {
+    background-image: var(--lp-iris-text, linear-gradient(100deg, #5b3bff 0%, #b04ae6 45%, #ff6aa8 75%, #ff9a5c 100%));
+  }
+  [data-mode] .btn-sheen::after {
+    background: linear-gradient(110deg, transparent 30%, var(--lp-sheen, rgba(255, 255, 255, 0.45)) 50%, transparent 70%);
+  }
+
+  /* Half the ribbon must be exactly one loop (items + gaps), so pad the far end by one gap. */
+  .mq-row {
+    padding-inline-end: 14px;
+  }
+
+  /* The struck-through question in languages longer than «بكم؟»: as big as fits on one line in its column
+     (one column on phones; 1.3fr of the max-w-6xl two-column grid from md). */
+  .bakam-fit {
+    font-size: min(var(--max), calc((100vw - 48px) / var(--em)));
+  }
+  @media (width >= 48rem) {
+    .bakam-fit {
+      font-size: min(var(--max), calc((min(100vw, 72rem) - 64px) * 0.565 / var(--em)));
+    }
+  }
+
+  /* ---------- Left-to-right (English) ---------- */
+  /* The ribbon is twice the list wide. In RTL it overflows to the left and slides right (+50%);
+     in LTR it overflows to the right, so it has to slide left (-50%) to loop. */
+  [dir="ltr"] .mq-row {
+    animation-name: mq-x-ltr;
+  }
+  @keyframes mq-x-ltr {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  /* The yellow line strikes through from where reading starts. */
+  [dir="ltr"] .strike::after {
+    transform-origin: left;
+  }
+  /* The sheen sweeps in reading direction. */
+  [dir="ltr"] .btn-sheen::after {
+    animation-name: sheen-ltr;
+  }
+  @keyframes sheen-ltr {
+    0%,
+    55% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(120%);
+    }
+  }
+  [dir="ltr"] .btn-sheen::after {
+    transform: translateX(-120%);
+  }
+}

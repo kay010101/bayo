@@ -1,6 +1,8 @@
 import type ar from "./ar";
 
 const en: typeof ar = {
+  brand: "Bayo",
+  upload: { signIn: "Please sign in first", noFile: "No image received", tooBig: "The image is larger than 12 MB", unreadable: "We couldn't read that image. Try a JPG or PNG" },
   language: "Language",
   chooseLanguage: "Choose language",
   mode: {

@@ -1,6 +1,8 @@
 import type ar from "./ar";
 
 const bad: typeof ar = {
+  brand: "بایۆ",
+  upload: { signIn: "بەری هەمی تشتان بچە ژوور", noFile: "چ وێنە نەگەهشتن", tooBig: "وێنە ژ 12 مێگا مەزنترە", unreadable: "مە نەشیا وێنەی بخوینین. وێنەکا JPG یان PNG تاقی بکە" },
   language: "زمان",
   chooseLanguage: "زمانی هەلبژێرە",
   mode: {

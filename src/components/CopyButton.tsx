@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/i18n/client";
 
-export function CopyButton({ text, label, done = "انتسخ", className = "btn btn-sm btn-quiet" }: {
+export function CopyButton({ text, label, done, className = "btn btn-sm btn-quiet" }: {
   text: string;
   label: string;
   done?: string;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const { m } = useI18n();
   return (
     <button
       type="button"
@@ -28,7 +30,7 @@ export function CopyButton({ text, label, done = "انتسخ", className = "btn 
         setTimeout(() => setCopied(false), 1800);
       }}
     >
-      <span aria-live="polite">{copied ? done : label}</span>
+      <span aria-live="polite">{copied ? done ?? m.dashboard.copy.done : label}</span>
     </button>
   );
 }

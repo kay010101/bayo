@@ -1,5 +1,181 @@
 import type ar from "./ar";
 
-const en: typeof ar = {};
+const en: typeof ar = {
+  meta: {
+    title: "Bayo | A store for your Instagram page",
+    description:
+      "Open a store for your page in minutes: products with clear prices and sizes, orders straight to WhatsApp, cash on delivery or online payment with Wayl.",
+  },
+  nav: {
+    label: "Sections",
+    why: "Why Bayo",
+    themes: "Themes",
+    pricing: "Pricing",
+    demo: "Demo store",
+    login: "Log in",
+    open: "Open your store",
+    openShort: "Get started",
+    dashboard: "Dashboard",
+    menu: "Menu",
+    preferences: "Language and appearance",
+  },
+  hero: {
+    badge: "Stores for Instagram pages in Iraq",
+    titleA: "Let your link in bio",
+    titleB: "do the selling",
+    lead: "A store for your page with every product, its price and its sizes. Customers order on their own, the order lands on your WhatsApp ready to go, and they pay cash or online.",
+    ctaOpen: "Open your store for free",
+    ctaDashboard: "Go to your dashboard",
+    demo: "See a demo store",
+    trialNote: "{days}-day trial with every feature. No card, no contract.",
+  },
+  products: {
+    abaya: "Plain abaya",
+    perfume: "Oud perfume",
+    sneakers: "White sneakers",
+    necklace: "Gold necklace",
+    kleicha: "Kleicha box",
+    handbag: "Leather bag",
+    skincare: "Glow serum",
+    hoodie: "Cotton hoodie",
+    roses: "Rose bouquet",
+    watch: "Silver watch",
+    baby: "Newborn set",
+    earbuds: "Earbuds",
+  },
+  sellsLabel: "What pages sell on Bayo",
+  sells: [
+    "Abayas & clothing",
+    "Perfume & bakhoor",
+    "Accessories & gold",
+    "Homemade sweets",
+    "Flowers & gifts",
+    "Baby essentials",
+    "Makeup & skincare",
+    "Shoes & bags",
+    "Electronics",
+    "Streetwear",
+  ],
+  bakam: {
+    word: "How much?",
+    line: "The question that fills your DMs every single day.",
+    lineHi: "With Bayo, the answer is already in your store",
+    lineEnd: "before anyone asks.",
+    beforeTitle: "Your DMs before Bayo",
+    chats: ["how much?", "How much is this? Do you deliver to Basra?", "how much for size M", "bro what's the price??"],
+    lost: "And half of them leave before your reply arrives",
+    afterTitle: "The same customer with Bayo",
+    item: "White sneakers, size 42",
+    itemNote: "Picked by the customer in your store",
+    wa: {
+      title: "New order from Lamsa Store 🛍️",
+      orderNo: "Order no.: {code}",
+      line: "• White sneakers (42) × 1 = {total}",
+      delivery: "Delivery (Basra): {fee}",
+      total: "Total: {total}",
+      details: "Full name, phone and address",
+    },
+    done: "One message with everything in it. Confirm and ship.",
+  },
+  features: {
+    titleA: "Everything a page needs to sell,",
+    titleB: "in one place.",
+    pay: {
+      title: "Cash or online, in the same store",
+      body: "Cash on delivery works from day one. If you have a Wayl account, customers can pay with Qi Card or FIB and the money goes straight to your account.",
+      cod: "Cash on delivery",
+      online: "Online payment",
+      methods: ["Qi Card", "FIB", "Card"],
+    },
+    delivery: {
+      title: "Delivery fees per governorate",
+      body: "Set them once and they are added to the total based on the customer's governorate.",
+    },
+    reply: {
+      title: "A ready “How much?” reply in one tap",
+      body: "Every product gets a reply with its price and link. Copy it and paste it into your DMs.",
+      sample: "Hi there 🌹 The leather bag is {price}. You can order it right here…",
+      copy: "Copy reply",
+    },
+    sizes: { title: "Sizes and colours", body: "Customers choose before they order." },
+    discounts: { title: "Clear discounts", body: "The old price shows struck through.", off: "{pct}% off" },
+    mobile: { title: "All from your phone", body: "Snap a product, upload it, and the photo is compressed for you." },
+  },
+  themes: {
+    titleA: "Your store",
+    titleB: "looks like your brand.",
+    lead: "Three themes, each one takes your store's colour and logo. Switch between them in one tap.",
+    soft: { name: "Soft", desc: "Clean and white, for clothing and accessories", store: "Lamsa Store" },
+    boutique: { name: "Boutique", desc: "Naskh lettering and warm colours, for perfume and gifts", store: "Dar Al Oud" },
+    night: { name: "Night", desc: "Dark and bold, for electronics and streetwear", store: "NOVA" },
+    cart: "Cart",
+    order: "Order now",
+  },
+  steps: {
+    title: "Three steps and you're selling",
+    items: [
+      { title: "Sign up with your phone number", body: "Store name, WhatsApp number and a password. No card needed." },
+      { title: "Add your products", body: "Photo, price and sizes. Each product takes less than a minute from your phone." },
+      { title: "Put the link in your bio", body: "Copy your store link into your Instagram bio and wait for the first order on WhatsApp." },
+    ],
+  },
+  pricing: {
+    titleA: "Just two plans,",
+    titleB: "in Iraqi dinars.",
+    lead: "Every plan starts with a {days}-day trial with every feature. Bayo takes no commission on your sales.",
+    perMonth: "IQD / month",
+    start: "Start your trial",
+    basic: {
+      name: "Basic",
+      for: "For pages just starting out",
+      features: ["Up to 100 products, unlimited orders", "Cash on delivery and WhatsApp orders", "Delivery fees per governorate", "3 themes"],
+    },
+    pro: {
+      badge: "Most popular",
+      name: "Pro",
+      for: "For pages that sell every day",
+      features: [
+        "Everything in Basic, plus unlimited products",
+        "Online payment with Qi Card and FIB through Wayl",
+        "Your own domain for your store",
+        "Discount coupons and stats",
+      ],
+    },
+    setup: "Want someone to set up the whole store for you? We add your first 30 products and hand it over within 24 hours for a one-time {price}.",
+  },
+  faq: {
+    title: "Common questions",
+    items: [
+      {
+        q: "Do I need any website experience?",
+        a: "No. Sign up with your phone number, add products from your phone and copy the link into your bio. Most stores are ready in under an hour.",
+      },
+      {
+        q: "Where does my customers' money go?",
+        a: "With cash on delivery, you or your delivery company collect it. With online payment it goes straight to your own Wayl account. Bayo never holds your money.",
+      },
+      {
+        q: "What happens when the trial ends?",
+        a: "Pick a plan and carry on. If you don't, the store pauses and your data stays saved until you come back.",
+      },
+      {
+        q: "What will my store link look like?",
+        a: "During the trial your link looks like bayo/s/your-store-name. On the Pro plan you can connect your own domain.",
+      },
+      {
+        q: "Does Bayo take a cut of my sales?",
+        a: "No. You only pay the monthly subscription. Online payments carry Wayl's own fees, which come out of your Wayl account.",
+      },
+    ],
+  },
+  cta: {
+    titleA: "Your link in bio is",
+    titleB: "ready to sell.",
+    note: "{days} days free. Cancel anytime.",
+  },
+  footer: {
+    made: "Made in Iraq for Iraqi pages",
+  },
+};
 
 export default en;

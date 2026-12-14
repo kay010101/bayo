@@ -1,11 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { AUDIT_LABEL } from "@/lib/admin";
+import { dateFmt } from "@/i18n/format";
+import { getI18n } from "@/i18n/server";
 import { sql } from "@/lib/db";
-import { Empty, fmtDateTime } from "../../ui";
+import { Empty } from "../../ui";
 
-export const metadata = { title: "السجل" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return { title: m.admin.nav.activity };
+}
 
 export default async function Activity() {
+  const { m, locale } = await getI18n();
+  const t = m.admin.activity;
+  const fmtDateTime = dateFmt(locale, { dateStyle: "medium", timeStyle: "short" });
   const rows = await sql<{ id: string; action: string; target_type: string; target_id: string; detail: Record<string, unknown>; created_at: Date; admin: string | null; store: string | null }[]>`
     select l.*, a.name as admin, s.name as store from admin_audit l
     left join admins a on a.id = l.admin_id
@@ -13,18 +21,18 @@ export default async function Activity() {
     order by l.created_at desc limit 200`;
   return (
     <div>
-      <h1 className="text-3xl font-bold">سجل الأدمن</h1>
-      <p className="text-muted mt-1">كل تغيير سواه أي أدمن، وكل محاولة دخول فاشلة.</p>
+      <h1 className="text-3xl font-bold">{t.title}</h1>
+      <p className="text-muted mt-1">{t.sub}</p>
       <div className="mt-6">
-        {rows.length === 0 ? <Empty>السجل فارغ.</Empty> : (
+        {rows.length === 0 ? <Empty>{t.empty}</Empty> : (
           <ul className="panel divide-y divide-line">
             {rows.map((l) => (
               <li key={l.id} className="p-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="font-semibold">{l.admin ?? (l.action === "login_failed" ? "مجهول" : "—")}</span>
-                <span className={l.action === "login_failed" ? "text-bad" : ""}>{AUDIT_LABEL[l.action] ?? l.action}</span>
+                <span className="font-semibold">{l.admin ?? (l.action === "login_failed" ? t.unknown : "—")}</span>
+                <span className={l.action === "login_failed" ? "text-bad" : ""}>{m.admin.audit[l.action] ?? l.action}</span>
                 {l.target_type === "store" && (l.store ? (
                   <Link href={`/admin/stores/${l.target_id}`} className="text-bayo hover:underline underline-offset-4">{l.store}</Link>
-                ) : <span className="text-muted">{String(l.detail?.name ?? "متجر محذوف")}</span>)}
+                ) : <span className="text-muted">{String(l.detail?.name ?? t.deletedStore)}</span>)}
                 {l.action === "login_failed" && <span className="text-muted" dir="ltr">{l.target_id}</span>}
                 <span className="ms-auto text-xs text-muted">{fmtDateTime.format(new Date(l.created_at))}</span>
               </li>

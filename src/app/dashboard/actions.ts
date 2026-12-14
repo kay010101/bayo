@@ -5,11 +5,17 @@ import { redirect } from "next/navigation";
 import { encryptSecret, requireStore } from "@/lib/auth";
 import { sql, type ProductOption } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
+import { isLocale, LOCALES } from "@/i18n/config";
+import { f } from "@/i18n/format";
+import { getI18n } from "@/i18n/server";
+import { latinDigits } from "@/i18n/format";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
 
 const toInt = (v: FormDataEntryValue | null) => {
-  const n = Number(String(v ?? "").replace(/[^\d]/g, ""));
+  const digits = latinDigits(String(v ?? "")).replace(/[^\d]/g, "");
+  if (!digits) return NaN;
+  const n = Number(digits);
   return Number.isFinite(n) ? n : NaN;
 };
 const idList = (v: FormDataEntryValue | null) =>
@@ -21,6 +27,8 @@ const idList = (v: FormDataEntryValue | null) =>
 // ---------------- Products ----------------
 export async function saveProduct(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
+  const { m } = await getI18n();
+  const e = m.merchant.errors;
   const id = String(form.get("id") ?? "");
   const name = String(form.get("name") ?? "").trim();
   const price = toInt(form.get("price"));
@@ -39,14 +47,14 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
     options = [];
   }
 
-  if (!name) return { error: "اكتب اسم المنتج", field: "name" };
-  if (!Number.isFinite(price) || price <= 0) return { error: "اكتب السعر بالدينار، مثلاً 25000", field: "price" };
+  if (!name) return { error: e.productName, field: "name" };
+  if (!Number.isFinite(price) || price <= 0) return { error: e.productPrice, field: "price" };
   if (compare !== null && (!Number.isFinite(compare) || compare <= price))
-    return { error: "السعر قبل الخصم لازم يكون أكبر من السعر الحالي، أو اتركه فارغ", field: "compare_price" };
-  if (!images.length) return { error: "ضيف صورة وحدة على الأقل. المنتج بلا صورة ما ينطلب", field: "images" };
+    return { error: e.comparePrice, field: "compare_price" };
+  if (!images.length) return { error: e.productImages, field: "images" };
 
   const owned = await sql`select id from images where store_id = ${store.id} and id = any(${images}::uuid[])`;
-  if (owned.length !== images.length) return { error: "صورة وحدة ما تخص متجرك. ارفعها من جديد", field: "images" };
+  if (owned.length !== images.length) return { error: e.imageNotYours, field: "images" };
 
   if (id) {
     await sql`
@@ -94,58 +102,79 @@ export async function setOrderStatus(form: FormData) {
 // ---------------- Settings ----------------
 export async function saveStoreInfo(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
+  const { m } = await getI18n();
   const name = String(form.get("name") ?? "").trim();
   const tagline = String(form.get("tagline") ?? "").trim().slice(0, 120);
   const instagram = String(form.get("instagram") ?? "").trim().replace(/^@/, "").slice(0, 40);
   const whatsapp = normalizeIraqiPhone(String(form.get("whatsapp") ?? ""));
   const logo = idList(form.get("logo"))[0] ?? null;
-  if (name.length < 2) return { error: "اكتب اسم المتجر", field: "name" };
-  if (!whatsapp) return { error: "رقم الواتساب لازم يكون عراقي، مثل 0770 123 4567", field: "whatsapp" };
+  if (name.length < 2) return { error: m.merchant.errors.storeName, field: "name" };
+  if (!whatsapp) return { error: m.merchant.errors.whatsapp, field: "whatsapp" };
   await sql`update stores set name = ${name}, tagline = ${tagline}, instagram = ${instagram}, whatsapp = ${whatsapp},
     logo_image_id = ${logo} where id = ${store.id}`;
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/s/${store.slug}`, "layout");
-  return { ok: "انحفظت معلومات المتجر" };
+  return { ok: m.merchant.saved.storeInfo };
 }
 
 export async function saveAppearance(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
+  const { m } = await getI18n();
   const theme = String(form.get("theme"));
   const accent = String(form.get("accent"));
-  if (!["soft", "boutique", "night"].includes(theme)) return { error: "اختار قالب" };
-  if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: "اختار لون صحيح" };
+  if (!["soft", "boutique", "night"].includes(theme)) return { error: m.merchant.errors.theme };
+  if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: m.merchant.errors.accent };
   await sql`update stores set theme = ${theme}, accent = ${accent} where id = ${store.id}`;
   revalidatePath(`/s/${store.slug}`, "layout");
   revalidatePath("/dashboard/settings");
-  return { ok: "انحفظ شكل المتجر" };
+  return { ok: m.merchant.saved.appearance };
 }
 
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
+  const { m } = await getI18n();
   for (const g of GOVERNORATES) {
     const fee = toInt(form.get(`fee:${g}`));
     const enabled = form.get(`on:${g}`) === "on";
-    if (!Number.isFinite(fee) || fee < 0) return { error: `أجرة التوصيل لـ ${g} لازم تكون رقم` };
+    if (!Number.isFinite(fee) || fee < 0) return { error: f(m.merchant.errors.deliveryFee, { gov: m.common.governorates[g] ?? g }) };
     await sql`
       insert into delivery_zones (store_id, governorate, fee, enabled) values (${store.id}, ${g}, ${fee}, ${enabled})
       on conflict (store_id, governorate) do update set fee = excluded.fee, enabled = excluded.enabled`;
   }
   revalidatePath(`/s/${store.slug}`, "layout");
-  return { ok: "انحفظت أجور التوصيل" };
+  return { ok: m.merchant.saved.delivery };
 }
 
 export async function savePayments(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
+  const { m } = await getI18n();
   const cod = form.get("cod_enabled") === "on";
   const wayl = form.get("wayl_enabled") === "on";
   const env = form.get("wayl_env") === "live" ? "live" : "test";
   const token = String(form.get("wayl_token") ?? "").trim();
-  if (!cod && !wayl) return { error: "خلّي طريقة دفع وحدة على الأقل شغّالة" };
-  if (wayl && !token && !store.wayl_token_enc) return { error: "حتى يشتغل الدفع الإلكتروني، الصق توكن Wayl", field: "wayl_token" };
+  if (!cod && !wayl) return { error: m.merchant.errors.paymentMethod };
+  if (wayl && !token && !store.wayl_token_enc) return { error: m.merchant.errors.waylToken, field: "wayl_token" };
   const enc = token ? encryptSecret(token) : store.wayl_token_enc;
   await sql`update stores set cod_enabled = ${cod}, wayl_enabled = ${wayl}, wayl_env = ${env}, wayl_token_enc = ${enc}
     where id = ${store.id}`;
   revalidatePath("/dashboard/settings");
   revalidatePath(`/s/${store.slug}`, "layout");
-  return { ok: "انحفظت طرق الدفع" };
+  return { ok: m.merchant.saved.payments };
+}
+
+export async function saveLanguages(_: ActionState, form: FormData): Promise<ActionState> {
+  const { store } = await requireStore();
+  const { m } = await getI18n();
+  const picked = new Set(form.getAll("languages").map(String).filter(isLocale));
+  const languages = LOCALES.filter((l) => picked.has(l));
+  const defaultLang = form.get("default_lang");
+  const allowDark = form.get("allow_dark") === "on";
+  if (!languages.length) return { error: m.merchant.errors.languagesNone, field: "languages" };
+  if (!isLocale(defaultLang) || !languages.includes(defaultLang))
+    return { error: m.merchant.errors.defaultLang, field: "default_lang" };
+  await sql`update stores set languages = ${languages}::text[], default_lang = ${defaultLang}, allow_dark = ${allowDark}
+    where id = ${store.id}`;
+  revalidatePath("/dashboard/settings");
+  revalidatePath(`/s/${store.slug}`, "layout");
+  return { ok: m.merchant.saved.languages };
 }

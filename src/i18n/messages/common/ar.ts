@@ -1,5 +1,7 @@
 // Arabic (Iraqi) is the source of truth: every other language file must have exactly these keys.
 const ar = {
+  brand: "بايو",
+  upload: { signIn: "سجّل دخولك أول", noFile: "ما وصلت صورة", tooBig: "الصورة أكبر من 12 ميغا", unreadable: "ما قدرنا نقرأ الصورة. جرّب صورة JPG أو PNG" },
   language: "اللغة",
   chooseLanguage: "اختار اللغة",
   mode: {

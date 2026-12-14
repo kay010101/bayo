@@ -39,7 +39,7 @@
    <html data-mode="system|light|dark">. A nested element can force a mode for its subtree
    (a store that turned dark mode off sets data-mode="light" on its wrapper). */
 @custom-variant dark {
-  &:where([data-mode="dark"], [data-mode="dark"] *) {
+  &:where([data-mode="dark"], [data-mode="dark"] *):not(:where([data-mode="light"], [data-mode="light"] *)) {
     @slot;
   }
   @media (prefers-color-scheme: dark) {
@@ -248,8 +248,13 @@ textarea.input {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-paper); /* a punched hole shows the page behind it */
   box-shadow: inset 0 0 0 1.5px var(--color-on-tag);
+}
+/* The tag points toward the reading direction: mirror it for left-to-right pages. */
+[dir="ltr"] .tag {
+  border-radius: 14px 6px 6px 14px;
+  padding: 0.15rem 0.55rem 0.15rem 0.7rem;
 }
 .tag-flat {
   transform: none;

@@ -3,18 +3,18 @@
 import { useActionState, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { SubmitButton } from "@/components/FormBits";
+import { useI18n } from "@/i18n/client";
 import type { Product, ProductOption } from "@/lib/db";
 import { saveProduct, type ActionState } from "../actions";
 
-const PRESETS: ProductOption[] = [
-  { name: "المقاس", values: ["S", "M", "L", "XL"] },
-  { name: "اللون", values: ["أسود", "أبيض"] },
-];
-
 export function ProductForm({ product, categories }: { product?: Product; categories: string[] }) {
+  const { m } = useI18n();
+  const t = m.dashboard.form;
   const [state, action] = useActionState<ActionState, FormData>(saveProduct, undefined);
   const [options, setOptions] = useState<ProductOption[]>(product?.options ?? []);
   const err = (f: string) => state?.field === f;
+  // Quick-add presets in the merchant's language (what they type is what customers see).
+  const presets: ProductOption[] = [t.presets.size, t.presets.color];
 
   const updateOption = (i: number, patch: Partial<ProductOption>) =>
     setOptions((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
@@ -31,90 +31,92 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       )}
 
       <section className="panel p-5 md:p-6 grid gap-5">
-        <ImageUploader name="images" initial={product?.images ?? []} label="صور المنتج" />
-        {err("images") && <p className="text-sm text-bad -mt-3">ضيف صورة وحدة على الأقل.</p>}
+        <ImageUploader name="images" initial={product?.images ?? []} label={t.images} />
+        {err("images") && <p className="text-sm text-bad -mt-3">{t.imagesRequired}</p>}
 
         <label className="field">
-          <span>اسم المنتج</span>
-          <input name="name" className="input" defaultValue={product?.name} placeholder="مثلاً: تيشيرت أوفرسايز قطن" aria-invalid={err("name") || undefined} />
+          <span>{t.name}</span>
+          <input name="name" className="input" defaultValue={product?.name} placeholder={t.namePlaceholder} aria-invalid={err("name") || undefined} />
         </label>
 
         <div className="grid sm:grid-cols-2 gap-5">
           <label className="field">
-            <span>السعر (د.ع)</span>
-            <input name="price" inputMode="numeric" className="input" dir="ltr" defaultValue={product?.price} placeholder="25000" aria-invalid={err("price") || undefined} />
+            <span>{t.price}</span>
+            <input name="price" inputMode="numeric" className="input" defaultValue={product?.price} placeholder="25000" aria-invalid={err("price") || undefined} />
           </label>
           <label className="field">
-            <span>السعر قبل الخصم (اختياري)</span>
-            <input name="compare_price" inputMode="numeric" className="input" dir="ltr" defaultValue={product?.compare_price ?? ""} placeholder="30000" aria-invalid={err("compare_price") || undefined} />
-            <small>يطلع مشطوب جنب السعر الجديد.</small>
+            <span>{t.comparePrice}</span>
+            <input name="compare_price" inputMode="numeric" className="input" defaultValue={product?.compare_price ?? ""} placeholder="30000" aria-invalid={err("compare_price") || undefined} />
+            <small>{t.compareHelp}</small>
           </label>
         </div>
 
         <label className="field">
-          <span>القسم (اختياري)</span>
-          <input name="category" className="input" list="cats" defaultValue={product?.category} placeholder="مثلاً: تيشيرتات" />
+          <span>{t.category}</span>
+          <input name="category" className="input" list="cats" defaultValue={product?.category} placeholder={t.categoryPlaceholder} />
           <datalist id="cats">
             {categories.map((c) => (
               <option key={c} value={c} />
             ))}
           </datalist>
-          <small>الزبون يقدر يفلتر المنتجات حسب القسم.</small>
+          <small>{t.categoryHelp}</small>
         </label>
 
         <label className="field">
-          <span>الوصف (اختياري)</span>
-          <textarea name="description" className="input" defaultValue={product?.description} placeholder="الخامة، القياسات، طريقة الغسيل…" />
+          <span>{t.description}</span>
+          <textarea name="description" className="input" defaultValue={product?.description} placeholder={t.descriptionPlaceholder} />
         </label>
       </section>
 
       <section className="panel p-5 md:p-6 grid gap-4">
         <div>
-          <h2 className="text-lg font-semibold">المقاسات والألوان</h2>
-          <p className="text-sm text-muted">الزبون يختار منها قبل ما يطلب، وتوصلك ويا الطلب.</p>
+          <h2 className="text-lg font-semibold">{t.optionsTitle}</h2>
+          <p className="text-sm text-muted">{t.optionsHelp}</p>
         </div>
         {options.map((o, i) => (
           <div key={i} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end">
             <label className="field">
-              <span className="text-sm">اسم الخيار</span>
+              <span className="text-sm">{t.optionName}</span>
               <input className="input" value={o.name} onChange={(e) => updateOption(i, { name: e.target.value })} />
             </label>
             <label className="field">
-              <span className="text-sm">القيم، افصل بينها بفارزة</span>
+              <span className="text-sm">{t.optionValues}</span>
               <input
                 className="input"
-                value={o.values.join("، ")}
-                onChange={(e) => updateOption(i, { values: e.target.value.split(/[,،]\s*/) })}
+                value={o.values.join(t.valuesSeparator)}
+                onChange={(e) => updateOption(i, { values: e.target.value.split(/\s*[,،]\s*/) })}
               />
             </label>
             <button type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((p) => p.filter((_, j) => j !== i))}>
-              احذف
+              {t.removeOption}
             </button>
           </div>
         ))}
         <div className="flex flex-wrap gap-2">
-          {PRESETS.filter((p) => !options.some((o) => o.name === p.name)).map((p) => (
-            <button key={p.name} type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((prev) => [...prev, p])}>
-              + {p.name}
-            </button>
-          ))}
+          {presets
+            .filter((p) => !options.some((o) => o.name === p.name))
+            .map((p) => (
+              <button key={p.name} type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((prev) => [...prev, p])}>
+                <span aria-hidden>+</span> {p.name}
+              </button>
+            ))}
           <button type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((prev) => [...prev, { name: "", values: [] }])}>
-            + خيار ثاني
+            <span aria-hidden>+</span> {t.addOption}
           </button>
         </div>
       </section>
 
       <label className="panel p-5 flex items-center gap-3 cursor-pointer">
-        <input type="checkbox" name="is_visible" defaultChecked={product?.is_visible ?? true} className="w-5 h-5 accent-[var(--color-bayo)]" />
+        <input type="checkbox" name="is_visible" defaultChecked={product?.is_visible ?? true} className="w-5 h-5 shrink-0 accent-[var(--color-bayo)]" />
         <span>
-          <span className="font-semibold">يطلع بالمتجر</span>
-          <span className="block text-sm text-muted">شيل العلامة إذا المنتج نافد وتريد تخفيه مؤقتاً.</span>
+          <span className="font-semibold">{t.visible}</span>
+          <span className="block text-sm text-muted">{t.visibleHelp}</span>
         </span>
       </label>
 
       <div className="sticky bottom-20 md:bottom-4">
-        <SubmitButton pending="نحفظ…" className="btn btn-primary w-full md:w-auto md:min-w-56">
-          {product ? "احفظ التعديلات" : "ضيف المنتج"}
+        <SubmitButton pending={t.saving} className="btn btn-primary w-full md:w-auto md:min-w-56">
+          {product ? t.saveChanges : t.addProduct}
         </SubmitButton>
       </div>
     </form>

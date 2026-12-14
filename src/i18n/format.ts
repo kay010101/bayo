@@ -16,3 +16,8 @@ export function money(n: number, locale: Locale = "ar") {
 export function dateFmt(locale: Locale, opts: Intl.DateTimeFormatOptions = { dateStyle: "medium" }) {
   return new Intl.DateTimeFormat(INTL_LOCALE[locale], { timeZone: "Asia/Baghdad", ...opts });
 }
+
+/** Arabic-Indic (٠-٩) and Persian/Kurdish (۰-۹) digits → 0-9, so numbers typed on any Iraqi keyboard work. */
+export function latinDigits(v: string) {
+  return v.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}

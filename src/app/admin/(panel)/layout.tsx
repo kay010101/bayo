@@ -1,13 +1,25 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Preferences } from "@/components/Preferences";
+import { getI18n } from "@/i18n/server";
 import { requireAdmin } from "@/lib/admin";
 import { sql } from "@/lib/db";
 import { adminLogout } from "../actions";
 import { AdminNav } from "./AdminNav";
 
-export const metadata = { title: { default: "أدمن بايو", template: "%s | أدمن بايو" }, robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return {
+    title: { default: m.admin.meta.brand, template: `%s | ${m.admin.meta.brand}` },
+    robots: { index: false, follow: false },
+  };
+}
+
+// The sidebar's native <select> popup inherits the sidebar's light text; give its options readable colors.
+const prefs = "[&_option]:bg-surface [&_option]:text-ink";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const admin = await requireAdmin();
+  const [admin, { m }] = await Promise.all([requireAdmin(), getI18n()]);
   // Stores that need a follow-up: trial or plan ending within 3 days.
   const [{ n }] = await sql<{ n: number }[]>`
     select count(*)::int as n from stores where status = 'active' and (
@@ -16,23 +28,30 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr]">
-      <aside className="bg-ink text-paper md:sticky md:top-0 md:h-dvh flex flex-col gap-5 md:gap-8 p-4 md:p-5">
-        <div className="flex items-center justify-between gap-3">
+      {/* A dark sidebar in both modes: ink/paper flip in dark mode, so dark mode uses surface/ink. */}
+      <aside className="bg-ink text-paper dark:bg-surface dark:text-ink dark:border-e dark:border-line md:sticky md:top-0 md:h-dvh flex flex-col gap-5 md:gap-8 p-4 md:p-5">
+        <div className="flex flex-wrap items-center gap-3">
           <Link href="/admin" className="flex items-center gap-2.5 font-bold display text-lg">
-            <span className="w-8 h-8 rounded-full bg-tag grid place-items-center text-ink text-sm" aria-hidden>ب</span>
-            بايو
-            <span className="rounded-full bg-white/15 text-xs px-2 leading-6 font-medium">أدمن</span>
+            <span className="w-8 h-8 rounded-full bg-tag grid place-items-center text-on-tag text-sm" aria-hidden>ب</span>
+            {m.admin.brand}
+            <span className="rounded-full bg-white/15 text-xs px-2 leading-6 font-medium">{m.admin.chip}</span>
           </Link>
-          <form action={adminLogout} className="md:hidden">
-            <button className="text-sm text-paper/70 hover:text-paper">خروج</button>
-          </form>
+          <div className="md:hidden ms-auto flex items-center gap-3">
+            <Preferences className={prefs} />
+            <form action={adminLogout}>
+              <button className="text-sm opacity-75 hover:opacity-100">{m.admin.logout}</button>
+            </form>
+          </div>
         </div>
         <AdminNav alerts={n} />
-        <div className="hidden md:grid mt-auto gap-2 text-sm text-paper/70">
-          <p className="truncate">{admin.name}</p>
-          <p className="truncate text-xs" dir="ltr" style={{ textAlign: "right" }}>{admin.email}</p>
+        <div className="hidden md:grid mt-auto gap-2 text-sm">
+          <Preferences className={`mb-2 ${prefs}`} />
+          <p className="truncate opacity-75">{admin.name}</p>
+          <p className="truncate text-xs opacity-75">
+            <span dir="ltr">{admin.email}</span>
+          </p>
           <form action={adminLogout}>
-            <button className="hover:text-paper">تسجيل خروج</button>
+            <button className="opacity-75 hover:opacity-100">{m.admin.logoutLong}</button>
           </form>
         </div>
       </aside>

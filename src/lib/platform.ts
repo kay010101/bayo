@@ -30,7 +30,9 @@ export const getSettings = cache(async (): Promise<PlatformSettings> => {
   return out as PlatformSettings;
 });
 
-export const PLANS: Record<string, string> = { trial: "تجربة", basic: "أساسي", pro: "برو" };
+/** Plan keys. Show them with m.common.plans[plan] (src/i18n/messages/common). */
+export const PLAN_KEYS = ["trial", "basic", "pro"] as const;
+export type Plan = (typeof PLAN_KEYS)[number];
 
 export type Access =
   | { state: "open"; kind: "trial" | "paid"; endsAt: Date | null; daysLeft: number | null }

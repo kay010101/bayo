@@ -1,36 +1,37 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { dateFmt, f, num } from "@/i18n/format";
+import { getI18n } from "@/i18n/server";
 import { sql, type Store } from "@/lib/db";
 import { displayPhone, normalizeIraqiPhone } from "@/lib/iraq";
-import { Empty, fmtDate, num, StoreBadge } from "../../ui";
+import { Empty, plural, StoreBadge } from "../../ui";
 
-export const metadata = { title: "المتاجر" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return { title: m.admin.nav.stores };
+}
 
-const FILTERS = [
-  { key: "", label: "الكل" },
-  { key: "trial", label: "بالتجربة" },
-  { key: "paid", label: "مشتركين" },
-  { key: "ending", label: "ينتهي قريب" },
-  { key: "expired", label: "منتهي" },
-  { key: "suspended", label: "موقوف" },
-];
+const FILTERS = ["", "trial", "paid", "ending", "expired", "suspended"] as const;
 
 type Row = Store & { phone: string | null; owner: string | null; products: number; orders: number; last_order: Date | null };
 const PER = 50;
 
 export default async function Stores({ searchParams }: { searchParams: Promise<{ f?: string; q?: string; p?: string; deleted?: string }> }) {
-  const sp = await searchParams;
-  const f = FILTERS.some((x) => x.key === sp.f) ? sp.f! : "";
+  const [sp, { m, locale }] = await Promise.all([searchParams, getI18n()]);
+  const t = m.admin.stores;
+  const fmtDate = dateFmt(locale);
+  const filter = (FILTERS as readonly string[]).includes(sp.f ?? "") ? sp.f! : "";
   const q = (sp.q ?? "").trim().slice(0, 60);
   const page = Math.max(1, Number(sp.p) || 1);
   const phone = normalizeIraqiPhone(q);
 
   const where = sql`
     where true
-    ${f === "trial" ? sql`and s.status = 'active' and s.plan = 'trial' and s.trial_ends_at > now()` : sql``}
-    ${f === "paid" ? sql`and s.status = 'active' and s.plan <> 'trial' and (s.plan_ends_at is null or s.plan_ends_at > now())` : sql``}
-    ${f === "ending" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at between now() and now() + interval '3 days') or (s.plan <> 'trial' and s.plan_ends_at between now() and now() + interval '3 days'))` : sql``}
-    ${f === "expired" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at <= now()) or (s.plan <> 'trial' and s.plan_ends_at <= now()))` : sql``}
-    ${f === "suspended" ? sql`and s.status = 'suspended'` : sql``}
+    ${filter === "trial" ? sql`and s.status = 'active' and s.plan = 'trial' and s.trial_ends_at > now()` : sql``}
+    ${filter === "paid" ? sql`and s.status = 'active' and s.plan <> 'trial' and (s.plan_ends_at is null or s.plan_ends_at > now())` : sql``}
+    ${filter === "ending" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at between now() and now() + interval '3 days') or (s.plan <> 'trial' and s.plan_ends_at between now() and now() + interval '3 days'))` : sql``}
+    ${filter === "expired" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at <= now()) or (s.plan <> 'trial' and s.plan_ends_at <= now()))` : sql``}
+    ${filter === "suspended" ? sql`and s.status = 'suspended'` : sql``}
     ${q ? sql`and (s.name ilike ${"%" + q + "%"} or s.slug ilike ${"%" + q + "%"} or u.phone = ${phone ?? q})` : sql``}`;
 
   const [rows, [{ total }]] = await Promise.all([
@@ -46,7 +47,7 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
   ]);
 
   const qs = (over: Record<string, string | number>) => {
-    const u = new URLSearchParams({ ...(f && { f }), ...(q && { q }), ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, String(v)])) });
+    const u = new URLSearchParams({ ...(filter && { f: filter }), ...(q && { q }), ...Object.fromEntries(Object.entries(over).map(([k, v]) => [k, String(v)])) });
     for (const [k, v] of [...u]) if (!v) u.delete(k);
     const s = u.toString();
     return s ? `?${s}` : "";
@@ -56,46 +57,46 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold">المتاجر</h1>
-          <p className="text-muted mt-1">{num(total)} متجر</p>
+          <h1 className="text-3xl font-bold">{t.title}</h1>
+          <p className="text-muted mt-1">{plural(total, m.admin.count.stores, locale)}</p>
         </div>
         <form className="flex gap-2 w-full sm:w-auto" role="search">
-          {f && <input type="hidden" name="f" value={f} />}
-          <input name="q" defaultValue={q} placeholder="اسم، رابط أو رقم موبايل" className="input sm:w-72" aria-label="بحث بالمتاجر" />
-          <button className="btn btn-sm btn-primary shrink-0">ابحث</button>
+          {filter && <input type="hidden" name="f" value={filter} />}
+          <input name="q" defaultValue={q} placeholder={t.searchPlaceholder} className="input sm:w-72" aria-label={t.searchLabel} />
+          <button className="btn btn-sm btn-primary shrink-0">{m.admin.search}</button>
         </form>
       </div>
 
-      {sp.deleted && <p role="status" className="mt-4 panel p-4 text-sm">انحذف المتجر.</p>}
+      {sp.deleted && <p role="status" className="mt-4 panel p-4 text-sm">{t.deleted}</p>}
 
-      <nav aria-label="فلترة المتاجر" className="mt-5 flex gap-2 overflow-x-auto pb-1">
-        {FILTERS.map((x) => (
+      <nav aria-label={t.filtersLabel} className="mt-5 flex gap-2 overflow-x-auto pb-1">
+        {FILTERS.map((key) => (
           <Link
-            key={x.key}
-            href={`/admin/stores${qs({ f: x.key, p: "" })}`}
-            aria-current={f === x.key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${f === x.key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"}`}
+            key={key}
+            href={`/admin/stores${qs({ f: key, p: "" })}`}
+            aria-current={filter === key ? "page" : undefined}
+            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${filter === key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"}`}
           >
-            {x.label}
+            {key ? t.filters[key] : m.admin.all}
           </Link>
         ))}
       </nav>
 
       <div className="mt-5">
         {rows.length === 0 ? (
-          <Empty>{q ? `ماكو متجر يطابق «${q}».` : "ماكو متاجر بهالفلتر."}</Empty>
+          <Empty>{q ? f(t.noMatch, { q }) : t.emptyFilter}</Empty>
         ) : (
           <div className="panel overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-muted text-start">
                 <tr className="border-b border-line">
-                  <th className="text-start font-medium p-4">المتجر</th>
-                  <th className="text-start font-medium p-4">صاحبه</th>
-                  <th className="text-start font-medium p-4">الحالة</th>
-                  <th className="text-end font-medium p-4">منتجات</th>
-                  <th className="text-end font-medium p-4">طلبات</th>
-                  <th className="text-start font-medium p-4">آخر طلب</th>
-                  <th className="text-start font-medium p-4">انضم</th>
+                  <th className="text-start font-medium p-4">{t.cols.store}</th>
+                  <th className="text-start font-medium p-4">{t.cols.owner}</th>
+                  <th className="text-start font-medium p-4">{t.cols.status}</th>
+                  <th className="text-end font-medium p-4">{t.cols.products}</th>
+                  <th className="text-end font-medium p-4">{t.cols.orders}</th>
+                  <th className="text-start font-medium p-4">{t.cols.lastOrder}</th>
+                  <th className="text-start font-medium p-4">{t.cols.joined}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -103,15 +104,15 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
                   <tr key={s.id} className="hover:bg-paper/60">
                     <td className="p-4">
                       <Link href={`/admin/stores/${s.id}`} className="font-semibold hover:underline underline-offset-4">{s.name}</Link>
-                      <div className="text-xs text-muted" dir="ltr" style={{ textAlign: "right" }}>/s/{s.slug}</div>
+                      <div className="text-xs text-muted"><span dir="ltr">/s/{s.slug}</span></div>
                     </td>
                     <td className="p-4 whitespace-nowrap">
                       {s.owner}
-                      <div className="text-xs text-muted" dir="ltr" style={{ textAlign: "right" }}>{s.phone ? displayPhone(s.phone) : "—"}</div>
+                      <div className="text-xs text-muted">{s.phone ? <span dir="ltr">{displayPhone(s.phone)}</span> : "—"}</div>
                     </td>
                     <td className="p-4"><StoreBadge store={s} /></td>
-                    <td className="p-4 text-end tabular-nums">{num(s.products)}</td>
-                    <td className="p-4 text-end tabular-nums">{num(s.orders)}</td>
+                    <td className="p-4 text-end tabular-nums">{num(s.products, locale)}</td>
+                    <td className="p-4 text-end tabular-nums">{num(s.orders, locale)}</td>
                     <td className="p-4 whitespace-nowrap text-muted">{s.last_order ? fmtDate.format(new Date(s.last_order)) : "—"}</td>
                     <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(s.created_at))}</td>
                   </tr>
@@ -123,10 +124,10 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
       </div>
 
       {total > PER && (
-        <nav aria-label="الصفحات" className="mt-5 flex items-center justify-between text-sm">
-          {page > 1 ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page - 1 })}`}>السابقة</Link> : <span />}
-          <span className="text-muted">صفحة {page} من {Math.ceil(total / PER)}</span>
-          {page * PER < total ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page + 1 })}`}>التالية</Link> : <span />}
+        <nav aria-label={m.admin.pager.label} className="mt-5 flex items-center justify-between text-sm">
+          {page > 1 ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page - 1 })}`}>{m.admin.pager.prev}</Link> : <span />}
+          <span className="text-muted">{f(m.admin.pager.page, { page: num(page, locale), pages: num(Math.ceil(total / PER), locale) })}</span>
+          {page * PER < total ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page + 1 })}`}>{m.admin.pager.next}</Link> : <span />}
         </nav>
       )}
     </div>

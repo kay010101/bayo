@@ -1,18 +1,20 @@
 import sharp from "sharp";
 import { getSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { getI18n } from "@/i18n/server";
 
 const MAX_BYTES = 12 * 1024 * 1024;
 
 // Trial storage: images live in Postgres as compressed WebP. Swap for R2 later behind this route.
 export async function POST(req: Request) {
   const session = await getSession();
-  if (!session) return Response.json({ error: "سجّل دخولك أول" }, { status: 401 });
+  const { m } = await getI18n();
+  if (!session) return Response.json({ error: m.common.upload.signIn }, { status: 401 });
 
   const form = await req.formData();
   const file = form.get("file");
-  if (!(file instanceof File)) return Response.json({ error: "ما وصلت صورة" }, { status: 400 });
-  if (file.size > MAX_BYTES) return Response.json({ error: "الصورة أكبر من 12 ميغا" }, { status: 413 });
+  if (!(file instanceof File)) return Response.json({ error: m.common.upload.noFile }, { status: 400 });
+  if (file.size > MAX_BYTES) return Response.json({ error: m.common.upload.tooBig }, { status: 413 });
   const kind = form.get("kind") === "logo" ? "logo" : "photo";
 
   try {
@@ -29,6 +31,6 @@ export async function POST(req: Request) {
       returning id`;
     return Response.json({ id: row.id });
   } catch {
-    return Response.json({ error: "ما قدرنا نقرأ الصورة. جرّب صورة JPG أو PNG" }, { status: 422 });
+    return Response.json({ error: m.common.upload.unreadable }, { status: 422 });
   }
 }

@@ -11,13 +11,12 @@ import "./globals.css";
 import { I18nProvider } from "@/i18n/client";
 import { DIR, HTML_LANG } from "@/i18n/config";
 import { messagesFor } from "@/i18n/messages";
-import { getLocale, getMode } from "@/i18n/server";
+import { getI18n, getLocale, getMode } from "@/i18n/server";
 
-export const metadata: Metadata = {
-  title: { default: "بايو | متجر لبيجك على الإنستا", template: "%s | بايو" },
-  description:
-    "افتح متجر لبيجك خلال دقائق: منتجات بأسعار ومقاسات واضحة، طلب مباشر على الواتساب، دفع عند الاستلام أو إلكتروني بـ Wayl.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return { title: { default: m.common.brand, template: `%s | ${m.common.brand}` } };
+}
 
 export const viewport: Viewport = {
   themeColor: [

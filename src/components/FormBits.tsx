@@ -2,6 +2,7 @@
 
 import { useFormStatus } from "react-dom";
 import { useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 export function SubmitButton({ children, pending: pendingLabel, className = "btn btn-primary w-full" }: {
   children: React.ReactNode;
@@ -9,9 +10,10 @@ export function SubmitButton({ children, pending: pendingLabel, className = "btn
   className?: string;
 }) {
   const { pending } = useFormStatus();
+  const { m } = useI18n();
   return (
     <button type="submit" className={className} disabled={pending} aria-busy={pending}>
-      {pending ? pendingLabel ?? "لحظة…" : children}
+      {pending ? pendingLabel ?? m.common.loading : children}
     </button>
   );
 }
@@ -32,13 +34,15 @@ export function PasswordInput({ name, autoComplete, invalid, describedBy }: {
   describedBy?: string;
 }) {
   const [show, setShow] = useState(false);
+  const { m } = useI18n();
+  const t = m.dashboard.password;
   return (
     <div className="relative">
       <input
         name={name}
         type={show ? "text" : "password"}
         autoComplete={autoComplete}
-        className="input pe-20"
+        className="input pe-24"
         required
         minLength={6}
         aria-invalid={invalid || undefined}
@@ -47,9 +51,11 @@ export function PasswordInput({ name, autoComplete, invalid, describedBy }: {
       <button
         type="button"
         onClick={() => setShow((s) => !s)}
+        aria-label={show ? t.hideLabel : t.showLabel}
+        aria-pressed={show}
         className="absolute inset-y-0 end-2 my-auto h-9 px-3 rounded-full text-sm text-muted hover:text-ink"
       >
-        {show ? "إخفاء" : "إظهار"}
+        {show ? t.hide : t.show}
       </button>
     </div>
   );
