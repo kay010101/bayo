@@ -18,6 +18,13 @@ export function SubmitButton({ children, pending: pendingLabel, className = "btn
   );
 }
 
+/**
+ * React resets a form's uncontrolled fields after every `<form action>` submit, including refused ones, so the
+ * merchant would lose what they typed. Put `onReset={keepFormValues}` on forms that should keep their values
+ * (they redirect, re-render from the server, or show an error next to what was typed).
+ */
+export const keepFormValues = (e: React.FormEvent<HTMLFormElement>) => e.preventDefault();
+
 export function FieldError({ show, message, id }: { show: boolean; message?: string; id: string }) {
   if (!show || !message) return null;
   return (

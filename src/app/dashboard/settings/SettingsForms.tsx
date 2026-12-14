@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
-import { SubmitButton } from "@/components/FormBits";
+import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { CopyButton } from "@/components/CopyButton";
 import { useI18n } from "@/i18n/client";
 import { HTML_LANG, LOCALE_NAME, LOCALES, type Locale } from "@/i18n/config";
@@ -75,7 +75,7 @@ export function StoreInfoForm({ s }: { s: StoreView }) {
   const t = m.merchant.settings.info;
   return (
     <Section title={t.title}>
-      <form action={action} className="grid gap-5">
+      <form action={action} onReset={keepFormValues} className="grid gap-5">
         <ImageUploader name="logo" kind="logo" max={1} initial={s.logo ? [s.logo] : []} label={t.logo} />
         <div className="grid sm:grid-cols-2 gap-5 items-start">
           <label className="field">
@@ -117,7 +117,7 @@ export function AppearanceForm({ s }: { s: StoreView }) {
   const t = m.merchant.settings.appearance;
   return (
     <Section title={t.title} note={t.note}>
-      <form action={action} className="grid gap-6">
+      <form action={action} onReset={keepFormValues} className="grid gap-6">
         <fieldset>
           <legend className="font-medium mb-3">{t.theme}</legend>
           <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
@@ -184,7 +184,7 @@ export function LanguagesForm({ s }: { s: StoreView }) {
 
   return (
     <Section title={t.title} note={t.note}>
-      <form action={action} className="grid gap-6">
+      <form action={action} onReset={keepFormValues} className="grid gap-6">
         <fieldset aria-describedby="langs-help">
           <legend className="font-medium mb-1">{t.offered}</legend>
           <p id="langs-help" className="text-sm text-muted mb-3">{t.offeredHelp}</p>
@@ -247,7 +247,7 @@ export function DeliveryForm({ zones }: { zones: { governorate: string; fee: num
   const t = m.merchant.settings.delivery;
   return (
     <Section title={t.title} note={t.note}>
-      <form action={action} className="grid gap-5">
+      <form action={action} onReset={keepFormValues} className="grid gap-5">
         <div className="grid sm:grid-cols-2 gap-x-8 gap-y-2">
           {zones.map((z, i) => {
             const gov = m.common.governorates[z.governorate] ?? z.governorate;
@@ -284,7 +284,7 @@ export function PaymentsForm({ s }: { s: StoreView }) {
   const t = m.merchant.settings.payments;
   return (
     <Section title={t.title}>
-      <form action={action} className="grid gap-5">
+      <form action={action} onReset={keepFormValues} className="grid gap-5">
         <label className="flex items-start gap-3 cursor-pointer">
           <input type="checkbox" name="cod_enabled" defaultChecked={s.cod} className="w-5 h-5 mt-1 accent-bayo" />
           <span>

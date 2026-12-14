@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { SubmitButton } from "@/components/FormBits";
+import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { saveMarketing, type MarketingState } from "./marketing-actions";
 
@@ -47,9 +47,12 @@ export function MarketingForm({ meta, tiktok }: { meta: string; tiktok: string }
       <h2 className="text-xl font-semibold">{t.title}</h2>
       <p className="text-sm text-muted mt-1">{t.note}</p>
       {/* Keyed by the saved IDs: after saving, the inputs show the clean ID even if the whole code was pasted. */}
-      <form key={`${meta}|${tiktok}`} action={action} className="mt-5 grid gap-5" noValidate>
+      <form key={`${meta}|${tiktok}`} action={action} onReset={keepFormValues} className="mt-5 grid gap-5" noValidate>
         <div className="grid sm:grid-cols-2 gap-5 items-start">
-          {field("meta", t.metaLabel, t.metaHelp, t.metaPlaceholder, meta)}
+          <div className="grid gap-2">
+            {field("meta", t.metaLabel, t.metaHelp, t.metaPlaceholder, meta)}
+            <p className="text-sm text-muted">{t.matchingTip}</p>
+          </div>
           {field("tiktok", t.tiktokLabel, t.tiktokHelp, t.tiktokPlaceholder, tiktok)}
         </div>
         <p className="text-sm text-muted">

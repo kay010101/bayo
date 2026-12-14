@@ -222,7 +222,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                   {/* Phones: messaging the customer is the main action, full width on top; the status picker fills the row under it.
                       From sm: status on the start side, WhatsApp on the end side. */}
                   <div className="mt-5 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
-                    <form action={setStatus} className="flex items-center gap-2">
+                    {/* Keyed by status: after a change the picker remounts showing the saved status (React resets the
+                        old form to its first default after the action, which would show the previous status). */}
+                    <form key={o.status} action={setStatus} className="flex items-center gap-2">
                       <input type="hidden" name="id" value={o.id} />
                       <label className="sr-only" htmlFor={`st-${o.id}`}>{t.statusLabel}</label>
                       <select id={`st-${o.id}`} name="status" defaultValue={o.status} className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:flex-none sm:w-auto">

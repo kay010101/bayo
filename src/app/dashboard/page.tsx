@@ -16,12 +16,12 @@ const pill = (on: boolean) =>
     on ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white" : "bg-surface ring-1 ring-line hover:bg-chip"
   }`;
 
-export default async function Overview({ searchParams }: { searchParams: Promise<{ welcome?: string; period?: string }> }) {
+export default async function Overview({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const { store } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.home;
   const a = m.dashboard.analytics;
-  const { welcome, period: rawPeriod } = await searchParams;
+  const { period: rawPeriod } = await searchParams;
   const period: Period = rawPeriod === "7" ? 7 : 30;
   const base = process.env.APP_URL ?? "";
   const link = `${base}/s/${store.slug}`;
@@ -76,9 +76,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       group by 1 order by 2 desc, 1 limit 5`,
   ]);
 
+  // Until the welcome steps are finished, the first two steps send them back there (logo + first product in one flow).
+  const setup = (step: { title: string; body: string; cta: string }, href: string) =>
+    store.onboarded ? { ...step, href } : { ...step, href: "/dashboard/welcome", cta: t.setup.continueWelcome };
   const steps = [
-    { key: "product", done: products > 0, ...t.setup.product, href: "/dashboard/products/new" },
-    { key: "look", done: !!store.logo_image_id, ...t.setup.look, href: "/dashboard/settings" },
+    { key: "product", done: products > 0, ...setup(t.setup.product, "/dashboard/products/new") },
+    { key: "look", done: !!store.logo_image_id, ...setup(t.setup.look, "/dashboard/settings") },
     { key: "firstOrder", done: any_order, ...t.setup.firstOrder, href: `/s/${store.slug}` },
   ];
   const doneCount = steps.filter((s) => s.done).length;
@@ -128,8 +131,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   return (
     <div className="grid gap-8">
       <div>
-        <h1 className="text-3xl font-bold">{f(welcome ? t.welcomeTitle : t.helloTitle, { name: store.name })}</h1>
-        <p className="mt-1 text-muted">{welcome ? t.welcomeSub : a.sub}</p>
+        <h1 className="text-3xl font-bold">{f(t.helloTitle, { name: store.name })}</h1>
+        <p className="mt-1 text-muted">{a.sub}</p>
       </div>
 
       {/* Store link: the thing they came for */}

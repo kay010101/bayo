@@ -195,7 +195,7 @@ export default async function Home() {
               className="floaty absolute -top-12 md:-top-16 -start-6 md:-start-24 w-24 md:w-40 z-10 pointer-events-none"
               style={{ ["--r" as string]: "-14deg", ["--dur" as string]: "7s" }}
             />
-            <div className="glass bg-white/85 dark:bg-[rgba(27,21,48,0.78)] rounded-[32px] md:rounded-[36px] px-5 py-9 sm:px-8 md:px-14 md:py-14 text-center">
+            <div className="glass bg-white/85 dark:bg-[rgba(27,21,48,0.9)] rounded-[32px] md:rounded-[36px] px-5 py-9 sm:px-8 md:px-14 md:py-14 text-center">
               <span className="inline-flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.07] dark:ring-1 dark:ring-white/10 px-4 min-h-9 py-1 text-sm leading-snug">
                 <span className="live-dot" aria-hidden />
                 {l.hero.badge}

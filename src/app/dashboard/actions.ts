@@ -152,16 +152,6 @@ export async function deleteProduct(form: FormData) {
   redirect("/dashboard/products?deleted=1");
 }
 
-// ---------------- Orders ----------------
-export async function setOrderStatus(form: FormData) {
-  const { store } = await requireStore();
-  const id = String(form.get("id") ?? "");
-  const status = String(form.get("status") ?? "");
-  if (!isUuid(id) || !["new", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) return;
-  await sql`update orders set status = ${status} where id = ${id} and store_id = ${store.id}`;
-  revalidatePath("/dashboard", "layout");
-}
-
 // ---------------- Settings ----------------
 export async function saveStoreInfo(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();

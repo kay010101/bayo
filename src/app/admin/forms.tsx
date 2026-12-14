@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { SubmitButton } from "@/components/FormBits";
+import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import {
   addAdmin, adminLogin, changeMyPassword, changeSlug, deleteStore, recordPayment,
   resetOwnerPassword, saveNote, saveSettings, suspendStore, unsuspendStore, type AdminState,
@@ -90,25 +90,35 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
   const { m, locale } = useI18n();
   const t = m.admin.forms.payment;
   const methods = m.admin.methods;
+  // The amount starts at the plan's price × months and follows those two pickers; the admin can still type another amount.
+  const planRef = useRef<HTMLSelectElement>(null);
+  const monthsRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const startPlan = plan === "pro" ? "pro" : "basic";
+  const suggest = () => {
+    const months = Math.min(24, Math.max(1, Number(monthsRef.current?.value) || 1));
+    const price = planRef.current?.value === "pro" ? prices.pro : prices.basic;
+    if (amountRef.current) amountRef.current.value = String(price * months);
+  };
   return (
-    <form ref={formRef} action={action} className="grid gap-3">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-3">
       {live}
       <input type="hidden" name="storeId" value={storeId} />
       <div className="grid sm:grid-cols-2 gap-3">
         <label className="field">
           <span>{t.plan}</span>
-          <select {...fp("plan")} className={`input ${invalidCls}`} defaultValue={plan === "pro" ? "pro" : "basic"}>
+          <select {...fp("plan")} ref={planRef} onChange={suggest} className={`input ${invalidCls}`} defaultValue={startPlan}>
             <option value="basic">{m.common.plans.basic} · {num(prices.basic, locale)}</option>
             <option value="pro">{m.common.plans.pro} · {num(prices.pro, locale)}</option>
           </select>
         </label>
         <label className="field">
           <span>{t.months}</span>
-          <input {...fp("months")} type="number" min={1} max={24} defaultValue={1} className={`input ${invalidCls}`} inputMode="numeric" />
+          <input {...fp("months")} ref={monthsRef} onChange={suggest} type="number" min={1} max={24} defaultValue={1} className={`input ${invalidCls}`} inputMode="numeric" />
         </label>
         <label className="field">
           <span>{f(t.amount, { currency: m.common.currency })}</span>
-          <input {...fp("amount")} inputMode="numeric" dir="ltr" className={`input ${invalidCls}`} defaultValue={prices.basic} required />
+          <input {...fp("amount")} ref={amountRef} inputMode="numeric" dir="ltr" className={`input ${invalidCls}`} defaultValue={prices[startPlan]} required />
         </label>
         <label className="field">
           <span>{t.method}</span>
@@ -135,7 +145,7 @@ export function SlugForm({ storeId, slug }: { storeId: string; slug: string }) {
   const t = m.admin.forms.slug;
   const props = fp("slug");
   return (
-    <form ref={formRef} action={action} className="grid gap-2">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-2">
       {live}
       <input type="hidden" name="storeId" value={storeId} />
       <div className="field">
@@ -156,7 +166,7 @@ export function NoteForm({ storeId, note }: { storeId: string; note: string }) {
   const { m } = useI18n();
   const t = m.admin.forms.note;
   return (
-    <form ref={formRef} action={action} className="grid gap-2">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-2">
       {live}
       <input type="hidden" name="storeId" value={storeId} />
       <label className="field">
@@ -244,7 +254,7 @@ export function ResetPasswordForm({ storeId }: { storeId: string }) {
       <p className="text-sm text-muted">{t.help}</p>
       <Result state={state} id={msgId} />
       <Confirm
-        open={askedOn?.s === state}
+        open={askedOn !== null && askedOn.s === state}
         onOpen={() => setAskedOn({ s: state })}
         onClose={() => setAskedOn(null)}
         trigger={t.submit}
@@ -353,7 +363,7 @@ export function SettingsForm({ s }: { s: PlatformSettings }) {
     return { ...p, "aria-describedby": [id(`${name}-help`), p["aria-describedby"]].filter(Boolean).join(" ") };
   };
   return (
-    <form ref={formRef} action={action} className="grid gap-5">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-5">
       {live}
       {/* The checkbox is named by the bold line only; the longer note is its description. */}
       <div className="flex items-start gap-3">

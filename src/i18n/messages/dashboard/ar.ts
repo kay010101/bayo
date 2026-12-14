@@ -48,9 +48,7 @@ const ar = {
     },
   },
   home: {
-    welcomeTitle: "متجرك جاهز، {name}",
     helloTitle: "هلا، {name}",
-    welcomeSub: "ضيف أول منتج وانسخ الرابط للبايو.",
     helloSub: "هذا ملخص متجرك لهذا الشهر.",
     linkTitle: "رابط متجرك للبايو",
     copyLink: "انسخ الرابط",
@@ -59,6 +57,8 @@ const ar = {
     setup: {
       title: "جهّز متجرك",
       progress: "{done} من {total}",
+      /** Button on the first two steps while the welcome steps (/dashboard/welcome) are not finished. */
+      continueWelcome: "كمّل التجهيز",
       product: {
         title: "ضيف أول منتج",
         body: "صورة وسعر ومقاسات. يكفي منتج واحد حتى يشتغل المتجر.",

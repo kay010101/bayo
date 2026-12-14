@@ -48,9 +48,7 @@ const ckb: typeof ar = {
     },
   },
   home: {
-    welcomeTitle: "فرۆشگاکەت ئامادەیە، {name}",
     helloTitle: "سڵاو، {name}",
-    welcomeSub: "یەکەم بەرهەم زیاد بکە و لینکەکە کۆپی بکە بۆ بایۆی ئینستاگرامەکەت.",
     helloSub: "ئەمە کورتەی فرۆشگاکەتە بۆ ئەم مانگە.",
     linkTitle: "لینکی فرۆشگاکەت بۆ بایۆی ئینستاگرام",
     copyLink: "لینکەکە کۆپی بکە",
@@ -59,6 +57,8 @@ const ckb: typeof ar = {
     setup: {
       title: "فرۆشگاکەت ئامادە بکە",
       progress: "{done} لە {total}",
+      /** Button on the first two steps while the welcome steps (/dashboard/welcome) are not finished. */
+      continueWelcome: "ئامادەکردن تەواو بکە",
       product: {
         title: "یەکەم بەرهەم زیاد بکە",
         body: "وێنە و نرخ و قەبارە. یەک بەرهەم بەسە بۆ ئەوەی فرۆشگاکە کار بکات.",

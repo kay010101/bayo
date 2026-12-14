@@ -243,6 +243,8 @@ const en: typeof ar = {
     tiktokPlaceholder: "e.g. C4ABCDEFGH1234567890",
     privacy: "Pixels only get what customers viewed and ordered, never names or phone numbers.",
     clearHint: "Want to turn it off? Clear the box and save.",
+    /** Meta pixel: advanced matching would read the checkout form (name/phone). */
+    matchingTip: "In your pixel's settings in Events Manager, keep “Automatic Advanced Matching” off so customer details are never sent.",
     active: "On",
     save: "Save",
     saved: "Marketing settings saved",

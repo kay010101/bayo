@@ -64,7 +64,7 @@ const en: typeof ar = {
     lineEnd: "before anyone asks.",
     beforeTitle: "Your DMs before Bayo",
     chats: ["how much?", "How much is this? Do you deliver to Basra?", "how much for size M", "bro what's the price??"],
-    lost: "And half of them leave before your reply arrives",
+    lost: "And many of them leave before your reply arrives",
     afterTitle: "The same customer with Bayo",
     item: "White sneakers, size 42",
     itemNote: "Picked by the customer in your store",
@@ -178,23 +178,22 @@ const en: typeof ar = {
   pricing: {
     titleA: "Just two plans,",
     titleB: "in Iraqi dinars.",
-    lead: "Every plan starts with a {days}-day trial with every feature. Bayo takes no commission on your sales.",
+    lead: "During launch, every feature is on in both plans. Each plan starts with a {days}-day trial, and Bayo takes no commission on your sales.",
     perMonth: "IQD / month",
     start: "Start your trial",
     basic: {
       name: "Basic",
       for: "For pages just starting out",
-      features: ["Up to 100 products, unlimited orders", "Cash on delivery and WhatsApp orders", "Delivery fees per governorate", "3 themes"],
+      features: ["Unlimited products and orders", "Cash on delivery, bank transfer and Wayl online payment", "Delivery fees per governorate and discount coupons", "3 themes, 4 languages and store stats"],
     },
     pro: {
-      badge: "Most popular",
+      badge: "Same features",
       name: "Pro",
       for: "For pages that sell every day",
       features: [
-        "Everything in Basic, plus unlimited products",
-        "Online payment with Qi Card and FIB through Wayl",
-        "Your own domain for your store",
-        "Discount coupons and stats",
+        "Everything in Basic",
+        "Telegram alerts, Meta and TikTok pixels",
+        "Delivery labels and Excel export",
       ],
     },
     setup: "Want someone to set up the whole store for you? We add your first 30 products and hand it over within 24 hours for a one-time {price}.",
@@ -224,7 +223,7 @@ const en: typeof ar = {
       },
       {
         q: "What will my store link look like?",
-        a: "During the trial your link looks like bayo/s/your-store-name. On the Pro plan you can connect your own domain.",
+        a: "Your link looks like bayo/s/your-store-name, ready to paste in your bio.",
       },
       {
         q: "Does Bayo take a cut of my sales?",

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { CopyButton } from "@/components/CopyButton";
-import { SubmitButton } from "@/components/FormBits";
+import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { ImageUploader } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
@@ -85,7 +85,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
   const th = THEMES.find((x) => x.key === theme) ?? THEMES[0];
 
   return (
-    <form action={action} className="grid gap-6">
+    <form action={action} onReset={keepFormValues} className="grid gap-6">
       <ImageUploader name="logo" kind="logo" max={1} initial={store.logo ? [store.logo] : []} label={t.look.logo} />
 
       <fieldset>
@@ -209,7 +209,7 @@ function ProductStep({
   const bad = (field: string) => (state?.field === field ? true : undefined);
 
   return (
-    <form action={action} className="grid gap-5">
+    <form action={action} onReset={keepFormValues} className="grid gap-5">
       {added ? (
         <p role="status" className="rounded-[16px] bg-ok/10 text-ok font-medium p-3.5 text-sm">
           {f(t.product.added, { name: added })}

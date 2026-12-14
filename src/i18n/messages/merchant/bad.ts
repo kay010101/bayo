@@ -243,6 +243,8 @@ const bad: typeof ar = {
     tiktokPlaceholder: "وەکی نموونە C4ABCDEFGH1234567890",
     privacy: "ئەم بتنێ وێ دهنێرینە پیکسێلێ کا کڕیاران چ دیتیە و چ داخواز کریە، بێ ناڤ و هژمارێن مۆبایلێ.",
     clearHint: "دڤێی ڕابگری؟ خانێ ڤالا بکە و پاشەکەفت بکە.",
+    /** Meta pixel: advanced matching would read the checkout form (name/phone). */
+    matchingTip: "د ڕێکخستنێن پیکسێلێ ل Events Manager، «Automatic Advanced Matching» ڤەمراندی بهێلە، دا زانیاریێن کڕیاران نەهێنە هنارتن.",
     active: "کار دکەت",
     save: "پاشەکەفت بکە",
     saved: "ڕێکخستنێن بازارکرنێ هاتنە پاشەکەفتکرن",

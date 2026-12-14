@@ -48,9 +48,7 @@ const bad: typeof ar = {
     },
   },
   home: {
-    welcomeTitle: "فرۆشگەها تە ئامادەیە، {name}",
     helloTitle: "سلاڤ، {name}",
-    welcomeSub: "بەرهەمێ ئێکێ زێدە بکە و لینکی کۆپی بکە بۆ بایۆیا ئینستاگرامێ.",
     helloSub: "ئەڤە کورتیا فرۆشگەها تەیە بۆ ڤێ هەیڤێ.",
     linkTitle: "لینکێ فرۆشگەها تە بۆ بایۆیا ئینستاگرامێ",
     copyLink: "لینکی کۆپی بکە",
@@ -59,6 +57,8 @@ const bad: typeof ar = {
     setup: {
       title: "فرۆشگەها خۆ ئامادە بکە",
       progress: "{done} ژ {total}",
+      /** Button on the first two steps while the welcome steps (/dashboard/welcome) are not finished. */
+      continueWelcome: "ئامادەکرنێ تمام بکە",
       product: {
         title: "بەرهەمێ ئێکێ زێدە بکە",
         body: "وێنە و بها و قەبارە. ئێک بەرهەم بەسە دا فرۆشگەه کار بکەت.",

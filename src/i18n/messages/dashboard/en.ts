@@ -48,9 +48,7 @@ const en: typeof ar = {
     },
   },
   home: {
-    welcomeTitle: "Your store is ready, {name}",
     helloTitle: "Hi, {name}",
-    welcomeSub: "Add your first product and copy the link to your bio.",
     helloSub: "Here's how your store is doing this month.",
     linkTitle: "Your store link for your bio",
     copyLink: "Copy link",
@@ -59,6 +57,8 @@ const en: typeof ar = {
     setup: {
       title: "Set up your store",
       progress: "{done} of {total}",
+      /** Button on the first two steps while the welcome steps (/dashboard/welcome) are not finished. */
+      continueWelcome: "Finish setup",
       product: {
         title: "Add your first product",
         body: "A photo, a price and sizes. One product is enough to get the store going.",

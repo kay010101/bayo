@@ -247,6 +247,8 @@ const ar = {
     tiktokPlaceholder: "مثلاً C4ABCDEFGH1234567890",
     privacy: "نبعث للبكسل شنو شافوا الزبائن وشنو طلبوا بس، بدون أسماء ولا أرقام تلفونات.",
     clearHint: "تريد توقفه؟ فرّغ الخانة واحفظ.",
+    /** Meta pixel: advanced matching would read the checkout form (name/phone). */
+    matchingTip: "بإعدادات البكسل بـ Events Manager، خلّي «Automatic Advanced Matching» طافي، حتى ما تنبعث معلومات الزبائن.",
     active: "شغّال",
     save: "احفظ",
     saved: "انحفظت إعدادات التسويق",

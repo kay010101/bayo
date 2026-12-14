@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
-import { SubmitButton } from "@/components/FormBits";
+import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import type { Product, ProductOption } from "@/lib/db";
@@ -23,7 +23,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
     setOptions((prev) => prev.map((o, j) => (j === i ? { ...o, ...patch } : o)));
 
   return (
-    <form action={action} className="grid gap-6" noValidate>
+    <form action={action} onReset={keepFormValues} className="grid gap-6" noValidate>
       {product && <input type="hidden" name="id" value={product.id} />}
       <input type="hidden" name="options" value={JSON.stringify(options)} />
 
