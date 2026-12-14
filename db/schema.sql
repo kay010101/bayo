@@ -139,3 +139,8 @@ insert into platform_settings (key, value) values
   ('support_whatsapp', '""'),
   ('announcement', '{"text":"","active":false}')
 on conflict (key) do nothing;
+
+-- Languages and dark mode per store
+alter table stores add column if not exists languages text[] not null default '{ar}';
+alter table stores add column if not exists default_lang text not null default 'ar';
+alter table stores add column if not exists allow_dark boolean not null default true;

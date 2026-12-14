@@ -74,7 +74,7 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
             key={x.key}
             href={`/admin/stores${qs({ f: x.key, p: "" })}`}
             aria-current={f === x.key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${f === x.key ? "bg-ink text-paper" : "bg-white ring-1 ring-line"}`}
+            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${f === x.key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"}`}
           >
             {x.label}
           </Link>

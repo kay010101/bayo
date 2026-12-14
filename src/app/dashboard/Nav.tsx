@@ -23,7 +23,7 @@ export function Nav({ newOrders, variant }: { newOrders: number; variant: "side"
             href={it.href}
             aria-current={active(it.href) ? "page" : undefined}
             className={`flex items-center gap-3 rounded-full px-4 h-11 font-medium ${
-              active(it.href) ? "bg-ink text-paper" : "hover:bg-white"
+              active(it.href) ? "bg-ink text-paper" : "hover:bg-surface"
             }`}
           >
             <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
@@ -41,7 +41,7 @@ export function Nav({ newOrders, variant }: { newOrders: number; variant: "side"
   return (
       <nav
         aria-label="لوحة التحكم"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
       >
         {items.map((it) => (
           <Link

@@ -55,7 +55,7 @@ export function ImageUploader({
       <input type="hidden" name={name} value={ids.join(",")} />
       <div className="flex flex-wrap gap-3">
         {ids.map((id, i) => (
-          <div key={id} className="relative w-24 h-24 rounded-[12px] overflow-hidden ring-1 ring-line bg-white group">
+          <div key={id} className="relative w-24 h-24 rounded-[12px] overflow-hidden ring-1 ring-line bg-surface group">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/img/${id}`} alt="" className={`w-full h-full ${kind === "logo" ? "object-contain p-2" : "object-cover"}`} />
             {i === 0 && max > 1 && (

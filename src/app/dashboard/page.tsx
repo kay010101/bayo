@@ -68,7 +68,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
               <li key={s.title} className="flex gap-4 items-start">
                 <span
                   className={`mt-0.5 w-8 h-8 shrink-0 rounded-full grid place-items-center text-sm font-bold ${
-                    s.done ? "bg-ok text-white" : "ring-1 ring-line bg-white"
+                    s.done ? "bg-ok text-white" : "ring-1 ring-line bg-surface"
                   }`}
                   aria-hidden
                 >

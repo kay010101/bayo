@@ -47,7 +47,7 @@ export default async function AllOrders({ searchParams }: { searchParams: Promis
       <nav aria-label="فلترة الطلبات" className="mt-5 flex gap-2 overflow-x-auto pb-1">
         {FILTERS.map((f) => (
           <Link key={f.key} href={link({ s: f.key })} aria-current={s === f.key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${s === f.key ? "bg-ink text-paper" : "bg-white ring-1 ring-line"}`}>
+            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${s === f.key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"}`}>
             {f.label}
           </Link>
         ))}

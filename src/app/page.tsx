@@ -158,7 +158,7 @@ export default async function Home() {
                 <Link href={primaryHref} className="btn btn-primary btn-sheen text-lg min-h-[58px] px-8 w-full sm:w-auto">
                   {primaryLabel}
                 </Link>
-                <Link href="/s/demo" className="btn bg-white text-ink min-h-[58px] px-7 w-full sm:w-auto hover:bg-ink hover:text-white">
+                <Link href="/s/demo" className="btn bg-surface text-ink min-h-[58px] px-7 w-full sm:w-auto hover:bg-ink hover:text-white">
                   شوف متجر تجريبي
                 </Link>
               </div>
@@ -171,7 +171,7 @@ export default async function Home() {
         <section aria-label="شنو تبيع البيجات على بايو" className="py-6 overflow-hidden border-y border-line bg-white/50">
           <div className="mq-row" style={{ ["--dur" as string]: "45s" }}>
             {[...sells, ...sells].map((s, i) => (
-              <span key={i} className="shrink-0 inline-flex items-center gap-3 rounded-full bg-white px-5 h-12 display text-lg">
+              <span key={i} className="shrink-0 inline-flex items-center gap-3 rounded-full bg-surface px-5 h-12 display text-lg">
                 <span className="w-2.5 h-2.5 rounded-full bg-tag ring-[1.5px] ring-ink" aria-hidden />
                 {s}
               </span>
@@ -226,7 +226,7 @@ export default async function Home() {
             <div className="card p-6 md:p-8 iris-bg">
               <h3 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>نفس الزبون ويا بايو</h3>
               <div className="mt-5 grid gap-3">
-                <div data-step style={{ ["--i" as string]: 1 }} className="flex items-center gap-3 rounded-[20px] bg-white p-3">
+                <div data-step style={{ ["--i" as string]: 1 }} className="flex items-center gap-3 rounded-[20px] bg-surface p-3">
                   <img src="/landing/sneakers.webp" alt="" className="w-14 h-16 object-cover rounded-[12px]" />
                   <div className="flex-1">
                     <div className="font-medium">حذاء أبيض، القياس 42</div>
@@ -263,16 +263,16 @@ export default async function Home() {
                 الدفع عند الاستلام شغّال من أول يوم. وإذا عندك حساب Wayl، الزبون يدفع بكي كارد أو FIB، والفلوس تروح لحسابك مباشرة.
               </p>
               <div className="mt-auto pt-8 grid gap-3" aria-hidden>
-                <div className="flex items-center gap-3 rounded-[18px] ring-2 ring-bayo bg-white p-4">
+                <div className="flex items-center gap-3 rounded-[18px] ring-2 ring-bayo bg-surface p-4">
                   <span className="w-5 h-5 rounded-full border-[6px] border-bayo" />
                   <span className="font-semibold">الدفع عند الاستلام</span>
                 </div>
                 <div className="flex items-center gap-3 rounded-[18px] ring-1 ring-line bg-paper/60 p-4">
-                  <span className="w-5 h-5 rounded-full ring-2 ring-line bg-white" />
+                  <span className="w-5 h-5 rounded-full ring-2 ring-line bg-surface" />
                   <span className="font-semibold">دفع إلكتروني</span>
                   <span className="ms-auto flex gap-1.5">
                     {["كي كارد", "FIB", "بطاقة"].map((c) => (
-                      <span key={c} className="chip bg-white">{c}</span>
+                      <span key={c} className="chip bg-surface">{c}</span>
                     ))}
                   </span>
                 </div>
@@ -345,7 +345,7 @@ export default async function Home() {
         </section>
 
         {/* ============ Themes ============ */}
-        <section id="themes" className="py-24 bg-white scroll-mt-24">
+        <section id="themes" className="py-24 bg-surface scroll-mt-24">
           <div className="mx-auto max-w-6xl px-5">
             <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium">
               متجرك <span className="iris-text">يشبه ماركتك.</span>

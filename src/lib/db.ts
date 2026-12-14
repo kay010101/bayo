@@ -38,6 +38,9 @@ export type Store = {
   suspended_reason: string;
   plan_ends_at: Date | null;
   admin_note: string;
+  languages: string[];
+  default_lang: string;
+  allow_dark: boolean;
   created_at: Date;
 };
 

@@ -1,0 +1,57 @@
+import type ar from "./ar";
+
+const en: typeof ar = {
+  language: "Language",
+  chooseLanguage: "Choose language",
+  mode: {
+    label: "Appearance",
+    system: "Automatic (device)",
+    light: "Light",
+    dark: "Dark",
+    switchTo: "Change appearance, now: {mode}",
+  },
+  currency: "IQD",
+  loading: "One moment…",
+  madeWith: "Made with Bayo",
+  /** Keyed by the Arabic name stored in the database. */
+  governorates: {
+    "بغداد": "Baghdad",
+    "البصرة": "Basra",
+    "نينوى": "Nineveh",
+    "أربيل": "Erbil",
+    "النجف": "Najaf",
+    "كربلاء": "Karbala",
+    "بابل": "Babylon",
+    "ذي قار": "Dhi Qar",
+    "الأنبار": "Anbar",
+    "ديالى": "Diyala",
+    "كركوك": "Kirkuk",
+    "صلاح الدين": "Salah al-Din",
+    "واسط": "Wasit",
+    "ميسان": "Maysan",
+    "القادسية": "Al-Qadisiyah",
+    "المثنى": "Muthanna",
+    "دهوك": "Duhok",
+    "السليمانية": "Sulaymaniyah",
+  } as Record<string, string>,
+  orderStatus: {
+    new: "New",
+    confirmed: "Confirmed",
+    shipped: "On the way",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+  } as Record<string, string>,
+  paymentStatus: {
+    unpaid: "Cash on delivery",
+    pending: "Awaiting payment",
+    paid: "Paid",
+    failed: "Payment failed",
+  } as Record<string, string>,
+  plans: {
+    trial: "Trial",
+    basic: "Basic",
+    pro: "Pro",
+  } as Record<string, string>,
+};
+
+export default en;

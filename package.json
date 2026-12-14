@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/noto-kufi-arabic": "^5.3.1",
     "@fontsource-variable/readex-pro": "^5.3.1",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",

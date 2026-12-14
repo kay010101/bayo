@@ -35,7 +35,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             href={f.key ? `/dashboard/orders?s=${f.key}` : "/dashboard/orders"}
             aria-current={status === f.key ? "page" : undefined}
             className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${
-              status === f.key ? "bg-ink text-paper" : "bg-white ring-1 ring-line"
+              status === f.key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"
             }`}
           >
             {f.label}

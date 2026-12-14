@@ -40,7 +40,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
           <Link href={`/s/${slug}`} className="flex items-center gap-2.5 min-w-0">
             {logo ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logo} alt="" className="w-10 h-10 rounded-full object-contain bg-white ring-1 ring-black/5" />
+              <img src={logo} alt="" className="w-10 h-10 rounded-full object-contain bg-surface ring-1 ring-black/5" />
             ) : (
               <span className="w-10 h-10 rounded-full grid place-items-center font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
                 {store.name.slice(0, 1)}

@@ -41,7 +41,7 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
 
         <label className="field">
           <span>رابط متجرك</span>
-          <div className="flex items-stretch rounded-[12px] border border-line bg-white focus-within:border-bayo overflow-hidden" dir="ltr">
+          <div className="flex items-stretch rounded-[12px] border border-line bg-surface focus-within:border-bayo overflow-hidden" dir="ltr">
             <span className="px-3 grid place-items-center text-muted bg-paper text-sm border-e border-line">bayo/s/</span>
             <input
               name="slug"
