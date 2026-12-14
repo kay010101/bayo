@@ -1,0 +1,68 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const items = [
+  { href: "/dashboard", label: "الرئيسية", icon: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
+  { href: "/dashboard/products", label: "المنتجات", icon: "M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0" },
+  { href: "/dashboard/orders", label: "الطلبات", icon: "M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6" },
+  { href: "/dashboard/settings", label: "الإعدادات", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" },
+];
+
+export function Nav({ newOrders, variant }: { newOrders: number; variant: "side" | "bottom" }) {
+  const path = usePathname();
+  const active = (href: string) => (href === "/dashboard" ? path === href : path.startsWith(href));
+
+  if (variant === "side")
+    return (
+      <nav aria-label="لوحة التحكم" className="hidden md:flex flex-col gap-1">
+        {items.map((it) => (
+          <Link
+            key={it.href}
+            href={it.href}
+            aria-current={active(it.href) ? "page" : undefined}
+            className={`flex items-center gap-3 rounded-full px-4 h-11 font-medium ${
+              active(it.href) ? "bg-ink text-paper" : "hover:bg-white"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+              <path d={it.icon} />
+            </svg>
+            {it.label}
+            {it.href === "/dashboard/orders" && newOrders > 0 && (
+              <span className="ms-auto tag tag-flat text-xs px-2 py-0">{newOrders}</span>
+            )}
+          </Link>
+        ))}
+      </nav>
+    );
+
+  return (
+      <nav
+        aria-label="لوحة التحكم"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
+      >
+        {items.map((it) => (
+          <Link
+            key={it.href}
+            href={it.href}
+            aria-current={active(it.href) ? "page" : undefined}
+            className={`relative flex flex-col items-center justify-center gap-0.5 h-16 text-[0.75rem] ${
+              active(it.href) ? "text-bayo font-semibold" : "text-muted"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+              <path d={it.icon} />
+            </svg>
+            {it.label}
+            {it.href === "/dashboard/orders" && newOrders > 0 && (
+              <span className="absolute top-2 start-[calc(50%+6px)] min-w-5 h-5 px-1 rounded-full bg-bayo text-white text-[0.7rem] grid place-items-center">
+                {newOrders}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+  );
+}

@@ -1,20 +1,29 @@
 {
-  "name": "raff",
+  "name": "bayo",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node scripts/migrate.mjs && node scripts/seed-demo.mjs && next start -p ${PORT:-3000}",
     "lint": "eslint"
   },
   "dependencies": {
+    "@fontsource-variable/readex-pro": "^5.3.1",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@fontsource/noto-naskh-arabic": "^5.3.1",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.1",
+    "nanoid": "^6.0.2",
     "next": "16.5.1",
+    "postgres": "^4.3.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -22,5 +31,8 @@
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

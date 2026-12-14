@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Classic dynamic rendering for the MVP: pages read the database per request.
+  serverExternalPackages: ["sharp"],
   turbopack: {
     rules: {
       "*.css": {

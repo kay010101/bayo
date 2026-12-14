@@ -1,36 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# بايو (Bayo)
 
-## Getting Started
+منصة متاجر لبيجات الإنستا بالعراق. كل متجر ياخذ رابط، والزبون يطلب بنفسه. الطلب يوصل جاهز على الواتساب، والدفع عند الاستلام أو إلكتروني عن طريق Wayl.
 
-First, run the development server:
+## التشغيل محلياً
 
 ```bash
+npm install
+# Postgres محلي أو Neon
+echo 'DATABASE_URL=postgres://user:pass@host:5432/bayo' > .env.local
+echo 'APP_SECRET=اكتب-سر-طويل-32-حرف-على-الأقل' >> .env.local
+echo 'APP_URL=http://localhost:3000' >> .env.local
+DATABASE_URL=... node scripts/migrate.mjs      # ينشئ الجداول
+DATABASE_URL=... node scripts/seed-demo.mjs    # المتجر التجريبي /s/demo (دخول: 07700000000 / demo1234)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## البنية
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| المسار | شنو بيه |
+| --- | --- |
+| `src/app/page.tsx` | صفحة الهبوط. الصور مولّدة بـ Magnific وموجودة بـ `public/landing` |
+| `src/app/(auth)` | التسجيل والدخول برقم الموبايل |
+| `src/app/dashboard` | لوحة التاجر: الرئيسية، المنتجات، الطلبات، الإعدادات |
+| `src/app/s/[slug]` | واجهة المتجر: الرئيسية، صفحة المنتج، السلة، صفحة الطلب |
+| `src/app/api/s/[slug]/order` | إنشاء الطلب. الأسعار تُحسب من قاعدة البيانات، مو من المتصفح |
+| `src/app/api/wayl/webhook/[storeId]` | تحديث حالة الدفع من Wayl، مع التحقق من التوقيع |
+| `src/app/api/upload`, `src/app/img/[id]` | رفع الصور (تتحول لـ WebP) وعرضها |
+| `src/proxy.ts` | يفعّل الروابط الفرعية `store.ROOT_DOMAIN` لما تضبط `ROOT_DOMAIN` |
+| `db/schema.sql` | الجداول |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## ملاحظات المرحلة التجريبية
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- الصور محفوظة بقاعدة البيانات. للإنتاج انقلها لـ Cloudflare R2 من نفس مسار الرفع.
+- توكن Wayl لكل متجر محفوظ مشفّر (AES-256-GCM بمفتاح من `APP_SECRET`).
+- الدومين المدفوع: اضبط `ROOT_DOMAIN` وسجّل wildcard DNS، والـ proxy يتكفّل بالباقي.
