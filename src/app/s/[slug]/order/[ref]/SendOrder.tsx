@@ -23,7 +23,8 @@ const noop = () => () => {};
 /**
  * The "send on WhatsApp" button. The page itself never prints the customer's name, full phone or address:
  * the browser that placed the order adds them from its own localStorage; anyone else gets the governorate
- * and a masked phone only (the store already has the full details in its dashboard).
+ * and a masked phone only (the store already has the full details in its dashboard). The nearest landmark follows
+ * the same rule.
  */
 export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, label }: Props) {
   const { m } = useI18n();
@@ -36,6 +37,7 @@ export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, la
         f(w.name, { v: mine.name }),
         f(w.phone, { v: displayPhone(normalizeIraqiPhone(mine.phone) ?? mine.phone) }),
         f(w.address, { gov, address: mine.address }),
+        mine.landmark ? f(m.store.track.waLandmark, { v: mine.landmark }) : "",
         mine.note ? f(w.note, { v: mine.note }) : "",
       ]
     : [f(w.phone, { v: maskedPhone })];

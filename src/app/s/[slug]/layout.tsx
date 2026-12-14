@@ -114,10 +114,13 @@ export default async function StoreLayout({ children, params }: P & { children: 
         {/* Pages keep a WhatsApp button (and, on phones, a buy/checkout bar) fixed at the bottom: leave room for it. */}
         <footer className="sf-line border-t mt-16 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-16">
           <div className="mx-auto max-w-6xl px-4 py-8 flex flex-wrap items-center justify-between gap-4 text-sm">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
                 {t.footer.whatsapp}
               </a>
+              <Link href={`/s/${slug}/track`} className="underline-offset-4 hover:underline">
+                {t.track.link}
+              </Link>
               {store.instagram && (
                 <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline" dir="ltr">
                   @{store.instagram}

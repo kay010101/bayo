@@ -4,15 +4,18 @@ import { useActionState, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
+import { f, num } from "@/i18n/format";
 import type { Product, ProductOption } from "@/lib/db";
 import { saveProduct, type ActionState } from "../actions";
 
 export function ProductForm({ product, categories }: { product?: Product; categories: string[] }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const t = m.dashboard.form;
+  const s = m.dashboard.stock;
   const [state, action] = useActionState<ActionState, FormData>(saveProduct, undefined);
   const [options, setOptions] = useState<ProductOption[]>(product?.options ?? []);
-  const err = (f: string) => state?.field === f;
+  const [tracking, setTracking] = useState(product?.stock != null);
+  const err = (k: string) => state?.field === k;
   // Quick-add presets in the merchant's language (what they type is what customers see).
   const presets: ProductOption[] = [t.presets.size, t.presets.color];
 
@@ -110,6 +113,38 @@ export function ProductForm({ product, categories }: { product?: Product; catego
             <span aria-hidden>+</span> {t.addOption}
           </button>
         </div>
+      </section>
+
+      {/* Stock: off = unlimited (stock null). On + a number = orders take from it; blank still means not tracked. */}
+      <section className="panel p-5 grid gap-4">
+        <label className="flex items-center gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            name="track_stock"
+            checked={tracking}
+            onChange={(e) => setTracking(e.target.checked)}
+            aria-controls="stock-qty"
+            className="w-5 h-5 shrink-0 accent-[var(--color-bayo)]"
+          />
+          <span>
+            <span className="font-semibold">{s.track}</span>
+            <span className="block text-sm text-muted">{s.trackHelp}</span>
+          </span>
+        </label>
+        <label id="stock-qty" className="field max-w-xs" hidden={!tracking}>
+          <span>{s.qty}</span>
+          <input
+            name="stock"
+            inputMode="numeric"
+            autoComplete="off"
+            className="input"
+            defaultValue={product?.stock ?? ""}
+            placeholder="10"
+            disabled={!tracking}
+            aria-invalid={err("stock") || undefined}
+          />
+          <small>{f(s.qtyHelp, { max: num(100000, locale) })}</small>
+        </label>
       </section>
 
       <label className="panel p-5 flex items-center gap-3 cursor-pointer">

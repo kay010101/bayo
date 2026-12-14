@@ -88,7 +88,7 @@ export default async function ProductPage({ params }: P) {
             slug={slug}
             storeName={store.name}
             whatsapp={store.whatsapp}
-            product={{ id: product.id, name: product.name, price: product.price, options: product.options, image: product.images[0] ?? null }}
+            product={{ id: product.id, name: product.name, price: product.price, options: product.options, image: product.images[0] ?? null, stock: product.stock }}
           />
 
           {product.description && (

@@ -26,11 +26,18 @@ export default async function CartPage({ params }: P) {
     return r ? [{ governorate: g, fee: r.fee }] : [];
   });
   const canPayOnline = store.wayl_enabled && !!store.wayl_token_enc;
+  // Only offer the discount-code field when the store has a coupon that could work right now.
+  const [{ hasCoupons }] = await sql<{ hasCoupons: boolean }[]>`
+    select exists (
+      select 1 from coupons
+      where store_id = ${store.id} and active and (expires_at is null or expires_at > now())
+        and (max_uses is null or used < max_uses)
+    ) as "hasCoupons"`;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <h1 className="sf-display text-3xl font-bold">{m.store.cart.title}</h1>
-      <Checkout slug={slug} zones={zones} cod={store.cod_enabled} online={canPayOnline} />
+      <Checkout slug={slug} zones={zones} cod={store.cod_enabled} online={canPayOnline} coupons={hasCoupons} />
     </div>
   );
 }

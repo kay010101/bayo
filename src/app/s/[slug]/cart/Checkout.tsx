@@ -11,7 +11,7 @@ import { normalizeIraqiPhone } from "@/lib/iraq";
 import { rememberPlaced } from "../_ui/orderMemory";
 
 type Zone = { governorate: string; fee: number };
-type Props = { slug: string; zones: Zone[]; cod: boolean; online: boolean };
+type Props = { slug: string; zones: Zone[]; cod: boolean; online: boolean; /** The store has a coupon that works now. */ coupons?: boolean };
 
 /** The cart lives in localStorage, so the server can't know it: show a skeleton (not "your cart is empty") until hydrated. */
 const noop = () => () => {};
@@ -60,7 +60,7 @@ export function Checkout(props: Props) {
 
 /* ---------- Saved customer details (this device only) ---------- */
 
-type Customer = { name: string; phone: string; governorate: string; address: string };
+type Customer = { name: string; phone: string; governorate: string; address: string; landmark: string };
 const CUSTOMER_KEY = "bayo:customer";
 
 function loadCustomer(): Customer | null {
@@ -69,7 +69,7 @@ function loadCustomer(): Customer | null {
     if (!raw) return null;
     const c = JSON.parse(raw) as Partial<Customer>;
     const s = (v: unknown) => (typeof v === "string" ? v.slice(0, 300) : "");
-    const out = { name: s(c.name), phone: s(c.phone), governorate: s(c.governorate), address: s(c.address) };
+    const out = { name: s(c.name), phone: s(c.phone), governorate: s(c.governorate), address: s(c.address), landmark: s(c.landmark).slice(0, 120) };
     return out.name || out.phone || out.address ? out : null;
   } catch {
     return null;
@@ -101,9 +101,9 @@ function forgetCustomer() {
 
 type Field = "name" | "phone" | "governorate" | "address";
 const FIELDS: Field[] = ["name", "phone", "governorate", "address"];
-type Values = Customer & { note: string };
+type Values = Customer & { note: string; coupon: string };
 
-function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: ReturnType<typeof useCart> }) {
+function CheckoutForm({ slug, zones, cod, online, coupons, cart }: Props & { cart: ReturnType<typeof useCart> }) {
   const router = useRouter();
   const { m, locale, dir } = useI18n();
   const t = m.store.cart;
@@ -120,7 +120,9 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
       // A remembered governorate only if this store delivers there.
       governorate: c && zones.some((z) => z.governorate === c.governorate) ? c.governorate : "",
       address: c?.address ?? "",
+      landmark: c?.landmark ?? "",
       note: "",
+      coupon: "",
     };
   });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -129,6 +131,8 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
   const [busy, setBusy] = useState(false);
   const [serverErr, setServerErr] = useState<{ field?: string; message: string } | null>(null);
   const [nonce, setNonce] = useState(makeNonce);
+  const [couponOpen, setCouponOpen] = useState(false);
+  const couponErr = serverErr?.field === "coupon" ? serverErr.message : "";
 
   const fee = zones.find((z) => z.governorate === v.governorate)?.fee ?? 0;
   const total = subtotal + (v.governorate ? fee : 0);
@@ -168,7 +172,9 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
           phone: v.phone,
           governorate: v.governorate,
           address: v.address,
+          landmark: v.landmark,
           note: v.note,
+          coupon: couponOpen ? v.coupon.trim() : "",
           website: fd.get("website"),
           nonce,
           method,
@@ -183,8 +189,9 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
         if (body.field) document.getElementById(`f-${body.field}`)?.focus();
         return;
       }
-      saveCustomer({ name: v.name.trim(), phone: v.phone.trim(), governorate: v.governorate, address: v.address.trim() });
-      if (typeof body.ref === "string") rememberPlaced(slug, body.ref, { name: v.name.trim(), phone: v.phone.trim(), address: v.address.trim(), note: v.note.trim() });
+      saveCustomer({ name: v.name.trim(), phone: v.phone.trim(), governorate: v.governorate, address: v.address.trim(), landmark: v.landmark.trim() });
+      // The order page's WhatsApp message reads the address from here, so the landmark rides along with it.
+      if (typeof body.ref === "string") rememberPlaced(slug, body.ref, { name: v.name.trim(), phone: v.phone.trim(), address: v.address.trim(), landmark: v.landmark.trim() || undefined, note: v.note.trim() });
       setNonce(makeNonce()); // the next order is a new attempt
       clear();
       if (body.payUrl) window.location.assign(body.payUrl);
@@ -224,7 +231,7 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
                 onClick={() => {
                   forgetCustomer();
                   setRemembered(null);
-                  setV({ name: "", phone: "", governorate: "", address: "", note: v.note });
+                  setV({ name: "", phone: "", governorate: "", address: "", landmark: "", note: v.note, coupon: v.coupon });
                   setTouched({});
                   setSubmitted(false);
                 }}
@@ -308,7 +315,7 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
             className="sf-input"
             autoComplete="street-address"
             enterKeyHint="next"
-            placeholder={t.addressPlaceholder}
+            placeholder={m.store.landmark.addressPlaceholder}
             required
             maxLength={300}
             value={v.address}
@@ -319,9 +326,89 @@ function CheckoutForm({ slug, zones, cod, online, cart }: Props & { cart: Return
         </label>
 
         <label className="grid gap-1.5">
+          <span className="font-medium">{m.store.landmark.label}</span>
+          <input
+            name="landmark"
+            className="sf-input"
+            enterKeyHint="next"
+            placeholder={m.store.landmark.placeholder}
+            maxLength={120}
+            value={v.landmark}
+            onChange={(e) => set("landmark", e.target.value)}
+          />
+        </label>
+
+        <label className="grid gap-1.5">
           <span className="font-medium">{t.note}</span>
           <input name="note" className="sf-input" placeholder={t.notePlaceholder} maxLength={300} value={v.note} onChange={(e) => set("note", e.target.value)} />
         </label>
+
+        {/* Discount code: tucked behind a link so customers without one aren't slowed down. The server checks it;
+            the discount shows on the order page. Shown only when the store has a usable coupon. */}
+        {(coupons || couponOpen || couponErr) &&
+          (couponOpen || couponErr ? (
+            <div className="grid gap-1.5">
+              <div className="flex items-baseline justify-between gap-3">
+                <label htmlFor="f-coupon" className="font-medium">
+                  {m.store.coupon.label}
+                </label>
+                <button
+                  type="button"
+                  className="sf-muted text-sm underline underline-offset-4 min-h-11 px-1"
+                  onClick={() => {
+                    set("coupon", ""); // also clears a coupon error
+                    setCouponOpen(false);
+                  }}
+                >
+                  {m.store.coupon.remove}
+                </button>
+              </div>
+              <input
+                id="f-coupon"
+                name="coupon"
+                className={`sf-input uppercase tracking-wide ${dir === "rtl" ? "text-end" : ""}`}
+                dir="ltr"
+                autoCapitalize="characters"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                maxLength={40}
+                placeholder={m.store.coupon.placeholder}
+                value={v.coupon}
+                onChange={(e) => set("coupon", e.target.value)}
+                aria-invalid={couponErr ? true : undefined}
+                aria-describedby={couponErr ? "err-coupon" : "hint-coupon"}
+              />
+              {couponErr ? (
+                <span id="err-coupon" role="alert" className="sf-bad text-sm flex items-start gap-1.5">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 mt-[0.2em] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M12 7.5v5.5M12 16.5v.01" />
+                  </svg>
+                  {couponErr}
+                </span>
+              ) : (
+                <span id="hint-coupon" className="sf-muted text-sm">
+                  {m.store.coupon.hint}
+                </span>
+              )}
+            </div>
+          ) : (
+            <p>
+              <button
+                type="button"
+                className="underline underline-offset-4 min-h-11 font-medium"
+                aria-expanded={false}
+                onClick={() => {
+                  setCouponOpen(true);
+                  requestAnimationFrame(() => document.getElementById("f-coupon")?.focus());
+                }}
+              >
+                {m.store.coupon.toggle}
+              </button>
+            </p>
+          ))}
 
         <fieldset className="grid gap-2">
           <legend className="font-medium mb-1">{t.payment}</legend>

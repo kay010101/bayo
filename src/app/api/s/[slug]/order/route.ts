@@ -254,7 +254,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
           discount = Math.min(c.discount, subtotal);
         }
         const stock = await reserveStock(tx, store.id, items);
-        if (!stock.ok) throw new Refused(bad(f(t.outOfStock, { product: stock.productName, left: num(stock.left, locale) })));
+        if (!stock.ok)
+          throw new Refused(
+            bad(stock.left > 0 ? f(t.outOfStock, { product: stock.productName, left: num(stock.left, locale) }) : f(t.soldOutItem, { product: stock.productName })),
+          );
         total = subtotal - discount + zone.fee;
         const [row] = await tx<{ id: string }[]>`
           insert into orders (store_id, ref, customer_name, phone, governorate, address, landmark, note, items, subtotal, delivery_fee,

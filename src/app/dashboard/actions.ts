@@ -6,7 +6,7 @@ import { encryptSecret, requireStore } from "@/lib/auth";
 import { INT_MAX, isUuid, sql, type ProductOption } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
-import { f, latinDigits } from "@/i18n/format";
+import { f, latinDigits, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
@@ -18,6 +18,8 @@ export type ActionState = { ok?: string; error?: string; field?: string } | unde
 const MAX_PRICE = 100_000_000;
 const MAX_FEE = 1_000_000;
 const MAX_IMAGES = 10;
+/** Highest stock count per product. */
+const MAX_STOCK = 100_000;
 
 const toInt = (v: FormDataEntryValue | null) => {
   const digits = latinDigits(String(v ?? "")).replace(/[^\d]/g, "");
@@ -68,7 +70,7 @@ function parseOptions(raw: FormDataEntryValue | null): ProductOption[] {
 // ---------------- Products ----------------
 export async function saveProduct(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
-  const { m } = await getI18n();
+  const { m, locale } = await getI18n();
   const e = m.merchant.errors;
   const rawId = String(form.get("id") ?? "").trim();
   if (rawId && !isUuid(rawId)) return { error: e.productMissing };
@@ -82,8 +84,14 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   const images = idList(form.get("images"));
   const is_visible = form.get("is_visible") === "on";
   const options = parseOptions(form.get("options"));
+  // Stock: tracked only when the toggle is on and a number was typed (blank = not tracked). Arabic/Kurdish digits are fine.
+  const stockRaw = latinDigits(String(form.get("stock") ?? "")).replace(/[\s,،٬]/g, "");
+  const tracking = form.get("track_stock") === "on" && stockRaw !== "";
+  const stock = tracking ? (/^\d{1,6}$/.test(stockRaw) ? Number(stockRaw) : NaN) : null;
 
   if (!name) return { error: e.productName, field: "name" };
+  if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0 || stock > MAX_STOCK))
+    return { error: f(m.merchant.stock.invalid, { max: num(MAX_STOCK, locale) }), field: "stock" };
   if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) return { error: e.productPrice, field: "price" };
   if (compare !== null && (!Number.isFinite(compare) || compare <= price || compare > MAX_PRICE))
     return { error: e.comparePrice, field: "compare_price" };
@@ -96,15 +104,16 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   if (id) {
     const updated = await sql`
       update products set name = ${name}, price = ${price}, compare_price = ${compare}, category = ${category},
-        description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)}, is_visible = ${is_visible}
+        description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)}, is_visible = ${is_visible},
+        stock = ${stock}
       where id = ${id} and store_id = ${store.id}
       returning id`;
     if (!updated.length) return { error: e.productMissing };
   } else {
     await sql`
-      insert into products (store_id, name, price, compare_price, category, description, images, options, is_visible, sort)
+      insert into products (store_id, name, price, compare_price, category, description, images, options, is_visible, stock, sort)
       values (${store.id}, ${name}, ${price}, ${compare}, ${category}, ${description}, ${images}::uuid[],
-              ${sql.json(options)}, ${is_visible},
+              ${sql.json(options)}, ${is_visible}, ${stock},
               (select coalesce(max(sort), 0) + 1 from products where store_id = ${store.id}))`;
   }
   revalidatePath("/dashboard", "layout");
@@ -117,6 +126,19 @@ export async function toggleProduct(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!isUuid(id)) return;
   await sql`update products set is_visible = not is_visible where id = ${id} and store_id = ${store.id}`;
+  revalidatePath("/dashboard/products");
+  revalidatePath(`/s/${store.slug}`, "layout");
+}
+
+/** Quick +1 / -1 from the product list. Only for products that track stock; stays inside 0..MAX_STOCK. */
+export async function adjustStock(form: FormData) {
+  const { store } = await requireStore();
+  const id = String(form.get("id") ?? "");
+  const delta = form.get("delta") === "-1" ? -1 : form.get("delta") === "1" ? 1 : 0;
+  if (!isUuid(id) || !delta) return;
+  await sql`
+    update products set stock = greatest(0, least(${MAX_STOCK}, stock + ${delta}))
+    where id = ${id} and store_id = ${store.id} and stock is not null`;
   revalidatePath("/dashboard/products");
   revalidatePath(`/s/${store.slug}`, "layout");
 }

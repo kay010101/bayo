@@ -103,6 +103,40 @@ const ar = {
     total: "المجموع",
     back: "ارجع للمتجر",
   },
+  /** Order status timeline (order page) and the customer's "track my order" page. */
+  track: {
+    link: "تتبع طلبي",
+    meta: "تتبع الطلب",
+    title: "تتبع طلبك",
+    intro: "اكتب رقم الموبايل اللي طلبت بيه، ونعرضلك طلباتك من هذا المتجر.",
+    phone: "رقم الموبايل",
+    phonePlaceholder: "0770 123 4567",
+    submit: "اعرض طلباتي",
+    searching: "ندوّر…",
+    badPhone: "اكتب رقم موبايل عراقي صحيح، مثل 0770 123 4567",
+    tooMany: "جرّبت هواية مرات. انتظر شوية وارجع جرّب",
+    failed: "ما قدرنا نجيب طلباتك. جرّب مرة ثانية",
+    none: "ما لگينا طلبات بهذا الرقم خلال آخر 90 يوم.",
+    results: "طلباتك خلال آخر 90 يوم",
+    privacy: "نعرض رقم الطلب وحالته بس، بدون اسمك أو عنوانك.",
+    mine: "طلبات من هذا الجهاز",
+    status: "حالة الطلب",
+    autoUpdate: "الحالة تتحدث وحدها",
+    hint: {
+      new: "وصل طلبك للمتجر، وراح يأكّده وياك قريباً.",
+      confirmed: "المتجر أكّد طلبك ودا يجهّزه.",
+      shipped: "طلبك طلع وهو بالطريق إلك.",
+      delivered: "وصلك الطلب. بالعافية!",
+      cancelled: "انلغى هذا الطلب. إذا عندك سؤال راسل المتجر.",
+    },
+    discount: "الخصم",
+    discountCode: "الخصم ({code})",
+    yourDetails: "معلومات التوصيل",
+    landmark: "أقرب نقطة دالة: {v}",
+    waDiscount: "الخصم: -{v}",
+    waDiscountCode: "الخصم ({code}): -{v}",
+    waLandmark: "أقرب نقطة دالة: {v}",
+  },
   /** The WhatsApp message the customer sends to the store. */
   wa: {
     title: "طلب جديد من متجر {store} 🛍️",
@@ -117,6 +151,20 @@ const ar = {
     address: "العنوان: {gov}، {address}",
     note: "ملاحظة: {v}",
   },
+  /** Discount code field in the checkout. */
+  coupon: {
+    toggle: "عندك كود خصم؟",
+    label: "كود الخصم",
+    placeholder: "مثلاً: EID10",
+    hint: "المتجر يتأكد من الكود، والخصم يطلع بصفحة الطلب بعد التأكيد.",
+    remove: "شيل الكود",
+  },
+  /** أقرب نقطة دالة, under the address. */
+  landmark: {
+    label: "أقرب نقطة دالة (اختياري)",
+    placeholder: "مثلاً: قرب جامع الرحمن / مقابل صيدلية الشفاء",
+    addressPlaceholder: "المنطقة والشارع",
+  },
   /** Errors from the order API, shown under the checkout form. */
   api: {
     blocked: "ما نگدر نستلم طلب من هذا الرقم. راسل المتجر على الواتساب",
@@ -124,13 +172,14 @@ const ar = {
     couponExpired: "كود الخصم منتهي",
     couponUsedUp: "كود الخصم خلص استخدامه",
     couponMin: "كود الخصم يشتغل على طلب من {min} وفوگ",
+    soldOutItem: "«{product}» نفد. شيله من السلة وكمّل",
     outOfStock: "«{product}» باقي منه {left} بس",
     notFound: "المتجر مو موجود",
     paused: "المتجر متوقف مؤقتاً. راسله على الواتساب",
     name: "اكتب اسمك",
     phone: "اكتب رقم موبايل عراقي صحيح، مثل 0770 123 4567",
     governorate: "اختار المحافظة",
-    address: "اكتب المنطقة وأقرب نقطة دالة",
+    address: "اكتب المنطقة والشارع",
     codOff: "هذا المتجر يقبل الدفع الإلكتروني فقط",
     onlineOff: "الدفع الإلكتروني مو مفعّل بهذا المتجر",
     emptyCart: "السلة فارغة",
@@ -141,6 +190,13 @@ const ar = {
     waylDelivery: "توصيل {gov}",
     tooMany: "دزّيت طلبات هواية بوقت قصير. انتظر شوية وجرّب، أو راسل المتجر",
     cartTooBig: "السلة كبيرة هواية. قلّل القطع وجرّب",
+  },
+  stock: {
+    soldOut: "نفد",
+    soldOutNote: "هذا المنتج نفد حالياً. راسل المتجر حتى تعرف شوكت يرجع",
+    left: "باقي {n} بس",
+    allInCart: "كل القطع الباقية صارت بسلتك",
+    max: "أكثر شي تگدر تطلب {n}",
   },
 };
 

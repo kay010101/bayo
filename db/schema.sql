@@ -211,3 +211,23 @@ end $$;
 drop trigger if exists orders_status_log on orders;
 create trigger orders_status_log after insert or update of status on orders
   for each row execute function log_order_status();
+
+-- Cancelling an order puts its stock back; un-cancelling takes it out again (tracked products only).
+create or replace function orders_restock() returns trigger language plpgsql as $$
+begin
+  if new.status = 'cancelled' and old.status <> 'cancelled' then
+    update products p set stock = least(100000, p.stock + x.qty)
+    from (select (i->>'productId')::uuid as id, sum((i->>'qty')::int) as qty
+          from jsonb_array_elements(new.items) i group by 1) x
+    where p.id = x.id and p.store_id = new.store_id and p.stock is not null;
+  elsif old.status = 'cancelled' and new.status <> 'cancelled' then
+    update products p set stock = greatest(0, p.stock - x.qty)
+    from (select (i->>'productId')::uuid as id, sum((i->>'qty')::int) as qty
+          from jsonb_array_elements(new.items) i group by 1) x
+    where p.id = x.id and p.store_id = new.store_id and p.stock is not null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists orders_restock on orders;
+create trigger orders_restock after update of status on orders
+  for each row when (old.status is distinct from new.status) execute function orders_restock();

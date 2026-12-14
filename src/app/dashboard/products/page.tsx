@@ -7,7 +7,10 @@ import { messagesFor } from "@/i18n/messages";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql, type Product } from "@/lib/db";
-import { toggleProduct } from "../actions";
+import { adjustStock, toggleProduct } from "../actions";
+
+/** At or below this count a product shows the "low" badge (same threshold as the storefront). */
+const LOW_STOCK = 3;
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -18,6 +21,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const { store } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.products;
+  const s = m.dashboard.stock;
   const sp = await searchParams;
   const products = await sql<Product[]>`
     select * from products where store_id = ${store.id} order by sort desc, created_at desc`;
@@ -82,7 +86,39 @@ export default async function Products({ searchParams }: { searchParams: Promise
                       <span className="tag tag-flat text-sm">{money(p.price, locale)}</span>
                       {p.category && <span className="chip max-w-full truncate">{p.category}</span>}
                       {!p.is_visible && <span className="chip bg-bad/10 text-bad">{t.hidden}</span>}
+                      {p.stock !== null && p.stock <= 0 && <span className="chip bg-bad/10 text-bad">{s.soldOut}</span>}
+                      {p.stock !== null && p.stock > 0 && p.stock <= LOW_STOCK && <span className="chip bg-tag text-on-tag">{s.low}</span>}
                     </div>
+                    {p.stock !== null && (
+                      // Quick count fix after a sale in the shop or a new delivery; full edit is in the product form.
+                      <div className="mt-2 inline-flex items-center rounded-full border border-line bg-surface">
+                        <form action={adjustStock} className="contents">
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="delta" value="-1" />
+                          <button
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-lg hover:bg-chip disabled:opacity-40"
+                            disabled={p.stock <= 0}
+                            aria-label={f(s.less, { name: p.name })}
+                          >
+                            −
+                          </button>
+                        </form>
+                        <span className="min-w-16 px-1 text-center text-sm font-semibold tabular-nums" aria-live="polite">
+                          {f(s.left, { n: num(p.stock, locale) })}
+                        </span>
+                        <form action={adjustStock} className="contents">
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="delta" value="1" />
+                          <button
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-lg hover:bg-chip disabled:opacity-40"
+                            disabled={p.stock >= 100_000}
+                            aria-label={f(s.more, { name: p.name })}
+                          >
+                            +
+                          </button>
+                        </form>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { f, money } from "@/i18n/format";
+import { f, money, num } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
 import { imgSrcSet, imgUrl } from "@/lib/img";
 import { BagIcon, PhotoPlaceholder, WhatsAppIcon } from "./_ui/icons";
@@ -18,6 +18,9 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   return c ? { title: c } : { title: { absolute: store.tagline ? `${store.name}${m.store.listSep}${store.tagline}` : store.name } };
 }
 
+/** At or below this many left, the card and product page show "only {n} left". */
+const LOW_STOCK = 3;
+
 /** Card width per breakpoint: 2 columns on phones, 3 on tablets, 4 (max 268px) on desktop. */
 const GRID_SIZES = "(min-width: 1152px) 268px, (min-width: 1024px) calc(25vw - 20px), (min-width: 768px) calc(33vw - 22px), calc(50vw - 24px)";
 
@@ -28,9 +31,10 @@ export default async function StoreHome({ params, searchParams }: P) {
   if (!store) notFound();
   const { m, locale } = await storeI18n(store);
   const t = m.store.home;
+  const st = m.store.stock;
 
-  const all = await sql<Pick<Product, "id" | "name" | "price" | "compare_price" | "category" | "images">[]>`
-    select id, name, price, compare_price, category, images
+  const all = await sql<Pick<Product, "id" | "name" | "price" | "compare_price" | "category" | "images" | "stock">[]>`
+    select id, name, price, compare_price, category, images, stock
     from products where store_id = ${store.id} and is_visible order by sort desc, created_at desc`;
   const categories = [...new Set(all.map((p) => p.category).filter(Boolean))];
   const products = c ? all.filter((p) => p.category === c) : all;
@@ -90,6 +94,9 @@ export default async function StoreHome({ params, searchParams }: P) {
             const { width, height } = dims(img);
             // The first row is what a visitor sees first: fetch it right away, the rest as they scroll.
             const firstRow = i < 4;
+            // Sold out stays in the grid (people still find it), dimmed with a badge; few left gets a nudge.
+            const soldOut = p.stock !== null && p.stock <= 0;
+            const few = p.stock !== null && p.stock > 0 && p.stock <= LOW_STOCK;
             return (
               <li key={p.id}>
                 <Link href={`/s/${slug}/p/${p.id}`} className="sf-product group block rounded-[var(--sf-radius)]">
@@ -106,20 +113,28 @@ export default async function StoreHome({ params, searchParams }: P) {
                         loading={firstRow ? "eager" : "lazy"}
                         fetchPriority={i < 2 ? "high" : undefined}
                         decoding="async"
-                        className="sf-img w-full h-full object-cover"
+                        className={`sf-img w-full h-full object-cover ${soldOut ? "opacity-50 grayscale" : ""}`}
                       />
                     ) : (
                       <PhotoPlaceholder />
                     )}
-                    {off > 0 && (
+                    {soldOut && (
+                      <span
+                        className="absolute top-2 start-2 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                        style={{ background: "var(--sf-fg)", color: "var(--sf-bg)" }}
+                      >
+                        {st.soldOut}
+                      </span>
+                    )}
+                    {off > 0 && !soldOut && (
                       <span className="absolute top-2 start-2 rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
                         {f(t.discount, { n: off })}
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-3 font-medium leading-snug line-clamp-2">{p.name}</h2>
+                  <h2 className={`mt-3 font-medium leading-snug line-clamp-2 ${soldOut ? "sf-muted" : ""}`}>{p.name}</h2>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                    <span className="sf-display font-bold whitespace-nowrap">{money(p.price, locale)}</span>
+                    <span className={`sf-display font-bold whitespace-nowrap ${soldOut ? "sf-muted" : ""}`}>{money(p.price, locale)}</span>
                     {off > 0 && (
                       <s className="sf-muted text-sm whitespace-nowrap">
                         <span className="sr-only">{t.oldPrice}: </span>
@@ -127,6 +142,7 @@ export default async function StoreHome({ params, searchParams }: P) {
                       </s>
                     )}
                   </div>
+                  {few && <p className="sf-bad mt-0.5 text-sm font-semibold">{f(st.left, { n: num(p.stock!, locale) })}</p>}
                 </Link>
               </li>
             );

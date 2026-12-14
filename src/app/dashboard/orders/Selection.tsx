@@ -1,0 +1,154 @@
+"use client";
+
+import { createContext, useContext, useEffect, useState, useTransition } from "react";
+import { useI18n } from "@/i18n/client";
+import { f, num } from "@/i18n/format";
+import { bulkSetStatus } from "./actions";
+import { STATUSES } from "./filters";
+
+type Ctx = {
+  selected: string[];
+  toggle: (id: string, on: boolean) => void;
+  set: (ids: string[]) => void;
+  allIds: string[];
+  newIds: string[];
+};
+const SelectionContext = createContext<Ctx | null>(null);
+
+function useSelection() {
+  const v = useContext(SelectionContext);
+  if (!v) throw new Error("useSelection outside SelectionProvider");
+  return v;
+}
+
+/** Holds the checked orders. Ids that left the list (filtered out, status changed) drop out by themselves. */
+export function SelectionProvider({ ids, newIds, children }: { ids: string[]; newIds: string[]; children: React.ReactNode }) {
+  const [picked, setPicked] = useState<string[]>([]);
+  const visible = new Set(ids);
+  const selected = picked.filter((id) => visible.has(id));
+  const value: Ctx = {
+    selected,
+    allIds: ids,
+    newIds,
+    toggle: (id, on) => setPicked((p) => (on ? [...p.filter((x) => x !== id), id] : p.filter((x) => x !== id))),
+    set: setPicked,
+  };
+  return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
+}
+
+export function SelectBox({ id, orderRef }: { id: string; orderRef: string }) {
+  const { selected, toggle } = useSelection();
+  const { m } = useI18n();
+  return (
+    // A 44px hit area around a normal-size checkbox.
+    <label className="-m-2.5 p-2.5 grid place-items-center shrink-0 cursor-pointer">
+      <input
+        type="checkbox"
+        className="w-5 h-5 accent-[var(--color-bayo-solid)]"
+        checked={selected.includes(id)}
+        onChange={(e) => toggle(id, e.target.checked)}
+      />
+      <span className="sr-only">{f(m.merchant.orderTools.select.label, { ref: orderRef })}</span>
+    </label>
+  );
+}
+
+/** "Select all new / all / clear" above the list. */
+export function SelectionTools() {
+  const { selected, set, allIds, newIds } = useSelection();
+  const { m } = useI18n();
+  const t = m.merchant.orderTools.select;
+  const chip = "rounded-full px-3 h-9 max-sm:h-11 text-sm font-medium bg-surface ring-1 ring-line hover:bg-chip disabled:opacity-50";
+  return (
+    <div role="group" aria-label={t.tools} className="flex flex-wrap items-center gap-2">
+      {newIds.length > 0 && (
+        <button type="button" className={chip} onClick={() => set(newIds)}>
+          {t.allNew} ({newIds.length})
+        </button>
+      )}
+      <button type="button" className={chip} onClick={() => set(allIds)}>
+        {t.all}
+      </button>
+      {selected.length > 0 && (
+        <button type="button" className={chip} onClick={() => set([])}>
+          {t.clear}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Floats above the bottom nav while something is selected: print labels, change status. */
+export function SelectionBar() {
+  const { selected, set } = useSelection();
+  const { m, locale } = useI18n();
+  const t = m.merchant.orderTools.select;
+  const [status, setStatus] = useState<string>("shipped");
+  const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
+  const [pending, start] = useTransition();
+  const n = selected.length;
+  // The "updated" note fades out after a few seconds.
+  useEffect(() => {
+    if (!msg?.ok) return;
+    const t = setTimeout(() => setMsg(null), 4000);
+    return () => clearTimeout(t);
+  }, [msg]);
+
+  return (
+    <>
+      {/* Announced outside the bar, so the result is read even after the bar closes. */}
+      <p role="status" className="sr-only">{msg?.ok ?? ""}</p>
+      {n > 0 && (
+        <div
+          className="fixed inset-x-3 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 md:inset-x-auto md:start-[calc(250px+2.5rem)] md:w-[min(calc(100vw-250px-5rem),59rem)]
+            rounded-[22px] bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line shadow-[0_10px_30px_rgba(28,20,51,0.25)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)]
+            p-3 flex flex-wrap items-center gap-2"
+        >
+          <span className="font-semibold px-1 me-auto">{f(t.count, { n: num(n, locale) })}</span>
+          <a
+            href={`/dashboard/orders/print?ids=${selected.join(",")}`}
+            target="_blank"
+            rel="noopener"
+            className="btn btn-sm btn-primary max-sm:min-h-11"
+          >
+            {t.print}
+          </a>
+          <form
+            className="flex items-center gap-2 max-sm:w-full"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setMsg(null);
+              start(async () => {
+                const r = await bulkSetStatus(selected, status);
+                setMsg(r);
+                if ("ok" in r) set([]);
+              });
+            }}
+          >
+            <label htmlFor="bulk-status" className="sr-only">{t.bulkLabel}</label>
+            <select
+              id="bulk-status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:w-auto text-ink"
+              title={t.bulkLabel}
+            >
+              {STATUSES.map((k) => (
+                <option key={k} value={k}>{m.common.orderStatus[k]}</option>
+              ))}
+            </select>
+            <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending} aria-busy={pending}>
+              {pending ? m.common.loading : t.apply}
+            </button>
+          </form>
+          {msg?.error && <p role="alert" className="basis-full text-sm px-1">{msg.error}</p>}
+        </div>
+      )}
+      {n === 0 && msg?.ok && (
+        <p aria-hidden className="fixed inset-x-3 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 md:inset-x-auto md:start-[calc(250px+2.5rem)] rounded-full bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line px-5 py-3 text-sm text-center">
+          {msg.ok}
+        </p>
+      )}
+    </>
+  );
+}

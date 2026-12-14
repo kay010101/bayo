@@ -9,6 +9,7 @@ const items = [
   { href: "/dashboard", key: "home", icon: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
   { href: "/dashboard/products", key: "products", icon: "M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0" },
   { href: "/dashboard/orders", key: "orders", icon: "M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6" },
+  { href: "/dashboard/coupons", key: "coupons", icon: "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01" },
   { href: "/dashboard/settings", key: "settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" },
 ] as const;
 
@@ -17,6 +18,7 @@ export function Nav({ newOrders, variant }: { newOrders: number; variant: "side"
   const { m, locale } = useI18n();
   const t = m.dashboard.nav;
   const active = (href: string) => (href === "/dashboard" ? path === href : path.startsWith(href));
+  const label = (key: (typeof items)[number]["key"]) => (key === "coupons" ? m.dashboard.coupons.nav : t[key]);
   const badgeLabel = f(newOrders === 1 ? t.newOrders.one : t.newOrders.other, { n: num(newOrders, locale) });
 
   if (variant === "side")
@@ -35,7 +37,7 @@ export function Nav({ newOrders, variant }: { newOrders: number; variant: "side"
             <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
               <path d={it.icon} />
             </svg>
-            {t[it.key]}
+            {label(it.key)}
             {it.href === "/dashboard/orders" && newOrders > 0 && (
               <span className="ms-auto tag tag-flat text-xs px-2 py-0" title={badgeLabel}>
                 <span aria-hidden>{num(newOrders, locale)}</span>
@@ -50,21 +52,21 @@ export function Nav({ newOrders, variant }: { newOrders: number; variant: "side"
   return (
     <nav
       aria-label={t.label}
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-4 pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
     >
       {items.map((it) => (
         <Link
           key={it.href}
           href={it.href}
           aria-current={active(it.href) ? "page" : undefined}
-          className={`relative flex flex-col items-center justify-center gap-0.5 h-16 px-1 text-[0.75rem] leading-tight text-center ${
+          className={`relative flex flex-col items-center justify-center gap-0.5 h-16 px-0.5 text-[0.7rem] min-[400px]:text-[0.75rem] leading-tight text-center ${
             active(it.href) ? "text-bayo font-semibold" : "text-muted"
           }`}
         >
           <svg viewBox="0 0 24 24" className="w-6 h-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
             <path d={it.icon} />
           </svg>
-          <span className="max-w-full truncate">{t[it.key]}</span>
+          <span className="max-w-full truncate">{label(it.key)}</span>
           {it.href === "/dashboard/orders" && newOrders > 0 && (
             <span className="absolute top-2 start-[calc(50%+6px)] min-w-5 h-5 px-1 rounded-full bg-bayo-solid text-white text-[0.7rem] grid place-items-center">
               <span aria-hidden>{num(newOrders, locale)}</span>

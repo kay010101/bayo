@@ -5,7 +5,10 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
+import { LiveStatus } from "./LiveStatus";
+import { MyDetails } from "./MyDetails";
 import { SendOrder } from "./SendOrder";
+import { buildSteps, isFinal, Timeline, type OrderEvent } from "./Timeline";
 
 type P = { params: Promise<{ slug: string; ref: string }> };
 
@@ -23,9 +26,12 @@ export default async function OrderPage({ params }: P) {
   if (!store || !/^[A-Z0-9]{6}$/.test(ref)) notFound();
   const [order] = await sql<Order[]>`select * from orders where store_id = ${store.id} and ref = ${ref}`;
   if (!order) notFound();
+  const events = await sql<OrderEvent[]>`
+    select status, created_at from order_events where order_id = ${order.id} order by created_at, id`;
 
   const { m, locale } = await storeI18n(store);
   const t = m.store.order;
+  const tr = m.store.track;
   const w = m.store.wa;
   const sep = m.store.listSep;
   const gov = m.common.governorates[order.governorate] ?? order.governorate;
@@ -45,6 +51,9 @@ export default async function OrderPage({ params }: P) {
     "",
     f(w.subtotal, { v: cur(order.subtotal) }),
     f(w.delivery, { gov, v: cur(order.delivery_fee) }),
+    ...(order.discount > 0
+      ? [order.coupon_code ? f(tr.waDiscountCode, { code: order.coupon_code, v: cur(order.discount) }) : f(tr.waDiscount, { v: cur(order.discount) })]
+      : []),
     f(w.total, { v: cur(order.total) }),
     order.payment_method === "wayl" ? w.payOnline : w.payCod,
   ].join("\n");
@@ -53,6 +62,7 @@ export default async function OrderPage({ params }: P) {
 
   const online = order.payment_method === "wayl";
   const paid = order.payment_status === "paid";
+  const final = isFinal(order.status);
 
   return (
     <div className="mx-auto max-w-xl px-4 py-12 text-center">
@@ -85,7 +95,17 @@ export default async function OrderPage({ params }: P) {
         </div>
       )}
 
-      <div className="sf-card mt-10 p-5 text-start">
+      <Timeline
+        steps={buildSteps(order.status, events, order.created_at)}
+        locale={locale}
+        labels={m.common.orderStatus}
+        title={tr.status}
+        hint={tr.hint[order.status]}
+        autoUpdate={final ? null : tr.autoUpdate}
+      />
+      <LiveStatus active={!final} />
+
+      <div className="sf-card mt-6 p-5 text-start">
         <ul className="grid gap-2">
           {order.items.map((i, k) => (
             <li key={k} className="flex justify-between gap-3">
@@ -99,16 +119,39 @@ export default async function OrderPage({ params }: P) {
             <span>{f(t.deliveryTo, { gov })}</span>
             <span className="whitespace-nowrap">{cur(order.delivery_fee)}</span>
           </li>
+          {order.discount > 0 && (
+            <li className="flex justify-between gap-3">
+              <span>
+                {order.coupon_code ? (
+                  // The code is Latin: isolate it so its dashes and digits don't reorder the RTL label.
+                  <>
+                    {tr.discountCode.split("{code}")[0]}
+                    <bdi dir="ltr">{order.coupon_code}</bdi>
+                    {tr.discountCode.split("{code}")[1]}
+                  </>
+                ) : (
+                  tr.discount
+                )}
+              </span>
+              <span className="whitespace-nowrap">−{cur(order.discount)}</span>
+            </li>
+          )}
           <li className="flex justify-between gap-3 font-bold text-lg border-t sf-line pt-2 mt-1">
             <span>{t.total}</span>
             <span className="whitespace-nowrap">{cur(order.total)}</span>
           </li>
         </ul>
+        <MyDetails slug={slug} orderRef={order.ref} gov={gov} />
       </div>
 
-      <Link href={`/s/${slug}`} className="sf-muted inline-flex items-center min-h-11 mt-6 underline underline-offset-4">
-        {t.back}
-      </Link>
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6">
+        <Link href={`/s/${slug}`} className="sf-muted inline-flex items-center min-h-11 underline underline-offset-4">
+          {t.back}
+        </Link>
+        <Link href={`/s/${slug}/track`} className="sf-muted inline-flex items-center min-h-11 underline underline-offset-4">
+          {tr.link}
+        </Link>
+      </div>
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
 import { logout } from "../../(auth)/actions";
 import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
+import { TelegramForm } from "./TelegramForm";
+import { telegramEnabled } from "@/lib/telegram";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -51,6 +53,7 @@ export default async function Settings() {
       <LanguagesForm s={s} />
       <DeliveryForm zones={zones} />
       <PaymentsForm s={s} />
+      <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
 
       {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
       <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">
