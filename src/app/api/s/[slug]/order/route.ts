@@ -140,7 +140,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const note = clean(b.note, 300);
   const landmark = clean(b.landmark, 120);
   const couponCode = clean(b.coupon, 40);
-  const method = b.method === "wayl" ? "wayl" : "cod";
+  const method = b.method === "wayl" ? "wayl" : b.method === "transfer" ? "transfer" : "cod";
   const nonce = typeof b.nonce === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.nonce) ? b.nonce : null;
 
   if (name.length < 2) return bad(t.name, "name");
@@ -149,6 +149,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (address.length < 4) return bad(t.address, "address");
   if (method === "cod" && !store.cod_enabled) return bad(t.codOff);
   if (method === "wayl" && !(store.wayl_enabled && store.wayl_token_enc)) return bad(t.onlineOff);
+  if (method === "transfer" && !(store.transfer_enabled && store.transfer_accounts.length)) return bad(t.onlineOff);
   if (await isBlocked(store.id, phone)) return bad(t.blocked, undefined, 403);
 
   // Same checkout submitted twice (double tap, retry after a timeout): hand back the first order.
@@ -263,7 +264,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
           insert into orders (store_id, ref, customer_name, phone, governorate, address, landmark, note, items, subtotal, delivery_fee,
                               discount, coupon_code, total, payment_method, payment_status)
           values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${landmark}, ${note}, ${tx.json(items)}, ${subtotal},
-                  ${zone.fee}, ${discount}, ${code}, ${total}, ${method}, ${method === "wayl" ? "pending" : "unpaid"})
+                  ${zone.fee}, ${discount}, ${code}, ${total}, ${method}, ${method === "cod" ? "unpaid" : "pending"})
           returning id`;
         orderId = row.id;
       });

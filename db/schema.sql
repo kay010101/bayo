@@ -231,3 +231,26 @@ end $$;
 drop trigger if exists orders_restock on orders;
 create trigger orders_restock after update of status on orders
   for each row when (old.status is distinct from new.status) execute function orders_restock();
+
+-- ---------------------------------------------------------------------------------
+-- Wave 4: bank/wallet transfer with receipt, ad pixels, storefront analytics
+-- ---------------------------------------------------------------------------------
+alter table orders drop constraint if exists orders_payment_method_check;
+alter table orders add constraint orders_payment_method_check check (payment_method in ('cod', 'wayl', 'transfer'));
+alter table orders add column if not exists receipt_image_id uuid references images(id) on delete set null;
+alter table stores add column if not exists transfer_enabled boolean not null default false;
+-- [{ kind: "zaincash"|"fib"|"qi"|"asiahawala"|"bank", name: "...", number: "..." }]
+alter table stores add column if not exists transfer_accounts jsonb not null default '[]';
+alter table stores add column if not exists meta_pixel_id text not null default '';
+alter table stores add column if not exists tiktok_pixel_id text not null default '';
+alter table stores add column if not exists onboarded boolean not null default false;
+
+-- Daily counters, one row per store/day/product (product null = store pages). No personal data.
+create table if not exists store_stats (
+  store_id uuid not null references stores(id) on delete cascade,
+  day date not null,
+  product_id uuid,
+  views int not null default 0,
+  carts int not null default 0
+);
+create unique index if not exists store_stats_key on store_stats(store_id, day, coalesce(product_id, '00000000-0000-0000-0000-000000000000'::uuid));

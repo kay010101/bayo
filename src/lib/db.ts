@@ -42,8 +42,15 @@ export type Store = {
   allow_dark: boolean;
   telegram_chat_id: string | null;
   telegram_link_code: string | null;
+  transfer_enabled: boolean;
+  transfer_accounts: TransferAccount[];
+  meta_pixel_id: string;
+  tiktok_pixel_id: string;
+  onboarded: boolean;
   created_at: Date;
 };
+
+export type TransferAccount = { kind: "zaincash" | "fib" | "qi" | "asiahawala" | "bank"; name: string; number: string };
 
 export type ProductOption = { name: string; values: string[] };
 
@@ -85,7 +92,7 @@ export type Order = {
   subtotal: number;
   delivery_fee: number;
   total: number;
-  payment_method: "cod" | "wayl";
+  payment_method: "cod" | "wayl" | "transfer";
   payment_status: "unpaid" | "pending" | "paid" | "failed";
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   wayl_url: string | null;
@@ -93,6 +100,7 @@ export type Order = {
   coupon_code: string | null;
   flagged: boolean;
   landmark: string;
+  receipt_image_id: string | null;
   created_at: Date;
 };
 
