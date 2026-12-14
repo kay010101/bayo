@@ -89,12 +89,21 @@ export type Order = {
   created_at: Date;
 };
 
+/** Strict UUID check. Use before putting an id from the browser into a uuid column (a bad cast is a 500). */
+export const isUuid = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+/** Postgres int4 upper bound; prices, fees and totals are stored as int. */
+export const INT_MAX = 2_147_483_647;
+
 export async function getStoreBySlug(slug: string) {
+  if (!slug || slug.length > 64) return null;
   const rows = await sql<Store[]>`select * from stores where slug = ${slug} limit 1`;
   return rows[0] ?? null;
 }
 
 export async function getStoreById(id: string) {
+  if (!isUuid(id)) return null;
   const rows = await sql<Store[]>`select * from stores where id = ${id} limit 1`;
   return rows[0] ?? null;
 }

@@ -48,6 +48,7 @@ const en: typeof ar = {
     passwordShort: "The password must be 6 characters or more",
     loginPhone: "Enter a valid Iraqi phone number",
     loginWrong: "Wrong number or password. Check them and try again",
+    loginLocked: "Too many attempts. Wait 15 minutes and try again",
   },
 };
 

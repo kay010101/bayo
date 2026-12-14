@@ -19,8 +19,9 @@
   --color-tag: #ffd43b;
   --color-muted: #6b6480;
   --color-line: #dcd7e8;
-  --color-ok: #1f8a5b;
+  --color-ok: #17784e;
   --color-bad: #c42b43;
+  --color-field: #8f88a3;     /* input borders: 3:1 against surface */
   --color-surface: #ffffff;   /* cards, inputs, panels (white in light mode) */
   --color-chip: #efecf6;
   --color-bayo-solid: #4f2bf5; /* filled violet behind white text */
@@ -58,8 +59,9 @@
   --color-bayo: #4f2bf5;
   --color-bayo-deep: #3a1bd1;
   --color-bayo-solid: #4f2bf5;
-  --color-ok: #1f8a5b;
+  --color-ok: #17784e;
   --color-bad: #c42b43;
+  --color-field: #8f88a3;
   color-scheme: light;
 }
 [data-mode="dark"] {
@@ -74,6 +76,7 @@
   --color-bayo-solid: #6d50ff;
   --color-ok: #4cc38a;
   --color-bad: #ff7a8e;
+  --color-field: #6b6388;
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -89,6 +92,7 @@
   --color-bayo-solid: #6d50ff;
   --color-ok: #4cc38a;
   --color-bad: #ff7a8e;
+  --color-field: #6b6388;
   color-scheme: dark;
   }
 }
@@ -185,6 +189,12 @@ p {
   padding: 0 1rem;
   font-size: 0.9rem;
 }
+/* Touch screens get 44px targets even for small buttons. */
+@media (pointer: coarse) {
+  .btn-sm {
+    min-height: 44px;
+  }
+}
 .btn[disabled] {
   opacity: 0.5;
   pointer-events: none;
@@ -208,7 +218,7 @@ p {
   padding: 0.65rem 0.9rem;
   border-radius: var(--radius-field);
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-field);
   font: inherit;
   color: inherit;
 }

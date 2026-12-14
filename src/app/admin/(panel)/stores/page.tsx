@@ -62,20 +62,21 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
         </div>
         <form className="flex gap-2 w-full sm:w-auto" role="search">
           {filter && <input type="hidden" name="f" value={filter} />}
-          <input name="q" defaultValue={q} placeholder={t.searchPlaceholder} className="input sm:w-72" aria-label={t.searchLabel} />
-          <button className="btn btn-sm btn-primary shrink-0">{m.admin.search}</button>
+          {/* Named by aria-label; the visible "Search" button beside it says what the box is for. */}
+          <input name="q" type="search" defaultValue={q} placeholder={t.searchPlaceholder} className="input min-w-0 sm:w-72" aria-label={t.searchLabel} />
+          <button className="btn btn-primary min-h-12 shrink-0">{m.admin.search}</button>
         </form>
       </div>
 
       {sp.deleted && <p role="status" className="mt-4 panel p-4 text-sm">{t.deleted}</p>}
 
-      <nav aria-label={t.filtersLabel} className="mt-5 flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={t.filtersLabel} className="mt-5 flex gap-2 overflow-x-auto py-1.5 -mx-4 px-4 md:-mx-1.5 md:px-1.5">
         {FILTERS.map((key) => (
           <Link
             key={key}
             href={`/admin/stores${qs({ f: key, p: "" })}`}
             aria-current={filter === key ? "page" : undefined}
-            className={`shrink-0 rounded-full px-4 h-10 grid place-items-center text-sm font-medium ${filter === key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line"}`}
+            className={`shrink-0 rounded-full px-4 min-h-11 grid place-items-center text-sm font-medium ${filter === key ? "bg-ink text-paper" : "bg-surface ring-1 ring-line hover:ring-ink"}`}
           >
             {key ? t.filters[key] : m.admin.all}
           </Link>
@@ -86,48 +87,88 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
         {rows.length === 0 ? (
           <Empty>{q ? f(t.noMatch, { q }) : t.emptyFilter}</Empty>
         ) : (
-          <div className="panel overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="text-muted text-start">
-                <tr className="border-b border-line">
-                  <th className="text-start font-medium p-4">{t.cols.store}</th>
-                  <th className="text-start font-medium p-4">{t.cols.owner}</th>
-                  <th className="text-start font-medium p-4">{t.cols.status}</th>
-                  <th className="text-end font-medium p-4">{t.cols.products}</th>
-                  <th className="text-end font-medium p-4">{t.cols.orders}</th>
-                  <th className="text-start font-medium p-4">{t.cols.lastOrder}</th>
-                  <th className="text-start font-medium p-4">{t.cols.joined}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {rows.map((s) => (
-                  <tr key={s.id} className="hover:bg-paper/60">
-                    <td className="p-4">
-                      <Link href={`/admin/stores/${s.id}`} className="font-semibold hover:underline underline-offset-4">{s.name}</Link>
-                      <div className="text-xs text-muted"><span dir="ltr">/s/{s.slug}</span></div>
-                    </td>
-                    <td className="p-4 whitespace-nowrap">
-                      {s.owner}
-                      <div className="text-xs text-muted">{s.phone ? <span dir="ltr">{displayPhone(s.phone)}</span> : "—"}</div>
-                    </td>
-                    <td className="p-4"><StoreBadge store={s} /></td>
-                    <td className="p-4 text-end tabular-nums">{num(s.products, locale)}</td>
-                    <td className="p-4 text-end tabular-nums">{num(s.orders, locale)}</td>
-                    <td className="p-4 whitespace-nowrap text-muted">{s.last_order ? fmtDate.format(new Date(s.last_order)) : "—"}</td>
-                    <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(s.created_at))}</td>
+          <>
+            {/* Phones: one card per store, every value labelled. */}
+            <ul className="md:hidden grid gap-3">
+              {rows.map((s) => (
+                <li key={s.id} className="panel p-4">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Link href={`/admin/stores/${s.id}`} className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">
+                      {s.name}
+                    </Link>
+                    <StoreBadge store={s} />
+                  </div>
+                  <p className="text-xs text-muted"><span dir="ltr">/s/{s.slug}</span></p>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <div className="col-span-2">
+                      <dt className="text-xs text-muted">{t.cols.owner}</dt>
+                      <dd>{s.owner ?? "—"} {s.phone && <span className="text-muted" dir="ltr">· {displayPhone(s.phone)}</span>}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">{t.cols.products}</dt>
+                      <dd className="tabular-nums">{num(s.products, locale)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">{t.cols.orders}</dt>
+                      <dd className="tabular-nums">{num(s.orders, locale)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">{t.cols.lastOrder}</dt>
+                      <dd>{s.last_order ? fmtDate.format(new Date(s.last_order)) : "—"}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted">{t.cols.joined}</dt>
+                      <dd>{fmtDate.format(new Date(s.created_at))}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
+
+            <div className="hidden md:block panel overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="sr-only">{`${t.title} · ${plural(total, m.admin.count.stores, locale)}`}</caption>
+                <thead className="text-muted">
+                  <tr className="border-b border-line">
+                    <th scope="col" className="text-start font-medium p-4">{t.cols.store}</th>
+                    <th scope="col" className="text-start font-medium p-4">{t.cols.owner}</th>
+                    <th scope="col" className="text-start font-medium p-4">{t.cols.status}</th>
+                    <th scope="col" className="text-end font-medium p-4">{t.cols.products}</th>
+                    <th scope="col" className="text-end font-medium p-4">{t.cols.orders}</th>
+                    <th scope="col" className="text-start font-medium p-4">{t.cols.lastOrder}</th>
+                    <th scope="col" className="text-start font-medium p-4">{t.cols.joined}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((s) => (
+                    <tr key={s.id} className="hover:bg-paper/60">
+                      <th scope="row" className="p-4 text-start font-normal">
+                        <Link href={`/admin/stores/${s.id}`} className="font-semibold hover:underline underline-offset-4">{s.name}</Link>
+                        <div className="text-xs text-muted"><span dir="ltr">/s/{s.slug}</span></div>
+                      </th>
+                      <td className="p-4 whitespace-nowrap">
+                        {s.owner ?? "—"}
+                        <div className="text-xs text-muted">{s.phone ? <span dir="ltr">{displayPhone(s.phone)}</span> : "—"}</div>
+                      </td>
+                      <td className="p-4"><StoreBadge store={s} /></td>
+                      <td className="p-4 text-end tabular-nums">{num(s.products, locale)}</td>
+                      <td className="p-4 text-end tabular-nums">{num(s.orders, locale)}</td>
+                      <td className="p-4 whitespace-nowrap text-muted">{s.last_order ? fmtDate.format(new Date(s.last_order)) : "—"}</td>
+                      <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(s.created_at))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
       {total > PER && (
         <nav aria-label={m.admin.pager.label} className="mt-5 flex items-center justify-between text-sm">
-          {page > 1 ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page - 1 })}`}>{m.admin.pager.prev}</Link> : <span />}
+          {page > 1 ? <Link className="btn btn-sm btn-ghost min-h-11" href={`/admin/stores${qs({ p: page - 1 })}`}>{m.admin.pager.prev}</Link> : <span />}
           <span className="text-muted">{f(m.admin.pager.page, { page: num(page, locale), pages: num(Math.ceil(total / PER), locale) })}</span>
-          {page * PER < total ? <Link className="btn btn-sm btn-ghost" href={`/admin/stores${qs({ p: page + 1 })}`}>{m.admin.pager.next}</Link> : <span />}
+          {page * PER < total ? <Link className="btn btn-sm btn-ghost min-h-11" href={`/admin/stores${qs({ p: page + 1 })}`}>{m.admin.pager.next}</Link> : <span />}
         </nav>
       )}
     </div>

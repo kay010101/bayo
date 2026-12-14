@@ -52,8 +52,7 @@ export function PasswordInput({ name, autoComplete, invalid, describedBy }: {
         type="button"
         onClick={() => setShow((s) => !s)}
         aria-label={show ? t.hideLabel : t.showLabel}
-        aria-pressed={show}
-        className="absolute inset-y-0 end-2 my-auto h-9 px-3 rounded-full text-sm text-muted hover:text-ink"
+        className="absolute inset-y-0 end-1 my-auto h-11 px-3 rounded-full text-sm text-muted hover:text-ink"
       >
         {show ? t.hide : t.show}
       </button>

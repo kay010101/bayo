@@ -2,14 +2,14 @@ import type ar from "./ar";
 
 const bad: typeof ar = {
   brand: "بایۆ",
-  upload: { signIn: "بەری هەمی تشتان بچە ژوور", noFile: "چ وێنە نەگەهشتن", tooBig: "وێنە ژ 12 مێگا مەزنترە", unreadable: "مە نەشیا وێنەی بخوینین. وێنەکا JPG یان PNG تاقی بکە" },
+  upload: { signIn: "پێشیێ بچە ژوور", noFile: "چ وێنە نەگەهشتن", tooBig: "وێنە ژ 12 مێگا مەزنترە", unreadable: "مە نەشیا وێنەی بخوینین. وێنەیەکێ JPG یان PNG تاقی بکە" },
   language: "زمان",
   chooseLanguage: "زمانی هەلبژێرە",
   mode: {
     label: "ڕووکار",
-    system: "خۆکار ل دویف ئامیرێ",
+    system: "ل دویف ئامیرێ تە",
     light: "ڕۆهن",
-    dark: "شەڤ",
+    dark: "تاری",
     switchTo: "ڕووکاری بگوهۆڕە، نوکە: {mode}",
   },
   currency: "د.ع",
@@ -18,7 +18,7 @@ const bad: typeof ar = {
   /** Keyed by the Arabic name stored in the database. */
   governorates: {
     "بغداد": "بەغدا",
-    "البصرة": "بەسرا",
+    "البصرة": "بەسرە",
     "نينوى": "نەینەوا",
     "أربيل": "هەولێر",
     "النجف": "نەجەف",
@@ -38,10 +38,10 @@ const bad: typeof ar = {
   } as Record<string, string>,
   orderStatus: {
     new: "نوی",
-    confirmed: "هاتە پشتڕاستکرن",
-    shipped: "ل ڕێکێ یە",
-    delivered: "گەهشت",
-    cancelled: "هاتە بەتالکرن",
+    confirmed: "پشتڕاستکری",
+    shipped: "ل ڕێکێیە",
+    delivered: "گەهشتیە",
+    cancelled: "بەتالکری",
   } as Record<string, string>,
   paymentStatus: {
     unpaid: "پارەدان دەمێ وەرگرتنێ",

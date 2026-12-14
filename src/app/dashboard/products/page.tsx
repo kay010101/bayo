@@ -28,8 +28,8 @@ export default async function Products({ searchParams }: { searchParams: Promise
 
   return (
     <div>
-      <div className="flex items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
           <h1 className="text-3xl font-bold">{t.title}</h1>
           <p className="text-muted">
             {products.length
@@ -63,26 +63,33 @@ export default async function Products({ searchParams }: { searchParams: Promise
             const url = `${base}/s/${store.slug}/p/${p.id}`;
             const reply = f(replyTemplate, { name: p.name, price: money(p.price, replyLocale), url });
             return (
-              <li key={p.id} className="panel p-3 md:p-4 flex items-center gap-4">
-                <Link href={`/dashboard/products/${p.id}`} className="shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/img/${p.images[0]}`} alt="" className="w-16 h-16 md:w-20 md:h-20 rounded-[12px] object-cover bg-paper" />
-                </Link>
-                <div className="flex-1 min-w-0">
-                  <Link href={`/dashboard/products/${p.id}`} className="font-semibold hover:text-bayo line-clamp-1">
-                    {p.name}
+              // Phones: photo and details on top, the two actions as an even row under them (side buttons squeezed the name).
+              <li key={p.id} className="panel p-3 md:p-4 grid gap-3 sm:flex sm:items-center sm:gap-4">
+                <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
+                  <Link href={`/dashboard/products/${p.id}`} className="shrink-0 rounded-[12px]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/img/${p.images[0]}`}
+                      alt=""
+                      className={`w-16 h-16 md:w-20 md:h-20 rounded-[12px] object-cover bg-paper ${p.is_visible ? "" : "opacity-50"}`}
+                    />
                   </Link>
-                  <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="tag tag-flat text-sm">{money(p.price, locale)}</span>
-                    {p.category && <span className="chip">{p.category}</span>}
-                    {!p.is_visible && <span className="chip bg-bad/10 text-bad">{t.hidden}</span>}
+                  <div className="flex-1 min-w-0">
+                    <Link href={`/dashboard/products/${p.id}`} className="font-semibold leading-snug hover:text-bayo line-clamp-2 sm:line-clamp-1">
+                      {p.name}
+                    </Link>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <span className="tag tag-flat text-sm">{money(p.price, locale)}</span>
+                      {p.category && <span className="chip max-w-full truncate">{p.category}</span>}
+                      {!p.is_visible && <span className="chip bg-bad/10 text-bad">{t.hidden}</span>}
+                    </div>
                   </div>
                 </div>
-                <div className="flex flex-col sm:flex-row gap-2 shrink-0">
-                  <CopyButton text={reply} label={t.replyLabel} done={t.replyCopied} />
-                  <form action={toggleProduct}>
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                  <CopyButton text={reply} label={t.replyLabel} done={t.replyCopied} className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3" />
+                  <form action={toggleProduct} className="grid">
                     <input type="hidden" name="id" value={p.id} />
-                    <button className="btn btn-sm btn-quiet w-full">{p.is_visible ? t.hide : t.show}</button>
+                    <button className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3">{p.is_visible ? t.hide : t.show}</button>
                   </form>
                 </div>
               </li>

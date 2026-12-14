@@ -10,6 +10,8 @@ const GOVS = ["بغداد","البصرة","نينوى","أربيل","النجف"
 
 const [exists] = await sql`select id from stores where slug = 'demo'`;
 if (exists && !process.argv.includes("--reset")) {
+  // The demo shows off every language.
+  await sql`update stores set languages = '{ar,ckb,bad,en}' where slug = 'demo' and languages = '{ar}'`;
   console.log("demo store already exists");
   await sql.end();
   process.exit(0);
@@ -49,4 +51,5 @@ for (const [file, name, price, compare, category, options, description] of items
     values (${store.id}, ${name}, ${price}, ${compare}, ${category}, ${sql.json(options)}, ${description}, ${[img.id]}::uuid[], ${sort--})`;
 }
 console.log("demo store ready:", store.id);
+await sql`update stores set languages = '{ar,ckb,bad,en}' where slug = 'demo'`;
 await sql.end();

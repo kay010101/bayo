@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { money } from "@/i18n/format";
+import { f, money } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
-import { loadStore, storeI18n } from "../../store";
+import { imgUrl } from "@/lib/img";
+import { PhotoPlaceholder } from "../../_ui/icons";
+import { imageDims, loadStore, storeI18n } from "../../store";
+import { Gallery } from "./Gallery";
 import { ProductBuy } from "./ProductBuy";
 
 type P = { params: Promise<{ slug: string; id: string }> };
 
-async function load(slug: string, id: string) {
+/** Shared by generateMetadata and the page: one product query per request. */
+const load = cache(async (slug: string, id: string) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const store = await loadStore(slug);
   if (!store) return null;
   const [product] = await sql<Product[]>`select * from products where id = ${id} and store_id = ${store.id} and is_visible`;
   return product ? { store, product } : null;
-}
+});
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { slug, id } = await params;
@@ -26,7 +31,11 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   return {
     title: data.product.name,
     description,
-    openGraph: { title: data.product.name, description, images: [`/img/${data.product.images[0]}`] },
+    openGraph: {
+      title: data.product.name,
+      description,
+      images: data.product.images[0] ? [imgUrl(data.product.images[0], 960)!] : undefined,
+    },
   };
 }
 
@@ -35,31 +44,61 @@ export default async function ProductPage({ params }: P) {
   const data = await load(slug, id);
   if (!data) notFound();
   const { store, product } = data;
-  const { m, dir } = await storeI18n(store);
+  const [{ m, locale, dir }, dims] = await Promise.all([storeI18n(store), imageDims(product.images)]);
+  const t = m.store.product;
+  const off = product.compare_price && product.compare_price > product.price ? Math.round((1 - product.price / product.compare_price) * 100) : 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
-      <Link href={`/s/${slug}`} className="sf-muted text-sm inline-flex items-center gap-1.5 hover:underline underline-offset-4">
+      <Link href={`/s/${slug}`} className="sf-muted text-sm inline-flex items-center gap-1.5 min-h-11 hover:underline underline-offset-4">
         {/* Points back toward the start edge: right in Arabic/Kurdish, left in English. */}
         <svg viewBox="0 0 24 24" aria-hidden className={`w-4 h-4 ${dir === "rtl" ? "-scale-x-100" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>
-        {m.store.product.back}
+        {t.back}
       </Link>
-      <ProductBuy
-        slug={slug}
-        storeName={store.name}
-        whatsapp={store.whatsapp}
-        product={{
-          id: product.id,
-          name: product.name,
-          description: product.description,
-          price: product.price,
-          compare_price: product.compare_price,
-          options: product.options,
-          images: product.images,
-        }}
-      />
+
+      <div className="mt-2 grid md:grid-cols-2 gap-8 md:gap-12 items-start">
+        {product.images.length > 0 ? (
+          <Gallery name={product.name} images={product.images.map((id) => ({ id, dims: dims(id) }))} />
+        ) : (
+          <div className="sf-card relative aspect-[4/5]">
+            <PhotoPlaceholder />
+          </div>
+        )}
+
+        <div className="md:pt-4">
+          <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight text-balance">{product.name}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="sf-display text-2xl font-bold whitespace-nowrap">{money(product.price, locale)}</span>
+            {off > 0 && (
+              <>
+                <s className="sf-muted whitespace-nowrap">
+                  <span className="sr-only">{m.store.home.oldPrice}: </span>
+                  {money(product.compare_price!, locale)}
+                </s>
+                <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
+                  {f(m.store.home.discount, { n: off })}
+                </span>
+              </>
+            )}
+          </div>
+
+          <ProductBuy
+            slug={slug}
+            storeName={store.name}
+            whatsapp={store.whatsapp}
+            product={{ id: product.id, name: product.name, price: product.price, options: product.options, image: product.images[0] ?? null }}
+          />
+
+          {product.description && (
+            <div className="mt-8 border-t sf-line pt-6">
+              <h2 className="font-semibold mb-2">{t.details}</h2>
+              <p className="sf-muted whitespace-pre-line text-pretty">{product.description}</p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

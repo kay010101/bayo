@@ -16,6 +16,36 @@ const storageKey = (slug: string) => `bayo:cart:${slug}`;
 const listeners = new Set<() => void>();
 const cache = new Map<string, { raw: string | null; value: CartLine[] }>();
 const EMPTY: CartLine[] = [];
+/** Same limits the order API enforces. */
+export const MAX_LINES = 30;
+export const MAX_QTY = 99;
+
+/** localStorage is user-editable: keep only well-formed lines so a bad value can't crash the store. */
+function sanitize(v: unknown): CartLine[] {
+  if (!Array.isArray(v)) return EMPTY;
+  const out: CartLine[] = [];
+  for (const l of v) {
+    if (!l || typeof l !== "object") continue;
+    const x = l as Partial<CartLine>;
+    const qty = Math.floor(Number(x.qty));
+    const price = Number(x.price);
+    if (typeof x.productId !== "string" || typeof x.key !== "string" || !(qty > 0) || !Number.isFinite(price)) continue;
+    const choices: Record<string, string> = {};
+    if (x.choices && typeof x.choices === "object")
+      for (const [k, val] of Object.entries(x.choices)) if (typeof val === "string") choices[k] = val;
+    out.push({
+      key: x.key,
+      productId: x.productId,
+      name: String(x.name ?? ""),
+      price,
+      image: typeof x.image === "string" ? x.image : null,
+      choices,
+      qty: Math.min(MAX_QTY, qty),
+    });
+    if (out.length >= MAX_LINES) break;
+  }
+  return out;
+}
 
 function read(slug: string): CartLine[] {
   if (typeof window === "undefined") return EMPTY;
@@ -29,7 +59,7 @@ function read(slug: string): CartLine[] {
   if (hit && hit.raw === raw) return hit.value;
   let value: CartLine[] = EMPTY;
   try {
-    value = raw ? (JSON.parse(raw) as CartLine[]) : EMPTY;
+    value = raw ? sanitize(JSON.parse(raw)) : EMPTY;
   } catch {
     value = EMPTY;
   }
@@ -64,8 +94,10 @@ export function useCart(slug: string) {
       const cur = read(slug);
       const found = cur.find((l) => l.key === key);
       const next = found
-        ? cur.map((l) => (l.key === key ? { ...l, qty: Math.min(99, l.qty + qty) } : l))
-        : [...cur, { ...line, key, qty }];
+        ? cur.map((l) => (l.key === key ? { ...l, qty: Math.min(MAX_QTY, l.qty + qty) } : l))
+        : cur.length >= MAX_LINES
+          ? cur
+          : [...cur, { ...line, key, qty: Math.max(1, Math.min(MAX_QTY, Math.floor(qty))) }];
       write(slug, next);
     },
     [slug],
@@ -75,7 +107,7 @@ export function useCart(slug: string) {
       write(
         slug,
         read(slug)
-          .map((l) => (l.key === key ? { ...l, qty: Math.max(0, Math.min(99, qty)) } : l))
+          .map((l) => (l.key === key ? { ...l, qty: Math.max(0, Math.min(MAX_QTY, Math.floor(qty) || 0)) } : l))
           .filter((l) => l.qty > 0),
       ),
     [slug],

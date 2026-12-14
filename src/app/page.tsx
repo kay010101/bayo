@@ -134,7 +134,7 @@ export default async function Home() {
             <details data-menu className="relative xl:hidden">
               <summary
                 aria-label={l.nav.menu}
-                className="list-none [&::-webkit-details-marker]:hidden cursor-pointer w-10 h-10 grid place-items-center rounded-full hover:bg-white/80 dark:hover:bg-white/10"
+                className="list-none [&::-webkit-details-marker]:hidden cursor-pointer w-11 h-11 grid place-items-center rounded-full hover:bg-white/80 dark:hover:bg-white/10"
               >
                 <svg viewBox="0 0 24 24" aria-hidden className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                   <path d="M4 7h16M4 12h16M4 17h16" />
@@ -184,16 +184,17 @@ export default async function Home() {
             ))}
           </div>
 
-          <div className="relative w-full max-w-[680px]">
+          {/* 720px: room for both CTAs on one line in Kurdish too (their labels are about 70% longer than Arabic). */}
+          <div className="relative w-full max-w-[720px]">
             <img
               src="/landing/3d-tag.webp"
               alt=""
               aria-hidden
-              className="floaty absolute -top-16 -start-10 md:-start-24 w-28 md:w-40 z-10 pointer-events-none"
+              className="floaty absolute -top-12 md:-top-16 -start-6 md:-start-24 w-24 md:w-40 z-10 pointer-events-none"
               style={{ ["--r" as string]: "-14deg", ["--dur" as string]: "7s" }}
             />
-            <div className="glass bg-white/85 dark:bg-[rgba(27,21,48,0.78)] rounded-[36px] px-6 py-10 md:px-14 md:py-14 text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.07] dark:ring-1 dark:ring-white/10 px-4 h-9 text-sm">
+            <div className="glass bg-white/85 dark:bg-[rgba(27,21,48,0.78)] rounded-[32px] md:rounded-[36px] px-5 py-9 sm:px-8 md:px-14 md:py-14 text-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.07] dark:ring-1 dark:ring-white/10 px-4 min-h-9 py-1 text-sm leading-snug">
                 <span className="live-dot" aria-hidden />
                 {l.hero.badge}
               </span>
@@ -202,12 +203,20 @@ export default async function Home() {
                 <br />
                 <span className="iris-text font-semibold">{l.hero.titleB}</span>
               </h1>
-              <p className="mt-6 text-lg md:text-xl text-ink/75 max-w-[30rem] mx-auto">{l.hero.lead}</p>
-              <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Link href={primaryHref} className="btn btn-primary btn-sheen text-lg min-h-[58px] px-8 w-full sm:w-auto">
+              <p className="mt-5 md:mt-6 text-[1.05rem] sm:text-lg md:text-xl text-ink/75 max-w-[30rem] mx-auto">{l.hero.lead}</p>
+              {/* Phones and small tablets: full-width stack, so long labels get the whole card and stay on one line.
+                  From md: side by side and never broken mid-label; if a language is ever too long for one row they wrap as whole buttons. */}
+              <div className="mt-8 flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center justify-center gap-3">
+                <Link
+                  href={primaryHref}
+                  className="btn btn-primary btn-sheen min-h-[58px] px-5 sm:px-7 text-base sm:text-lg leading-snug text-balance md:whitespace-nowrap"
+                >
                   {primaryLabel}
                 </Link>
-                <Link href="/s/demo" className="btn bg-surface text-ink min-h-[58px] px-7 w-full sm:w-auto hover:bg-ink hover:text-paper dark:ring-1 dark:ring-white/10">
+                <Link
+                  href="/s/demo"
+                  className="btn bg-surface text-ink min-h-[58px] px-5 sm:px-7 leading-snug text-balance md:whitespace-nowrap hover:bg-ink hover:text-paper dark:ring-1 dark:ring-white/10"
+                >
                   {l.hero.demo}
                 </Link>
               </div>
@@ -357,8 +366,8 @@ export default async function Home() {
             <article data-reveal style={{ ["--d" as string]: "0.16s" }} className="card p-7 md:col-span-3">
               <h3 className="text-xl font-semibold">{l.features.reply.title}</h3>
               <p className="mt-1 text-ink/70">{l.features.reply.body}</p>
-              <div className="mt-5 flex items-center gap-3" aria-hidden>
-                <div className="flex-1 rounded-[18px] bg-paper/70 p-3 text-sm">
+              <div className="mt-5 flex flex-wrap items-center gap-3" aria-hidden>
+                <div className="flex-1 min-w-[12rem] rounded-[18px] bg-paper/70 p-3 text-sm">
                   {f(l.features.reply.sample, { price: money(52000, locale) })}
                 </div>
                 <span className="btn btn-sm btn-primary shrink-0">{l.features.reply.copy}</span>
@@ -488,8 +497,8 @@ export default async function Home() {
           <h2 data-reveal className="text-4xl font-medium">{l.faq.title}</h2>
           <div className="mt-8 grid gap-3">
             {l.faq.items.map((x) => (
-              <details key={x.q} className="group card px-6 py-5">
-                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-4 text-lg font-semibold">
+              <details key={x.q} className="group card px-5 py-4 sm:px-6 sm:py-5">
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center justify-between gap-4 min-h-11 text-[1.05rem] sm:text-lg font-semibold leading-snug">
                   {x.q}
                   <span aria-hidden className="w-9 h-9 shrink-0 rounded-full bg-paper grid place-items-center text-xl transition-transform group-open:rotate-45">
                     +
@@ -503,16 +512,19 @@ export default async function Home() {
 
         {/* ============ Final CTA ============ */}
         <section className="mx-auto max-w-6xl px-5 pb-24">
-          <div data-reveal className="relative iris-bg rounded-[40px] px-8 py-16 md:px-16 md:py-24 text-center overflow-hidden">
-            <img src="/landing/3d-tag.webp" alt="" aria-hidden className="floaty absolute top-6 start-4 md:start-16 w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "-18deg" }} />
-            <img src="/landing/3d-bubble.webp" alt="" aria-hidden className="floaty absolute bottom-6 end-4 md:end-16 w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "10deg", ["--delay" as string]: "-2s" }} />
+          <div data-reveal className="relative iris-bg rounded-[32px] md:rounded-[40px] px-5 py-14 sm:px-8 md:px-16 md:py-24 text-center overflow-hidden">
+            <img src="/landing/3d-tag.webp" alt="" aria-hidden className="floaty absolute top-4 start-3 md:top-6 md:start-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "-18deg" }} />
+            <img src="/landing/3d-bubble.webp" alt="" aria-hidden className="floaty absolute bottom-4 end-3 md:bottom-6 md:end-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "10deg", ["--delay" as string]: "-2s" }} />
             <h2 className="relative text-4xl md:text-[3.6rem] leading-tight font-medium">
               {l.cta.titleA}
               <br />
               <span className="iris-text font-semibold">{l.cta.titleB}</span>
             </h2>
             <p className="relative mt-4 text-lg text-ink/70">{f(l.cta.note, { days: num(days, locale) })}</p>
-            <Link href={primaryHref} className="relative btn btn-primary btn-sheen text-lg min-h-[58px] px-9 mt-8">
+            <Link
+              href={primaryHref}
+              className="relative btn btn-primary btn-sheen min-h-[58px] mt-8 px-5 text-base leading-snug text-balance max-sm:w-full sm:px-9 sm:text-lg sm:whitespace-nowrap"
+            >
               {primaryLabel}
             </Link>
           </div>

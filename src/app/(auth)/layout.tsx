@@ -27,9 +27,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       {/* Stays a dark panel in both modes: ink flips to light in dark mode, so dark mode uses surface. */}
       <aside
         className="hidden lg:flex flex-col justify-end bg-ink text-paper dark:bg-surface dark:text-ink dark:border-s dark:border-line p-14 relative overflow-hidden"
-        aria-hidden
       >
-        <div className="absolute top-16 start-14 flex flex-col gap-3 opacity-90">
+        {/* The struck-through questions are a picture of the problem; the pitch below says it in words. */}
+        <div className="absolute top-16 start-14 flex flex-col gap-3 opacity-90" aria-hidden>
           {t.bubbles.map((b, i) => (
             <span
               key={b}

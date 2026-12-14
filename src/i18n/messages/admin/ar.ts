@@ -35,6 +35,9 @@ const ar = {
   chart: {
     lastDays: "{total} بآخر {days} يوم",
     today: "اليوم",
+    table: "شوف الأرقام يوم بيوم",
+    day: "التاريخ",
+    count: "العدد",
   },
   pager: {
     label: "الصفحات",
@@ -44,6 +47,9 @@ const ar = {
   },
   search: "ابحث",
   all: "الكل",
+  /** Accessibility helpers. */
+  skip: "انتقل للمحتوى",
+  newTab: "(تنفتح بتبويب جديد)",
   login: {
     title: "دخول لوحة المنصة",
     sub: "هاي اللوحة لإدارة بايو، مو لأصحاب المتاجر.",
@@ -144,6 +150,7 @@ const ar = {
     unsuspend: "رجّع المتجر يشتغل",
     suspendHelp: "يسد المتجر على الزباين ويوقف الطلبات. التاجر يگدر يفوت للوحته ويشوف السبب.",
     reasonPlaceholder: "السبب (يشوفه التاجر)، مثلاً: بضاعة مخالفة",
+    reasonLabel: "سبب الإيقاف",
     suspend: "أوقف المتجر",
     ordersTitle: "آخر الطلبات",
     noOrders: "ما وصله طلب بعد.",
@@ -189,6 +196,7 @@ const ar = {
   audit: {
     login: "سجّل دخول",
     login_failed: "محاولة دخول فاشلة",
+    merchant_login_failed: "محاولة دخول تاجر فاشلة",
     extend_trial: "مدّد التجربة",
     record_payment: "سجّل دفعة اشتراك",
     suspend: "أوقف متجر",
@@ -213,6 +221,14 @@ const ar = {
     myPassword: "كلمة سرّك",
   },
   forms: {
+    /** In-page confirmation before a risky action. */
+    confirm: {
+      suspendQ: "متأكد تريد توقف «{store}»؟ المتجر ينسد على الزباين والطلبات توقف لحد ما ترجّعه.",
+      suspendYes: "إي، أوقفه",
+      resetQ: "متأكد؟ كلمة السر القديمة تبطل هسه، والتاجر ما يگدر يدخل إلا بالجديدة.",
+      resetYes: "إي، اعمل وحدة جديدة",
+      cancel: "لا، رجوع",
+    },
     payment: {
       plan: "الباقة",
       months: "عدد الأشهر",
@@ -266,6 +282,8 @@ const ar = {
       submit: "غيّر كلمة السر",
     },
     saving: "يحفظ…",
+    copy: "انسخ",
+    copied: "انسخت",
   },
   /** Results of admin actions. */
   result: {

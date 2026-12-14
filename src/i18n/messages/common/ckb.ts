@@ -9,12 +9,12 @@ const ckb: typeof ar = {
     label: "ڕووکار",
     system: "خۆکار بەپێی ئامێرەکە",
     light: "ڕووناک",
-    dark: "شەو",
+    dark: "تاریک",
     switchTo: "ڕووکار بگۆڕە، ئێستا: {mode}",
   },
   currency: "د.ع",
   loading: "تۆزێک چاوەڕێ…",
-  madeWith: "دروستکراوە بە بایۆ",
+  madeWith: "بە بایۆ دروستکراوە",
   /** Keyed by the Arabic name stored in the database. */
   governorates: {
     "بغداد": "بەغدا",
@@ -38,10 +38,10 @@ const ckb: typeof ar = {
   } as Record<string, string>,
   orderStatus: {
     new: "نوێ",
-    confirmed: "پشتڕاستکرایەوە",
+    confirmed: "پشتڕاستکراوە",
     shipped: "لە ڕێگایە",
-    delivered: "گەیشت",
-    cancelled: "هەڵوەشێنرایەوە",
+    delivered: "گەیەندرا",
+    cancelled: "هەڵوەشاوە",
   } as Record<string, string>,
   paymentStatus: {
     unpaid: "پارەدان لە کاتی وەرگرتن",

@@ -18,10 +18,14 @@ export default async function NewProduct() {
     select distinct category from products where store_id = ${store.id} and category <> ''`;
   return (
     <div className="max-w-2xl">
-      <Link href="/dashboard/products" className="text-muted hover:text-ink">
+      <Link href="/dashboard/products" className="inline-flex items-center gap-1 min-h-11 -ms-1 pe-2 text-muted hover:text-ink">
+        {/* Points back toward where reading starts: left in English, right in RTL. */}
+        <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
         {t.back}
       </Link>
-      <h1 className="mt-1 mb-6 text-3xl font-bold">{t.newTitle}</h1>
+      <h1 className="mb-6 text-3xl font-bold [overflow-wrap:anywhere]">{t.newTitle}</h1>
       <ProductForm categories={cats.map((c) => c.category)} />
     </div>
   );

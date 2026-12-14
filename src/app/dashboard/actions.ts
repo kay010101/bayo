@@ -3,64 +3,103 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { encryptSecret, requireStore } from "@/lib/auth";
-import { sql, type ProductOption } from "@/lib/db";
+import { INT_MAX, isUuid, sql, type ProductOption } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
-import { f } from "@/i18n/format";
+import { f, latinDigits } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
-import { latinDigits } from "@/i18n/format";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
 
+// Every action below starts with requireStore() and scopes every read/write by store.id,
+// so ids from another store simply match nothing (and are reported as missing where it matters).
+
+/** Highest price / fee a merchant can enter (IQD). Keeps order totals well inside Postgres int4. */
+const MAX_PRICE = 100_000_000;
+const MAX_FEE = 1_000_000;
+const MAX_IMAGES = 10;
+
 const toInt = (v: FormDataEntryValue | null) => {
   const digits = latinDigits(String(v ?? "")).replace(/[^\d]/g, "");
-  if (!digits) return NaN;
+  if (!digits || digits.length > 10) return NaN;
   const n = Number(digits);
-  return Number.isFinite(n) ? n : NaN;
+  return Number.isSafeInteger(n) && n <= INT_MAX ? n : NaN;
 };
-const idList = (v: FormDataEntryValue | null) =>
+/** Unique, well-formed UUIDs in order. */
+const idList = (v: FormDataEntryValue | null) => [
+  ...new Set(
+    String(v ?? "")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(isUuid),
+  ),
+];
+/** Trim, drop control characters (Postgres rejects NUL) and cap length. */
+const text = (v: FormDataEntryValue | null, max: number) =>
   String(v ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, max);
+
+/** Options from the product form: at most 5 options x 30 values, short strings, no duplicates. */
+function parseOptions(raw: FormDataEntryValue | null): ProductOption[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(raw ?? "[]"));
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const out: ProductOption[] = [];
+  const seen = new Set<string>();
+  for (const o of parsed.slice(0, 5)) {
+    if (!o || typeof o !== "object") continue;
+    const name = text(String((o as { name?: unknown }).name ?? ""), 40);
+    const rawValues = (o as { values?: unknown }).values;
+    if (!name || seen.has(name) || !Array.isArray(rawValues)) continue;
+    const values = [...new Set(rawValues.map((v) => text(String(v ?? ""), 40)).filter(Boolean))].slice(0, 30);
+    if (!values.length) continue;
+    seen.add(name);
+    out.push({ name, values });
+  }
+  return out;
+}
 
 // ---------------- Products ----------------
 export async function saveProduct(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
   const { m } = await getI18n();
   const e = m.merchant.errors;
-  const id = String(form.get("id") ?? "");
-  const name = String(form.get("name") ?? "").trim();
+  const rawId = String(form.get("id") ?? "").trim();
+  if (rawId && !isUuid(rawId)) return { error: e.productMissing };
+  const id = rawId || null;
+  const name = text(form.get("name"), 120);
   const price = toInt(form.get("price"));
   const compareRaw = String(form.get("compare_price") ?? "").trim();
   const compare = compareRaw ? toInt(compareRaw) : null;
-  const category = String(form.get("category") ?? "").trim();
-  const description = String(form.get("description") ?? "").trim();
+  const category = text(form.get("category"), 40);
+  const description = text(form.get("description"), 4000);
   const images = idList(form.get("images"));
   const is_visible = form.get("is_visible") === "on";
-  let options: ProductOption[] = [];
-  try {
-    options = (JSON.parse(String(form.get("options") ?? "[]")) as ProductOption[])
-      .map((o) => ({ name: String(o.name).trim(), values: o.values.map((v) => String(v).trim()).filter(Boolean) }))
-      .filter((o) => o.name && o.values.length);
-  } catch {
-    options = [];
-  }
+  const options = parseOptions(form.get("options"));
 
   if (!name) return { error: e.productName, field: "name" };
-  if (!Number.isFinite(price) || price <= 0) return { error: e.productPrice, field: "price" };
-  if (compare !== null && (!Number.isFinite(compare) || compare <= price))
+  if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) return { error: e.productPrice, field: "price" };
+  if (compare !== null && (!Number.isFinite(compare) || compare <= price || compare > MAX_PRICE))
     return { error: e.comparePrice, field: "compare_price" };
   if (!images.length) return { error: e.productImages, field: "images" };
+  if (images.length > MAX_IMAGES) return { error: e.tooManyImages, field: "images" };
 
   const owned = await sql`select id from images where store_id = ${store.id} and id = any(${images}::uuid[])`;
   if (owned.length !== images.length) return { error: e.imageNotYours, field: "images" };
 
   if (id) {
-    await sql`
+    const updated = await sql`
       update products set name = ${name}, price = ${price}, compare_price = ${compare}, category = ${category},
         description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)}, is_visible = ${is_visible}
-      where id = ${id} and store_id = ${store.id}`;
+      where id = ${id} and store_id = ${store.id}
+      returning id`;
+    if (!updated.length) return { error: e.productMissing };
   } else {
     await sql`
       insert into products (store_id, name, price, compare_price, category, description, images, options, is_visible, sort)
@@ -75,7 +114,8 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
 
 export async function toggleProduct(form: FormData) {
   const { store } = await requireStore();
-  const id = String(form.get("id"));
+  const id = String(form.get("id") ?? "");
+  if (!isUuid(id)) return;
   await sql`update products set is_visible = not is_visible where id = ${id} and store_id = ${store.id}`;
   revalidatePath("/dashboard/products");
   revalidatePath(`/s/${store.slug}`, "layout");
@@ -83,7 +123,8 @@ export async function toggleProduct(form: FormData) {
 
 export async function deleteProduct(form: FormData) {
   const { store } = await requireStore();
-  const id = String(form.get("id"));
+  const id = String(form.get("id") ?? "");
+  if (!isUuid(id)) redirect("/dashboard/products");
   await sql`delete from products where id = ${id} and store_id = ${store.id}`;
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard/products?deleted=1");
@@ -92,9 +133,9 @@ export async function deleteProduct(form: FormData) {
 // ---------------- Orders ----------------
 export async function setOrderStatus(form: FormData) {
   const { store } = await requireStore();
-  const id = String(form.get("id"));
-  const status = String(form.get("status"));
-  if (!["new", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) return;
+  const id = String(form.get("id") ?? "");
+  const status = String(form.get("status") ?? "");
+  if (!isUuid(id) || !["new", "confirmed", "shipped", "delivered", "cancelled"].includes(status)) return;
   await sql`update orders set status = ${status} where id = ${id} and store_id = ${store.id}`;
   revalidatePath("/dashboard", "layout");
 }
@@ -103,13 +144,23 @@ export async function setOrderStatus(form: FormData) {
 export async function saveStoreInfo(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
   const { m } = await getI18n();
-  const name = String(form.get("name") ?? "").trim();
-  const tagline = String(form.get("tagline") ?? "").trim().slice(0, 120);
-  const instagram = String(form.get("instagram") ?? "").trim().replace(/^@/, "").slice(0, 40);
-  const whatsapp = normalizeIraqiPhone(String(form.get("whatsapp") ?? ""));
+  const name = text(form.get("name"), 80);
+  const tagline = text(form.get("tagline"), 120);
+  // Instagram handles: letters, digits, dot, underscore. Anything else is dropped (it ends up in a link).
+  const instagram = text(form.get("instagram"), 80)
+    .replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, "")
+    .replace(/^@/, "")
+    .split(/[/?#]/)[0]
+    .replace(/[^A-Za-z0-9._]/g, "")
+    .slice(0, 30);
+  const whatsapp = normalizeIraqiPhone(text(form.get("whatsapp"), 40));
   const logo = idList(form.get("logo"))[0] ?? null;
   if (name.length < 2) return { error: m.merchant.errors.storeName, field: "name" };
   if (!whatsapp) return { error: m.merchant.errors.whatsapp, field: "whatsapp" };
+  if (logo) {
+    const [own] = await sql`select 1 from images where id = ${logo} and store_id = ${store.id}`;
+    if (!own) return { error: m.merchant.errors.imageNotYours, field: "logo" };
+  }
   await sql`update stores set name = ${name}, tagline = ${tagline}, instagram = ${instagram}, whatsapp = ${whatsapp},
     logo_image_id = ${logo} where id = ${store.id}`;
   revalidatePath("/dashboard", "layout");
@@ -120,8 +171,8 @@ export async function saveStoreInfo(_: ActionState, form: FormData): Promise<Act
 export async function saveAppearance(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
   const { m } = await getI18n();
-  const theme = String(form.get("theme"));
-  const accent = String(form.get("accent"));
+  const theme = String(form.get("theme") ?? "");
+  const accent = String(form.get("accent") ?? "");
   if (!["soft", "boutique", "night"].includes(theme)) return { error: m.merchant.errors.theme };
   if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: m.merchant.errors.accent };
   await sql`update stores set theme = ${theme}, accent = ${accent} where id = ${store.id}`;
@@ -133,14 +184,20 @@ export async function saveAppearance(_: ActionState, form: FormData): Promise<Ac
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
   const { m } = await getI18n();
+  // Validate every row first, then write them together: no half-saved table.
+  const rows: { g: string; fee: number; enabled: boolean }[] = [];
   for (const g of GOVERNORATES) {
     const fee = toInt(form.get(`fee:${g}`));
     const enabled = form.get(`on:${g}`) === "on";
-    if (!Number.isFinite(fee) || fee < 0) return { error: f(m.merchant.errors.deliveryFee, { gov: m.common.governorates[g] ?? g }) };
-    await sql`
-      insert into delivery_zones (store_id, governorate, fee, enabled) values (${store.id}, ${g}, ${fee}, ${enabled})
-      on conflict (store_id, governorate) do update set fee = excluded.fee, enabled = excluded.enabled`;
+    if (!Number.isFinite(fee) || fee < 0 || fee > MAX_FEE) return { error: f(m.merchant.errors.deliveryFee, { gov: m.common.governorates[g] ?? g }) };
+    rows.push({ g, fee, enabled });
   }
+  await sql.begin(async (tx) => {
+    for (const r of rows)
+      await tx`
+        insert into delivery_zones (store_id, governorate, fee, enabled) values (${store.id}, ${r.g}, ${r.fee}, ${r.enabled})
+        on conflict (store_id, governorate) do update set fee = excluded.fee, enabled = excluded.enabled`;
+  });
   revalidatePath(`/s/${store.slug}`, "layout");
   return { ok: m.merchant.saved.delivery };
 }
@@ -151,7 +208,7 @@ export async function savePayments(_: ActionState, form: FormData): Promise<Acti
   const cod = form.get("cod_enabled") === "on";
   const wayl = form.get("wayl_enabled") === "on";
   const env = form.get("wayl_env") === "live" ? "live" : "test";
-  const token = String(form.get("wayl_token") ?? "").trim();
+  const token = text(form.get("wayl_token"), 512);
   if (!cod && !wayl) return { error: m.merchant.errors.paymentMethod };
   if (wayl && !token && !store.wayl_token_enc) return { error: m.merchant.errors.waylToken, field: "wayl_token" };
   const enc = token ? encryptSecret(token) : store.wayl_token_enc;

@@ -22,6 +22,7 @@ const ar = {
   shell: {
     openStore: "افتح متجري",
     logout: "تسجيل خروج",
+    account: "حسابك",
     preferences: "اللغة والمظهر",
     trialLeft: "باقي من التجربة",
     planLeft: "باقي من الاشتراك",
@@ -148,6 +149,7 @@ const ar = {
     moveEarlierLabel: "قدّم الصورة",
     remove: "حذف",
     removeLabel: "احذف الصورة",
+    preparing: "نجهّز الصورة",
     uploading: "نرفع الصورة",
     failed: "ما قدرنا نرفع الصورة. جرّب مرة ثانية",
   },

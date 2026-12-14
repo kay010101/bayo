@@ -69,12 +69,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Preferences />
           </section>
           <form action={logout}>
-            <button className="text-muted hover:text-ink">{t.logout}</button>
+            <button className="text-muted hover:text-ink min-h-9">{t.logout}</button>
           </form>
         </div>
       </aside>
 
-      <div className="min-w-0 pb-24 md:pb-10">
+      {/* Phones: leave room for the fixed bottom nav (h-16) and the home-indicator inset under it. */}
+      <div className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
         <header className="flex items-center justify-between gap-2 px-4 md:px-10 py-3 md:py-4 border-b border-line bg-paper/90 backdrop-blur sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             {/* On narrow phones keep just the tag mark so language, theme and store link still fit. */}
@@ -111,7 +112,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               >
                 <p className="flex-1 min-w-[14rem]">{banner.text}</p>
                 {renewHref && banner.cta && (
-                  <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-primary">
+                  <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
                     {banner.cta}
                   </a>
                 )}

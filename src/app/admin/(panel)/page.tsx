@@ -78,7 +78,7 @@ export default async function Overview() {
         <Stat label={t.gmv} value={money(Number(o.gmv30), locale)} sub={t.gmvSub} />
       </section>
 
-      <section className="grid lg:grid-cols-2 gap-4">
+      <section aria-label={`${t.chartSignups} · ${t.chartOrders}`} className="grid lg:grid-cols-2 gap-4">
         <DailyBars title={t.chartSignups} data={signups} unit={m.admin.count.stores} />
         <DailyBars title={t.chartOrders} data={orders} unit={m.admin.count.orders} />
       </section>
@@ -98,14 +98,15 @@ export default async function Overview() {
                 const msg = f(s.plan === "trial" ? t.waTrial : t.waPlan, { owner: s.owner ?? "", store: s.name });
                 return (
                   <li key={s.id} className="flex flex-wrap items-center gap-3 p-4">
-                    <Link href={`/admin/stores/${s.id}`} className="font-semibold hover:underline underline-offset-4 min-w-0 truncate">
+                    <Link href={`/admin/stores/${s.id}`} className="inline-flex items-center min-h-11 font-semibold hover:underline underline-offset-4 min-w-0 truncate">
                       {s.name}
                     </Link>
                     <StoreBadge store={s} />
                     {s.phone && <span className="text-sm text-muted" dir="ltr">{displayPhone(s.phone)}</span>}
                     {s.phone && (
-                      <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost ms-auto">
+                      <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost min-h-11 ms-auto">
                         {t.whatsapp}
+                        <span className="sr-only"> {m.admin.newTab}</span>
                       </a>
                     )}
                   </li>
@@ -119,7 +120,7 @@ export default async function Overview() {
       <section aria-labelledby="recent">
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="recent" className="text-xl font-bold">{t.recentTitle}</h2>
-          <Link href="/admin/stores" className="text-sm font-medium text-bayo hover:underline underline-offset-4">{t.allStoresLink}</Link>
+          <Link href="/admin/stores" className="inline-flex items-center min-h-11 text-sm font-medium text-bayo underline underline-offset-4">{t.allStoresLink}</Link>
         </div>
         <ul className="mt-4 panel divide-y divide-line">
           {recent.map((s) => (

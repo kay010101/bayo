@@ -5,6 +5,7 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
+import { SendOrder } from "./SendOrder";
 
 type P = { params: Promise<{ slug: string; ref: string }> };
 
@@ -31,11 +32,12 @@ export default async function OrderPage({ params }: P) {
   const cur = (n: number) => money(n, locale);
   const choicesOf = (c: Record<string, string>) => Object.values(c).join(sep);
 
-  // The message the customer sends to the store, in the language this page shows.
+  // The WhatsApp message, in the language this page shows. Customer details are NOT put in the page:
+  // anyone who guesses a ref would see them. <SendOrder> adds them only in the browser that placed the order.
   const lines = order.items
     .map((i) => `• ${i.name}${Object.values(i.choices).length ? ` (${choicesOf(i.choices)})` : ""} × ${i.qty} = ${cur(i.price * i.qty)}`)
     .join("\n");
-  const message = [
+  const head = [
     f(w.title, { store: store.name }),
     f(w.ref, { ref: order.ref }),
     "",
@@ -45,24 +47,19 @@ export default async function OrderPage({ params }: P) {
     f(w.delivery, { gov, v: cur(order.delivery_fee) }),
     f(w.total, { v: cur(order.total) }),
     order.payment_method === "wayl" ? w.payOnline : w.payCod,
-    "",
-    f(w.name, { v: order.customer_name }),
-    f(w.phone, { v: displayPhone(order.phone) }),
-    f(w.address, { gov, address: order.address }),
-    order.note ? f(w.note, { v: order.note }) : "",
-  ]
-    .filter((l, i, a) => !(l === "" && a[i - 1] === ""))
-    .join("\n")
-    .trim();
-  const wa = `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(message)}`;
+  ].join("\n");
+  // 0770 *** 4567
+  const maskedPhone = displayPhone(order.phone).replace(/^(\d{4}) \d{3} (\d{4})$/, "$1 *** $2");
 
   const online = order.payment_method === "wayl";
   const paid = order.payment_status === "paid";
 
   return (
     <div className="mx-auto max-w-xl px-4 py-12 text-center">
-      <div className="mx-auto w-16 h-16 rounded-full grid place-items-center text-3xl" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
-        ✓
+      <div className="mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
+        <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
       </div>
       <h1 className="sf-display mt-5 text-3xl font-bold">{online && !paid ? t.pendingTitle : t.doneTitle}</h1>
       <p className="sf-muted mt-2">
@@ -84,13 +81,7 @@ export default async function OrderPage({ params }: P) {
       ) : (
         <div className="mt-8 grid gap-3">
           <p>{online ? t.paidHint : t.codHint}</p>
-          {/* WhatsApp green, dark enough for white text (5:1). */}
-          <a href={wa} target="_blank" rel="noopener" className="sf-btn sf-wa w-full text-lg">
-            <svg viewBox="0 0 24 24" aria-hidden className="w-5 h-5 shrink-0" fill="currentColor">
-              <path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z" />
-            </svg>
-            {t.sendWa}
-          </a>
+          <SendOrder slug={slug} orderRef={order.ref} whatsapp={store.whatsapp} head={head} gov={gov} maskedPhone={maskedPhone} label={t.sendWa} />
         </div>
       )}
 
@@ -115,7 +106,7 @@ export default async function OrderPage({ params }: P) {
         </ul>
       </div>
 
-      <Link href={`/s/${slug}`} className="sf-muted inline-block mt-8 underline underline-offset-4">
+      <Link href={`/s/${slug}`} className="sf-muted inline-flex items-center min-h-11 mt-6 underline underline-offset-4">
         {t.back}
       </Link>
     </div>

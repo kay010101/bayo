@@ -3,7 +3,10 @@ import { requireStore } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { displayPhone, GOVERNORATES } from "@/lib/iraq";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
+import { f, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import { storeAccess } from "@/lib/platform";
+import { logout } from "../../(auth)/actions";
 import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +16,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Settings() {
   const { store } = await requireStore();
-  const { m } = await getI18n();
+  const { m, locale } = await getI18n();
+  const shell = m.dashboard.shell;
+  const access = storeAccess(store);
   const rows = await sql<{ governorate: string; fee: number; enabled: boolean }[]>`
     select governorate, fee, enabled from delivery_zones where store_id = ${store.id}`;
   const zones = GOVERNORATES.map(
@@ -46,6 +51,23 @@ export default async function Settings() {
       <LanguagesForm s={s} />
       <DeliveryForm zones={zones} />
       <PaymentsForm s={s} />
+
+      {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
+      <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">
+        {access.state === "open" && access.daysLeft != null ? (
+          <p className="text-sm text-muted">
+            {access.kind === "trial" ? shell.trialLeft : shell.planLeft}{" "}
+            <span className="tag tag-flat text-xs">
+              {f(access.daysLeft === 1 ? shell.days.one : shell.days.other, { n: num(access.daysLeft, locale) })}
+            </span>
+          </p>
+        ) : (
+          <span />
+        )}
+        <form action={logout}>
+          <button className="btn btn-sm btn-quiet min-h-11">{shell.logout}</button>
+        </form>
+      </section>
     </div>
   );
 }

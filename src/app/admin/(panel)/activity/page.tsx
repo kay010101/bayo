@@ -26,17 +26,20 @@ export default async function Activity() {
       <div className="mt-6">
         {rows.length === 0 ? <Empty>{t.empty}</Empty> : (
           <ul className="panel divide-y divide-line">
-            {rows.map((l) => (
+            {rows.map((l) => {
+              const failed = l.action === "login_failed" || l.action === "merchant_login_failed";
+              return (
               <li key={l.id} className="p-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="font-semibold">{l.admin ?? (l.action === "login_failed" ? t.unknown : "—")}</span>
-                <span className={l.action === "login_failed" ? "text-bad" : ""}>{m.admin.audit[l.action] ?? l.action}</span>
+                <span className="font-semibold">{l.admin ?? (failed ? t.unknown : "—")}</span>
+                <span className={failed ? "text-bad" : ""}>{m.admin.audit[l.action] ?? l.action}</span>
                 {l.target_type === "store" && (l.store ? (
-                  <Link href={`/admin/stores/${l.target_id}`} className="text-bayo hover:underline underline-offset-4">{l.store}</Link>
+                  <Link href={`/admin/stores/${l.target_id}`} className="inline-flex items-center min-h-11 text-bayo underline underline-offset-4">{l.store}</Link>
                 ) : <span className="text-muted">{String(l.detail?.name ?? t.deletedStore)}</span>)}
-                {l.action === "login_failed" && <span className="text-muted" dir="ltr">{l.target_id}</span>}
-                <span className="ms-auto text-xs text-muted">{fmtDateTime.format(new Date(l.created_at))}</span>
+                {failed && <span className="text-muted" dir="ltr">{l.target_id}</span>}
+                <time dateTime={new Date(l.created_at).toISOString()} className="ms-auto text-xs text-muted">{fmtDateTime.format(new Date(l.created_at))}</time>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
       </div>

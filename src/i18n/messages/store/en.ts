@@ -9,7 +9,7 @@ const en: typeof ar = {
   header: {
     home: "{store}, home",
     cart: "Cart",
-    cartLabel: "Cart, {count} items",
+    cartLabel: "Cart ({count})",
   },
   paused: {
     title: "This store is closed for now",
@@ -19,7 +19,7 @@ const en: typeof ar = {
   },
   footer: {
     whatsapp: "WhatsApp",
-    madeWith: "This store is made with Bayo",
+    madeWith: "This store runs on Bayo",
   },
   home: {
     categories: "Categories",
@@ -27,6 +27,10 @@ const en: typeof ar = {
     empty: "The store is getting its products ready. Check back soon.",
     discount: "{n}% off",
     oldPrice: "Price before discount",
+    noneInCategory: "Nothing in this category right now.",
+    showAll: "See all products",
+    waFab: "Message the store on WhatsApp",
+    waHello: "Hi {store}, I have a question",
   },
   product: {
     back: "All products",
@@ -41,6 +45,11 @@ const en: typeof ar = {
     ask: "Got a question? Message the store on WhatsApp",
     askMessage: "Hi {store}, I have a question about {product}",
     details: "Details",
+    gallery: "Product photos",
+    slideOf: "Image {n} of {total}",
+    prev: "Previous image",
+    next: "Next image",
+    viewCart: "View cart",
   },
   cart: {
     title: "Cart",
@@ -66,8 +75,8 @@ const en: typeof ar = {
     pay: "Pay {total}",
     confirm: "Confirm order, {total}",
     summary: "Order summary",
-    lessItem: "Fewer {name}",
-    moreItem: "More {name}",
+    lessItem: "One less {name}",
+    moreItem: "One more {name}",
     qtyOf: "Quantity {qty}",
     subtotal: "Products",
     deliveryFee: "Delivery",
@@ -75,6 +84,11 @@ const en: typeof ar = {
     total: "Total",
     sendFailed: "Your order didn't go through. Please try again",
     network: "We couldn't reach the store. Check your internet and try again",
+    placeOrder: "Confirm order",
+    payNow: "Pay now",
+    remembered: "We filled in your details from your last order.",
+    forget: "Clear",
+    loading: "Loading your cart…",
   },
   order: {
     pendingTitle: "Your order is waiting for payment",
@@ -104,7 +118,7 @@ const en: typeof ar = {
   },
   api: {
     notFound: "Store not found",
-    paused: "This store is closed for now. Message it on WhatsApp",
+    paused: "This store is closed for now. Message the store on WhatsApp",
     name: "Enter your name",
     phone: "Enter a valid Iraqi mobile number, like 0770 123 4567",
     governorate: "Choose a governorate",
@@ -117,6 +131,8 @@ const en: typeof ar = {
     chooseOption: "Choose {option} for {product}",
     waylFailed: "We couldn't set up the payment page ({error}). Try cash on delivery or message the store",
     waylDelivery: "Delivery to {gov}",
+    tooMany: "Too many orders in a short time. Wait a few minutes and try again, or message the store",
+    cartTooBig: "Your cart is too big. Remove some items and try again",
   },
 };
 

@@ -144,3 +144,16 @@ on conflict (key) do nothing;
 alter table stores add column if not exists languages text[] not null default '{ar}';
 alter table stores add column if not exists default_lang text not null default 'ar';
 alter table stores add column if not exists allow_dark boolean not null default true;
+
+-- Rate-limit lookups (orders per phone per store, uploads per store)
+create index if not exists orders_phone_idx on orders(store_id, phone, created_at desc);
+create index if not exists images_store_idx on images(store_id, created_at desc);
+create index if not exists admin_audit_action_idx on admin_audit(action, target_id, created_at desc);
+
+-- Resized copies of images for phones (generated once per width, on first request)
+create table if not exists image_variants (
+  image_id uuid not null references images(id) on delete cascade,
+  w int not null,
+  data bytea not null,
+  primary key (image_id, w)
+);

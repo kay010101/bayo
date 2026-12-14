@@ -25,15 +25,19 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
 
   return (
     <div className="max-w-2xl">
-      <Link href="/dashboard/products" className="text-muted hover:text-ink">
+      <Link href="/dashboard/products" className="inline-flex items-center gap-1 min-h-11 -ms-1 pe-2 text-muted hover:text-ink">
+        {/* Points back toward where reading starts: left in English, right in RTL. */}
+        <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
         {t.back}
       </Link>
-      <h1 className="mt-1 mb-6 text-3xl font-bold">{product.name}</h1>
+      <h1 className="mb-6 text-3xl font-bold [overflow-wrap:anywhere]">{product.name}</h1>
       <ProductForm product={product} categories={cats.map((c) => c.category)} />
       <form action={deleteProduct} className="mt-10 border-t border-line pt-6">
         <input type="hidden" name="id" value={product.id} />
         <p className="text-sm text-muted mb-3">{t.deleteNote}</p>
-        <button className="btn btn-sm text-bad ring-1 ring-bad/40 hover:bg-bad hover:text-white dark:hover:text-paper">{t.deleteButton}</button>
+        <button className="btn btn-sm max-sm:min-h-11 text-bad ring-1 ring-bad/40 hover:bg-bad hover:text-white dark:hover:text-paper">{t.deleteButton}</button>
       </form>
     </div>
   );

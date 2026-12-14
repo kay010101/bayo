@@ -103,3 +103,256 @@
 .sf[dir="ltr"] :is(h1, h2, h3, .display) {
   letter-spacing: -0.015em;
 }
+
+/* =====================================================================
+   Storefront polish: built for slow phones on weak networks.
+   Note: these rules are unlayered, so they beat Tailwind utilities on the
+   same element. Don't set a property here that a utility must override.
+   ===================================================================== */
+
+/* Keyboard focus that is visible on every theme (the accent can be too close to the page colour). */
+.sf :is(a, button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--sf-fg);
+  outline-offset: 2px;
+}
+.sf .sf-input[aria-invalid="true"] {
+  border-color: var(--sf-bad);
+}
+.sf .sf-input[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sf-bad) 22%, transparent);
+}
+
+/* ---------- Image placeholder: a calm pulse behind the photo until it arrives ----------
+   The pulse sits on ::before at z-index -1 inside an isolated box, so the photo covers it as soon as it
+   paints. Opacity-only animation is cheap (compositor), and it stops after ~10s so long pages stay light. */
+.sf .sf-ph {
+  isolation: isolate;
+  position: relative;
+  background-color: var(--sf-card);
+}
+.sf .sf-ph::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--sf-fg) 7%, transparent);
+  opacity: 0;
+  animation: sf-pulse 1.6s ease-in-out 6;
+  pointer-events: none;
+}
+@keyframes sf-pulse {
+  50% {
+    opacity: 1;
+  }
+}
+.sf .sf-img {
+  color: transparent; /* hides the alt text flash while loading */
+}
+
+/* ---------- Product grid ---------- */
+.sf .sf-product .sf-img {
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (hover: hover) {
+  .sf .sf-product:hover .sf-img {
+    transform: scale(1.04);
+  }
+}
+.sf .sf-product:focus-visible {
+  outline-offset: 4px;
+}
+
+/* ---------- Category chips: scroll sideways, fade at both edges, no scrollbar ---------- */
+.sf .sf-chips ul {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 1rem, #000 calc(100% - 1rem), transparent);
+}
+.sf .sf-chips ul::-webkit-scrollbar {
+  display: none;
+}
+.sf .sf-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  white-space: nowrap;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.sf .sf-pill[aria-current="page"] {
+  background: var(--sf-fg);
+  color: var(--sf-bg);
+  border-color: var(--sf-fg);
+}
+
+/* ---------- WhatsApp button (store home) ---------- */
+.sf .sf-fab {
+  position: fixed;
+  z-index: 30;
+  inset-inline-end: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 3.25rem;
+  height: 3.25rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: 0 10px 28px -10px rgb(0 0 0 / 0.45), 0 0 0 1px rgb(255 255 255 / 0.08);
+  transition: transform 0.15s;
+}
+.sf .sf-fab:active {
+  transform: scale(0.96);
+}
+@media (min-width: 768px) {
+  .sf .sf-fab {
+    padding: 0 1.2rem 0 1rem;
+    bottom: 1.5rem;
+    inset-inline-end: 1.5rem;
+  }
+}
+
+/* ---------- Product gallery ---------- */
+.sf .sf-gallery {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.sf .sf-gallery::-webkit-scrollbar {
+  display: none;
+}
+.sf .sf-gal-btn {
+  display: none; /* phones swipe; buttons from 768px */
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sf-bg) 88%, transparent);
+  color: var(--sf-fg);
+  box-shadow: 0 4px 14px -6px rgb(0 0 0 / 0.35);
+  transition: opacity 0.15s;
+}
+@media (min-width: 768px) {
+  .sf .sf-gal-btn {
+    display: grid;
+  }
+}
+.sf .sf-gal-btn:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+.sf .sf-count {
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+.sf .sf-thumb {
+  opacity: 0.65;
+  transition: opacity 0.15s, box-shadow 0.15s;
+}
+.sf .sf-thumb[aria-current="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--sf-bg), 0 0 0 4px var(--sf-fg);
+}
+.sf .sf-thumb:hover {
+  opacity: 1;
+}
+
+/* ---------- Product options: real radio inputs (arrow keys, screen readers) styled as pills ---------- */
+.sf .sf-opt {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+.sf .sf-opt input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sf .sf-opt span {
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+.sf .sf-opt input:checked + span {
+  background: var(--sf-fg);
+  color: var(--sf-bg);
+  border-color: var(--sf-fg);
+}
+.sf .sf-opt input:focus-visible + span {
+  outline: 2px solid var(--sf-fg);
+  outline-offset: 2px;
+}
+
+/* ---------- Bottom bar on phones (product buy bar, checkout total + submit) ---------- */
+.sf .sf-bar {
+  position: fixed;
+  z-index: 40;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem 1rem calc(0.7rem + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--sf-bg) 97%, transparent);
+  border-top: 1px solid var(--sf-line);
+  box-shadow: 0 -10px 30px -18px rgb(0 0 0 / 0.35);
+  transform: translateY(110%);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.sf .sf-bar[data-show] {
+  transform: none;
+}
+.sf .sf-bar .sf-btn {
+  min-height: 48px;
+}
+@media (min-width: 768px) {
+  .sf .sf-bar-phone {
+    display: none;
+  }
+}
+@media (min-width: 1024px) {
+  .sf .sf-bar-static-lg {
+    position: static;
+    display: block;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* ---------- Checkout ---------- */
+.sf .sf-qty {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--sf-line);
+  font-size: 1.15rem;
+}
+.sf .sf-qty:disabled {
+  opacity: 0.4;
+}
+.sf .sf-pay {
+  box-shadow: inset 0 0 0 1.5px transparent;
+  transition: box-shadow 0.15s;
+}
+.sf .sf-pay:has(input:checked) {
+  box-shadow: inset 0 0 0 2px var(--sf-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf .sf-ph::before {
+    animation: none;
+  }
+  .sf .sf-bar,
+  .sf .sf-product .sf-img,
+  .sf .sf-fab {
+    transition: none;
+  }
+  .sf .sf-gallery {
+    scroll-behavior: auto;
+  }
+}

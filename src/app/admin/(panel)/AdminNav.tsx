@@ -19,7 +19,7 @@ export function AdminNav({ alerts }: { alerts: number }) {
   const path = usePathname();
   const active = (href: string) => (href === "/admin" ? path === href : path.startsWith(href));
   return (
-    <nav aria-label={m.admin.nav.label} className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0">
+    <nav aria-label={m.admin.nav.label} className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 py-1.5 md:m-0 md:p-0">
       {items.map((it) => (
         <Link
           key={it.href}
@@ -38,8 +38,10 @@ export function AdminNav({ alerts }: { alerts: number }) {
           </svg>
           {m.admin.nav[it.key]}
           {it.href === "/admin/stores" && alerts > 0 && (
-            <span className="ms-auto rounded-full bg-tag text-on-tag text-xs font-bold px-2 leading-5" aria-label={f(m.admin.nav.alerts, { n: alerts })}>
-              {alerts}
+            // aria-label is ignored on a plain span, so the count is hidden and the sentence is sr-only.
+            <span className="ms-auto rounded-full bg-tag text-on-tag text-xs font-bold px-2 leading-5">
+              <span aria-hidden>{alerts}</span>
+              <span className="sr-only">{f(m.admin.nav.alerts, { n: alerts })}</span>
             </span>
           )}
         </Link>

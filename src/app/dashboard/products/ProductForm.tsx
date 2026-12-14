@@ -39,7 +39,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           <input name="name" className="input" defaultValue={product?.name} placeholder={t.namePlaceholder} aria-invalid={err("name") || undefined} />
         </label>
 
-        <div className="grid sm:grid-cols-2 gap-5">
+        {/* items-start: the help line under one field must not stretch the other input. */}
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
           <label className="field">
             <span>{t.price}</span>
             <input name="price" inputMode="numeric" className="input" defaultValue={product?.price} placeholder="25000" aria-invalid={err("price") || undefined} />
@@ -74,7 +75,8 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           <p className="text-sm text-muted">{t.optionsHelp}</p>
         </div>
         {options.map((o, i) => (
-          <div key={i} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end">
+          // Phones: each option is its own card so name, values and remove read as one group.
+          <div key={i} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end rounded-[18px] bg-paper p-3 sm:p-0 sm:bg-transparent sm:rounded-none">
             <label className="field">
               <span className="text-sm">{t.optionName}</span>
               <input className="input" value={o.name} onChange={(e) => updateOption(i, { name: e.target.value })} />
@@ -87,7 +89,11 @@ export function ProductForm({ product, categories }: { product?: Product; catego
                 onChange={(e) => updateOption(i, { values: e.target.value.split(/\s*[,،]\s*/) })}
               />
             </label>
-            <button type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((p) => p.filter((_, j) => j !== i))}>
+            <button
+              type="button"
+              className="btn btn-sm btn-quiet justify-self-start sm:justify-self-auto max-sm:min-h-11 sm:mb-1"
+              onClick={() => setOptions((p) => p.filter((_, j) => j !== i))}
+            >
               {t.removeOption}
             </button>
           </div>
@@ -96,11 +102,11 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           {presets
             .filter((p) => !options.some((o) => o.name === p.name))
             .map((p) => (
-              <button key={p.name} type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((prev) => [...prev, p])}>
+              <button key={p.name} type="button" className="btn btn-sm btn-quiet max-sm:min-h-11" onClick={() => setOptions((prev) => [...prev, p])}>
                 <span aria-hidden>+</span> {p.name}
               </button>
             ))}
-          <button type="button" className="btn btn-sm btn-quiet" onClick={() => setOptions((prev) => [...prev, { name: "", values: [] }])}>
+          <button type="button" className="btn btn-sm btn-quiet max-sm:min-h-11" onClick={() => setOptions((prev) => [...prev, { name: "", values: [] }])}>
             <span aria-hidden>+</span> {t.addOption}
           </button>
         </div>
@@ -114,8 +120,12 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         </span>
       </label>
 
-      <div className="sticky bottom-20 md:bottom-4">
-        <SubmitButton pending={t.saving} className="btn btn-primary w-full md:w-auto md:min-w-56">
+      {/* Floats above the bottom nav on phones (64px + home-indicator inset); the shadow lifts it off the fields it passes over. */}
+      <div className="sticky z-10 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5">
+        <SubmitButton
+          pending={t.saving}
+          className="btn btn-primary w-full md:w-auto md:min-w-56 min-h-[52px] shadow-[0_12px_32px_-10px_rgba(79,43,245,0.55)] dark:shadow-[0_12px_32px_-10px_rgba(0,0,0,0.8)]"
+        >
           {product ? t.saveChanges : t.addProduct}
         </SubmitButton>
       </div>

@@ -42,8 +42,8 @@ export default async function Payments() {
         <Stat label={tx.allTime} value={money(Number(t.all_time), locale)} sub={plural(t.count, c.payments, locale)} />
       </div>
       {months.length > 0 && (
-        <section className="panel p-5">
-          <h2 className="font-bold">{tx.byMonth}</h2>
+        <section className="panel p-5" aria-labelledby="by-month">
+          <h2 id="by-month" className="font-bold">{tx.byMonth}</h2>
           <ul className="mt-3 divide-y divide-line text-sm">
             {months.map((row) => (
               <li key={row.m} className="py-2.5 flex justify-between gap-3">
@@ -57,30 +57,60 @@ export default async function Payments() {
       {rows.length === 0 ? (
         <Empty>{tx.empty}</Empty>
       ) : (
-        <div className="panel overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-muted">
-              <tr className="border-b border-line">
-                <th className="text-start font-medium p-4">{tx.cols.store}</th>
-                <th className="text-end font-medium p-4">{tx.cols.amount}</th>
-                <th className="text-start font-medium p-4">{tx.cols.plan}</th>
-                <th className="text-start font-medium p-4">{tx.cols.method}</th>
-                <th className="text-start font-medium p-4">{tx.cols.date}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {rows.map((p) => (
-                <tr key={p.id}>
-                  <td className="p-4"><Link href={`/admin/stores/${p.store_id}`} className="hover:underline underline-offset-4">{p.store}</Link>{p.note && <div className="text-xs text-muted">{p.note}</div>}</td>
-                  <td className="p-4 text-end whitespace-nowrap font-medium">{money(p.amount, locale)}</td>
-                  <td className="p-4 whitespace-nowrap">{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</td>
-                  <td className="p-4 whitespace-nowrap">{m.admin.methods[p.method] ?? p.method}</td>
-                  <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</td>
+        <>
+          {/* Phones: one card per payment, every value labelled. */}
+          <ul className="md:hidden grid gap-3" aria-label={tx.title}>
+            {rows.map((p) => (
+              <li key={p.id} className="panel p-4 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                  <Link href={`/admin/stores/${p.store_id}`} className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">{p.store}</Link>
+                  <span className="font-semibold whitespace-nowrap">{money(p.amount, locale)}</span>
+                </div>
+                <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2">
+                  <div>
+                    <dt className="text-xs text-muted">{tx.cols.plan}</dt>
+                    <dd>{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted">{tx.cols.method}</dt>
+                    <dd>{m.admin.methods[p.method] ?? p.method}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-xs text-muted">{tx.cols.date}</dt>
+                    <dd>{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</dd>
+                  </div>
+                </dl>
+                {p.note && <p className="mt-2 text-xs text-muted">{p.note}</p>}
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden md:block panel overflow-x-auto">
+            <table className="w-full text-sm">
+              <caption className="sr-only">{tx.title}</caption>
+              <thead className="text-muted">
+                <tr className="border-b border-line">
+                  <th scope="col" className="text-start font-medium p-4">{tx.cols.store}</th>
+                  <th scope="col" className="text-end font-medium p-4">{tx.cols.amount}</th>
+                  <th scope="col" className="text-start font-medium p-4">{tx.cols.plan}</th>
+                  <th scope="col" className="text-start font-medium p-4">{tx.cols.method}</th>
+                  <th scope="col" className="text-start font-medium p-4">{tx.cols.date}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row" className="p-4 text-start font-normal"><Link href={`/admin/stores/${p.store_id}`} className="hover:underline underline-offset-4">{p.store}</Link>{p.note && <div className="text-xs text-muted">{p.note}</div>}</th>
+                    <td className="p-4 text-end whitespace-nowrap font-medium">{money(p.amount, locale)}</td>
+                    <td className="p-4 whitespace-nowrap">{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</td>
+                    <td className="p-4 whitespace-nowrap">{m.admin.methods[p.method] ?? p.method}</td>
+                    <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

@@ -7,10 +7,10 @@ const en: typeof ar = {
   chooseLanguage: "Choose language",
   mode: {
     label: "Appearance",
-    system: "Automatic (device)",
+    system: "Match device",
     light: "Light",
     dark: "Dark",
-    switchTo: "Change appearance, now: {mode}",
+    switchTo: "Change appearance (now: {mode})",
   },
   currency: "IQD",
   loading: "One moment…",

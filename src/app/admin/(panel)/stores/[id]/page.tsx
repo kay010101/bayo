@@ -6,8 +6,8 @@ import { getI18n } from "@/i18n/server";
 import { sql, type Order, type Store } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { getSettings, storeAccess } from "@/lib/platform";
-import { extendTrial, impersonate, suspendStore, unsuspendStore } from "../../../actions";
-import { DeleteStoreForm, NoteForm, PaymentForm, ResetPasswordForm, SlugForm } from "../../../forms";
+import { extendTrial, impersonate } from "../../../actions";
+import { DeleteStoreForm, NoteForm, PaymentForm, ResetPasswordForm, SlugForm, SuspendForm } from "../../../forms";
 import { plural, StoreBadge } from "../../../ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -64,7 +64,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
   return (
     <div className="grid gap-6">
       <nav aria-label={t.breadcrumb}>
-        <Link href="/admin/stores" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+        <Link href="/admin/stores" className="inline-flex items-center gap-1.5 min-h-11 text-sm text-muted hover:text-ink">
           {/* Points to the start side: left in English, right in Arabic and Kurdish. */}
           <svg viewBox="0 0 24 24" className="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M15 18l-6-6 6-6" />
@@ -87,10 +87,13 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={`/s/${store.slug}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost">{t.openStore}</a>
+          <a href={`/s/${store.slug}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost min-h-11">
+            {t.openStore}
+            <span className="sr-only"> {m.admin.newTab}</span>
+          </a>
           <form action={impersonate}>
             <input type="hidden" name="storeId" value={store.id} />
-            <button className="btn btn-sm btn-primary">{t.impersonate}</button>
+            <button className="btn btn-sm btn-primary min-h-11">{t.impersonate}</button>
           </form>
         </div>
       </header>
@@ -102,7 +105,10 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
           {store.phone && (
             <p className="mt-1 flex items-center gap-3 text-sm">
               <span dir="ltr">{displayPhone(store.phone)}</span>
-              <a href={`https://wa.me/${store.phone}`} target="_blank" rel="noopener" className="text-bayo font-medium hover:underline underline-offset-4">{t.whatsapp}</a>
+              <a href={`https://wa.me/${store.phone}`} target="_blank" rel="noopener" className="inline-flex items-center min-h-11 text-bayo font-medium underline underline-offset-4">
+                {t.whatsapp}
+                <span className="sr-only"> {m.admin.newTab}</span>
+              </a>
             </p>
           )}
           {store.instagram && <p className="mt-1 text-sm text-muted"><span dir="ltr">@{store.instagram}</span></p>}
@@ -135,27 +141,14 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
                 <form key={d} action={extendTrial}>
                   <input type="hidden" name="storeId" value={store.id} />
                   <input type="hidden" name="days" value={d} />
-                  <button className="btn btn-sm btn-ghost"><bdi>+{plural(d, c.days, locale)}</bdi></button>
+                  <button className="btn btn-sm btn-ghost min-h-11"><bdi>+{plural(d, c.days, locale)}</bdi></button>
                 </form>
               ))}
             </div>
           </Section>
 
           <Section title={t.suspendTitle} id="suspend">
-            {store.status === "suspended" ? (
-              <form action={unsuspendStore} className="grid gap-3">
-                <input type="hidden" name="storeId" value={store.id} />
-                <p className="text-sm text-muted">{t.suspendedNow}</p>
-                <button className="btn btn-sm btn-primary justify-self-start">{t.unsuspend}</button>
-              </form>
-            ) : (
-              <form action={suspendStore} className="grid gap-3">
-                <input type="hidden" name="storeId" value={store.id} />
-                <p className="text-sm text-muted">{t.suspendHelp}</p>
-                <input name="reason" className="input" placeholder={t.reasonPlaceholder} maxLength={200} />
-                <button className="btn btn-sm justify-self-start bg-bad text-white dark:text-paper hover:opacity-90">{t.suspend}</button>
-              </form>
-            )}
+            <SuspendForm storeId={store.id} storeName={store.name} suspended={store.status === "suspended"} />
           </Section>
         </div>
 

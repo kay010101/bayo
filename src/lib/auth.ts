@@ -5,52 +5,94 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { getStoreById, sql, type Store } from "./db";
 
 const COOKIE = "bayo_session";
-const key = () => new TextEncoder().encode(process.env.APP_SECRET!);
+const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+
+/** The server secret. Refuses to run with a missing or weak one rather than sign with "undefined". */
+export function appSecret(): string {
+  const s = process.env.APP_SECRET ?? "";
+  if (s.length < 32) throw new Error("APP_SECRET must be set to at least 32 characters");
+  return s;
+}
+
+const key = () => new TextEncoder().encode(appSecret());
 
 export type Session = { uid: string; sid: string };
+type Token = Session & { pv: string };
+
+/** Short fingerprint of the password hash: changing or resetting the password ends every older session. */
+const passwordVersion = (hash: string) => createHash("sha256").update(hash).digest("base64url").slice(0, 16);
+
+const cookieOptions = () => ({
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+});
 
 export async function createSession(s: Session) {
-  const token = await new SignJWT(s)
+  const [u] = await sql<{ password_hash: string }[]>`
+    select password_hash from users where id = ${s.uid} and store_id = ${s.sid}`;
+  if (!u) throw new Error("createSession: user does not belong to store");
+  const token = await new SignJWT({ uid: s.uid, sid: s.sid, pv: passwordVersion(u.password_hash) } satisfies Token)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
     .sign(key());
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  (await cookies()).set(COOKIE, token, { ...cookieOptions(), maxAge: MAX_AGE });
 }
 
 export async function destroySession() {
-  (await cookies()).delete(COOKIE);
+  // Overwrite with the same attributes so the browser really drops it (Secure/Path must match).
+  (await cookies()).set(COOKIE, "", { ...cookieOptions(), maxAge: 0, expires: new Date(0) });
 }
 
-export async function getSession(): Promise<Session | null> {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function readToken(): Promise<Token | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, key());
-    return { uid: String(payload.uid), sid: String(payload.sid) };
+    const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"] });
+    const uid = String(payload.uid ?? "");
+    const sid = String(payload.sid ?? "");
+    const pv = String(payload.pv ?? "");
+    if (!UUID.test(uid) || !UUID.test(sid) || !pv) return null;
+    return { uid, sid, pv };
   } catch {
     return null;
   }
 }
 
+/**
+ * Cheap check (signature + expiry only). Good for "show a dashboard link".
+ * Anything that reads or writes merchant data must use getMerchant()/requireStore().
+ */
+export async function getSession(): Promise<Session | null> {
+  const t = await readToken();
+  return t ? { uid: t.uid, sid: t.sid } : null;
+}
+
+/** Signed-in merchant, checked against the database: user still exists, still owns this store, password unchanged. */
+export async function getMerchant(): Promise<{ session: Session; store: Store; userName: string } | null> {
+  const t = await readToken();
+  if (!t) return null;
+  const [u] = await sql<{ name: string; password_hash: string }[]>`
+    select name, password_hash from users where id = ${t.uid} and store_id = ${t.sid}`;
+  if (!u || passwordVersion(u.password_hash) !== t.pv) return null;
+  const store = await getStoreById(t.sid);
+  if (!store) return null;
+  return { session: { uid: t.uid, sid: t.sid }, store, userName: u.name };
+}
+
 /** For dashboard pages and actions: the signed-in merchant's store, or a redirect to login. */
 export async function requireStore(): Promise<{ session: Session; store: Store; userName: string }> {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  const store = await getStoreById(session.sid);
-  if (!store) redirect("/login");
-  const [u] = await sql<{ name: string }[]>`select name from users where id = ${session.uid}`;
-  return { session, store, userName: u?.name ?? "" };
+  const me = await getMerchant();
+  if (!me) redirect("/login");
+  return me;
 }
 
 // --- Secrets at rest (Wayl tokens) -------------------------------------------------
-const encKey = () => createHash("sha256").update(process.env.APP_SECRET!).digest();
+const encKey = () => createHash("sha256").update(appSecret()).digest();
 
 export function encryptSecret(plain: string) {
   const iv = randomBytes(12);
@@ -59,8 +101,10 @@ export function encryptSecret(plain: string) {
   return [iv, c.getAuthTag(), data].map((b) => b.toString("base64")).join(".");
 }
 
+/** Throws if the value was tampered with or APP_SECRET changed; callers must catch. */
 export function decryptSecret(packed: string) {
   const [iv, tag, data] = packed.split(".").map((p) => Buffer.from(p, "base64"));
+  if (!iv || !tag || !data || iv.length !== 12 || tag.length !== 16) throw new Error("bad secret format");
   const d = createDecipheriv("aes-256-gcm", encKey(), iv);
   d.setAuthTag(tag);
   return Buffer.concat([d.update(data), d.final()]).toString("utf8");

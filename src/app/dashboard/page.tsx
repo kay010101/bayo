@@ -46,14 +46,16 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <h2 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>
             {t.linkTitle}
           </h2>
-          {/* URLs read left to right; in RTL pages keep the line flush with the heading above. */}
-          <p className="display text-lg md:text-xl font-semibold truncate rtl:text-right" dir="ltr">
+          {/* URLs read left to right; in RTL pages keep the line flush with the heading above.
+              Wrap instead of truncating: the slug at the end is the part they need to see. */}
+          <p className="display text-lg md:text-xl font-semibold [overflow-wrap:anywhere] rtl:text-right" dir="ltr">
             {link.replace(/^https?:\/\//, "")}
           </p>
         </div>
-        <div className="flex gap-2 shrink-0">
-          <CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-sm btn-primary" />
-          <Link href={`/s/${store.slug}`} target="_blank" className="btn btn-sm btn-quiet">
+        {/* Phones: two equal buttons across the card; from md they sit beside the link. */}
+        <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0">
+          <CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-sm btn-primary max-md:min-h-11" />
+          <Link href={`/s/${store.slug}`} target="_blank" className="btn btn-sm btn-quiet max-md:min-h-11">
             {t.open}
           </Link>
         </div>
@@ -74,7 +76,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </div>
           <ol className="mt-5 grid gap-4">
             {steps.map((s, i) => (
-              <li key={s.key} className="flex gap-4 items-start">
+              <li key={s.key} className="flex gap-3 sm:gap-4 items-start">
                 <span
                   className={`mt-0.5 w-8 h-8 shrink-0 rounded-full grid place-items-center text-sm font-bold ${
                     s.done ? "bg-ok text-white dark:text-paper" : "ring-1 ring-line bg-surface"
@@ -83,50 +85,57 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                 >
                   {s.done ? "✓" : num(i + 1, locale)}
                 </span>
-                <div className="flex-1 min-w-0">
-                  <h3 className={`font-semibold ${s.done ? "text-muted line-through decoration-1" : ""}`}>{s.title}</h3>
-                  {!s.done && <p className="text-sm text-muted">{s.body}</p>}
+                {/* Phones: the button goes under the text so the step keeps the full width of the card. */}
+                <div className="flex-1 min-w-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+                  <div className="flex-1 min-w-0 pt-1 sm:pt-0">
+                    <h3 className={`font-semibold leading-snug ${s.done ? "text-muted line-through decoration-1" : ""}`}>{s.title}</h3>
+                    {!s.done && <p className="mt-0.5 text-sm text-muted">{s.body}</p>}
+                  </div>
+                  {!s.done && (
+                    <Link href={s.href} className="btn btn-sm btn-quiet self-start sm:self-center shrink-0 max-sm:min-h-11">
+                      {s.cta}
+                    </Link>
+                  )}
                 </div>
-                {!s.done && (
-                  <Link href={s.href} className="btn btn-sm btn-quiet shrink-0">
-                    {s.cta}
-                  </Link>
-                )}
               </li>
             ))}
           </ol>
         </section>
       )}
 
-      <section aria-label={t.stats.label} className="grid grid-cols-3 gap-3">
+      {/* Phones: the two counts side by side, sales (the long money figure) across the full width under them. */}
+      <section aria-label={t.stats.label} className="grid grid-cols-2 md:grid-cols-3 gap-3">
         {[
-          { label: t.stats.fresh, value: num(stats.fresh, locale) },
-          { label: t.stats.orders, value: num(stats.orders, locale) },
-          { label: t.stats.sales, value: money(stats.sales, locale) },
+          { label: t.stats.fresh, value: num(stats.fresh, locale), wide: false },
+          { label: t.stats.orders, value: num(stats.orders, locale), wide: false },
+          { label: t.stats.sales, value: money(stats.sales, locale), wide: true },
         ].map((s) => (
-          <div key={s.label} className="panel p-4 md:p-5 min-w-0">
-            <div className="text-sm text-muted">{s.label}</div>
-            <div className="display mt-1 text-xl md:text-3xl font-bold break-words">{s.value}</div>
+          <div key={s.label} className={`panel p-4 md:p-5 min-w-0 ${s.wide ? "col-span-2 md:col-span-1" : ""}`}>
+            <div className="text-sm text-muted leading-snug">{s.label}</div>
+            <div className="display mt-1 text-2xl md:text-3xl font-bold [overflow-wrap:anywhere]">{s.value}</div>
           </div>
         ))}
       </section>
 
       <section>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-4">
           <h2 className="text-xl font-semibold">{t.recent.title}</h2>
           {recent.length > 0 && (
-            <Link href="/dashboard/orders" className="text-bayo font-medium">
+            <Link href="/dashboard/orders" className="text-bayo font-medium shrink-0 min-h-11 inline-flex items-center px-1">
               {t.recent.all}
             </Link>
           )}
         </div>
         {recent.length === 0 ? (
-          <p className="mt-4 panel p-6 text-muted">{t.recent.empty}</p>
+          <p className="mt-4 panel p-6 text-muted leading-relaxed">{t.recent.empty}</p>
         ) : (
-          <ul className="mt-4 panel divide-y divide-line">
+          <ul className="mt-4 panel divide-y divide-line overflow-hidden">
             {recent.map((o) => (
               <li key={o.id}>
-                <Link href={`/dashboard/orders#${o.ref}`} className="flex items-center gap-4 p-4 hover:bg-paper/60">
+                <Link
+                  href={`/dashboard/orders#${o.ref}`}
+                  className="flex items-center gap-3 sm:gap-4 p-4 hover:bg-paper/60"
+                >
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{o.customer_name}</div>
                     <div className="text-sm text-muted">
@@ -136,8 +145,11 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                       })}
                     </div>
                   </div>
-                  <span className="chip">{m.common.orderStatus[o.status] ?? o.status}</span>
-                  <span className="tag tag-flat text-sm">{money(o.total, locale)}</span>
+                  {/* Phones: price over status at the end, so the name keeps its room. */}
+                  <div className="shrink-0 flex flex-col-reverse items-end gap-1.5 sm:flex-row sm:items-center sm:gap-4">
+                    <span className="chip">{m.common.orderStatus[o.status] ?? o.status}</span>
+                    <span className="tag tag-flat text-sm">{money(o.total, locale)}</span>
+                  </div>
                 </Link>
               </li>
             ))}

@@ -22,9 +22,10 @@ const en: typeof ar = {
   shell: {
     openStore: "Open my store",
     logout: "Log out",
-    preferences: "Language and theme",
-    trialLeft: "Trial left",
-    planLeft: "Plan left",
+    account: "Your account",
+    preferences: "Language & appearance",
+    trialLeft: "Trial ends in",
+    planLeft: "Plan ends in",
     days: { one: "{n} day", other: "{n} days" },
     announcementBadge: "New",
     renewMessage: "Hi Bayo, I'd like to renew the plan for my store “{name}” ({slug})",
@@ -65,7 +66,7 @@ const en: typeof ar = {
       },
       look: {
         title: "Upload your logo and pick a look",
-        body: "Your logo, colour and template make the store look like your page.",
+        body: "Your logo, colour and theme make the store look like your page.",
         cta: "Open settings",
       },
       firstOrder: {
@@ -147,6 +148,7 @@ const en: typeof ar = {
     moveEarlierLabel: "Move photo earlier",
     remove: "Remove",
     removeLabel: "Remove photo",
+    preparing: "Preparing photo",
     uploading: "Uploading photo",
     failed: "Couldn't upload the photo. Please try again",
   },

@@ -35,6 +35,9 @@ const en: typeof ar = {
   chart: {
     lastDays: "{total} in the last {days} days",
     today: "Today",
+    table: "Show the numbers day by day",
+    day: "Date",
+    count: "Count",
   },
   pager: {
     label: "Pages",
@@ -44,8 +47,11 @@ const en: typeof ar = {
   },
   search: "Search",
   all: "All",
+  /** Accessibility helpers. */
+  skip: "Skip to content",
+  newTab: "(opens in a new tab)",
   login: {
-    title: "Platform panel login",
+    title: "Admin login",
     sub: "This panel is for running Bayo, not for store owners.",
     email: "Email",
     password: "Password",
@@ -143,6 +149,7 @@ const en: typeof ar = {
     unsuspend: "Turn the store back on",
     suspendHelp: "Closes the store to customers and stops orders. The merchant can still open their dashboard and see the reason.",
     reasonPlaceholder: "Reason (the merchant sees it), e.g. prohibited goods",
+    reasonLabel: "Suspension reason",
     suspend: "Suspend store",
     ordersTitle: "Latest orders",
     noOrders: "No orders yet.",
@@ -187,6 +194,7 @@ const en: typeof ar = {
   audit: {
     login: "logged in",
     login_failed: "failed login attempt",
+    merchant_login_failed: "failed merchant login",
     extend_trial: "extended a trial",
     record_payment: "recorded a plan payment",
     suspend: "suspended a store",
@@ -211,6 +219,14 @@ const en: typeof ar = {
     myPassword: "Your password",
   },
   forms: {
+    /** In-page confirmation before a risky action. */
+    confirm: {
+      suspendQ: "Suspend “{store}”? The store closes to customers and orders stop until you turn it back on.",
+      suspendYes: "Yes, suspend it",
+      resetQ: "Are you sure? The old password stops working right away, and the merchant can only log in with the new one.",
+      resetYes: "Yes, make a new one",
+      cancel: "No, go back",
+    },
     payment: {
       plan: "Plan",
       months: "Months",
@@ -247,7 +263,7 @@ const en: typeof ar = {
       trialHelp: "Applies to new stores.",
       price: "{plan} price / month",
       support: "Support and renewal WhatsApp",
-      supportHelp: "Shown to merchants on the “Renew your plan” and “Contact support” buttons.",
+      supportHelp: "Shown to merchants on the “Renew” and “Contact support” buttons.",
       announcement: "Announcement for all merchants",
       announcementPlaceholder: "e.g. New feature: discount coupons!",
       announcementShow: "Show the announcement on merchant dashboards",
@@ -264,6 +280,8 @@ const en: typeof ar = {
       submit: "Change password",
     },
     saving: "Saving…",
+    copy: "Copy",
+    copied: "Copied",
   },
   result: {
     loginMissing: "Enter your email and password",
@@ -281,7 +299,7 @@ const en: typeof ar = {
     ownerMissing: "Couldn't find the store owner",
     resetOk: "New password (shown only once, send it to the merchant):",
     storeMissing: "The store doesn't exist",
-    deleteConfirm: "Type the store link ({slug}) exactly to confirm the delete",
+    deleteConfirm: "Type the store link ({slug}) exactly to confirm",
     trialRange: "Trial days must be 1 to 90",
     prices: "Enter the plan prices",
     supportPhone: "The support WhatsApp must be an Iraqi number",

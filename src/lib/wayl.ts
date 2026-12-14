@@ -5,6 +5,10 @@ const BASE = "https://api.thewayl.com";
 
 export type WaylLineItem = { label: string; amount: number; type: "increase" | "decrease" };
 
+/**
+ * Creates a payment link. On failure `error` is a short, language-neutral code ("Wayl 401", "Wayl timeout")
+ * that is safe to show a customer; Wayl's own message is only logged on the server.
+ */
 export async function createWaylLink(opts: {
   token: string;
   env: "test" | "live";
@@ -30,21 +34,29 @@ export async function createWaylLink(opts: {
         webhookSecret: opts.webhookSecret,
         redirectionUrl: opts.redirectionUrl,
       }),
+      signal: AbortSignal.timeout(15_000),
+      cache: "no-store",
     });
-    const body = await res.json().catch(() => ({}));
+    const body = (await res.json().catch(() => ({}))) as { data?: { url?: unknown }; message?: unknown };
     const url = body?.data?.url;
-    if (!res.ok || !url) return { error: body?.message ?? `Wayl رجّع خطأ ${res.status}` };
+    if (!res.ok || typeof url !== "string" || !/^https:\/\//i.test(url)) {
+      console.error("wayl link failed:", res.status, String(body?.message ?? "").slice(0, 200));
+      return { error: `Wayl ${res.status}` };
+    }
     return { url };
-  } catch {
-    return { error: "ما قدرنا نتصل بـ Wayl" };
+  } catch (err) {
+    const timeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+    console.error("wayl link error:", timeout ? "timeout" : err instanceof Error ? err.message : "unknown");
+    return { error: timeout ? "Wayl timeout" : "Wayl network" };
   }
 }
 
 /** Verifies x-wayl-signature-256 = hex(HMAC-SHA256(rawBody, secret)) in constant time. */
 export function verifyWaylSignature(rawBody: string, signature: string | null, secret: string) {
-  if (!signature) return false;
-  const expected = createHmac("sha256", secret).update(rawBody).digest("hex");
-  const a = Buffer.from(expected);
-  const b = Buffer.from(signature.replace(/^sha256=/, ""));
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!signature || !secret) return false;
+  const given = signature.trim().replace(/^sha256=/i, "").toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(given)) return false;
+  const expected = createHmac("sha256", secret).update(rawBody, "utf8").digest();
+  const b = Buffer.from(given, "hex");
+  return b.length === expected.length && timingSafeEqual(expected, b);
 }

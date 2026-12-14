@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { f, money, num } from "@/i18n/format";
 import { useCart } from "@/lib/cart";
@@ -11,156 +12,157 @@ type Props = {
   slug: string;
   storeName: string;
   whatsapp: string;
-  product: {
-    id: string;
-    name: string;
-    description: string;
-    price: number;
-    compare_price: number | null;
-    options: ProductOption[];
-    images: string[];
-  };
+  product: { id: string; name: string; price: number; options: ProductOption[]; image: string | null };
 };
 
+/** The interactive part of the product page: options, quantity, add/buy, and a buy bar pinned to the bottom on phones. */
 export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   const router = useRouter();
   const { m, locale } = useI18n();
   const t = m.store.product;
   const { add } = useCart(slug);
-  const [active, setActive] = useState(0);
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [qty, setQty] = useState(1);
   const [missing, setMissing] = useState("");
   const [added, setAdded] = useState(false);
+  const [barVisible, setBarVisible] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // The bottom bar shows while the main buttons are off screen (phones only, via CSS).
+  useEffect(() => {
+    const el = actions.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setBarVisible(!e.isIntersecting), { rootMargin: "0px 0px -40px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   function commit() {
-    const need = product.options.find((o) => !choices[o.name]);
-    if (need) {
-      setMissing(need.name);
+    const needIdx = product.options.findIndex((o) => !choices[o.name]);
+    if (needIdx >= 0) {
+      setMissing(product.options[needIdx].name);
+      // Bring the option into view and put focus on it, so the reason is obvious (also from the bottom bar).
+      const box = document.getElementById(`opt-${needIdx}`);
+      box?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      box?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
       return false;
     }
-    add({ productId: product.id, name: product.name, price: product.price, image: product.images[0] ?? null, choices }, qty);
+    add({ productId: product.id, name: product.name, price: product.price, image: product.image, choices }, qty);
     return true;
+  }
+
+  function addToCart() {
+    if (!commit()) return;
+    setAdded(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setAdded(false), 4000);
+  }
+  function buyNow() {
+    if (commit()) router.push(`/s/${slug}/cart`);
   }
 
   const ask = `https://wa.me/${whatsapp}?text=${encodeURIComponent(f(t.askMessage, { store: storeName, product: product.name }))}`;
 
   return (
-    <div className="mt-4 grid md:grid-cols-2 gap-8 md:gap-12">
-      <div>
-        <div className="sf-card aspect-[4/5] overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/img/${product.images[active]}`} alt={product.name} className="w-full h-full object-cover" />
-        </div>
-        {product.images.length > 1 && (
-          <div className="mt-3 flex gap-2 overflow-x-auto">
-            {product.images.map((img, i) => (
-              <button
-                key={img}
-                type="button"
-                onClick={() => setActive(i)}
-                aria-label={f(t.image, { n: num(i + 1, locale) })}
-                aria-pressed={i === active}
-                className="shrink-0 w-16 h-20 sf-card overflow-hidden ring-offset-2 aria-pressed:ring-2"
-                style={{ ["--tw-ring-color" as string]: "var(--accent)", ["--tw-ring-offset-color" as string]: "var(--sf-bg)" }}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/img/${img}`} alt="" className="w-full h-full object-cover" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="md:pt-4">
-        <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight">{product.name}</h1>
-        <div className="mt-3 flex flex-wrap items-baseline gap-x-3">
-          <span className="sf-display text-2xl font-bold whitespace-nowrap">{money(product.price, locale)}</span>
-          {product.compare_price && (
-            <s className="sf-muted whitespace-nowrap">
-              <span className="sr-only">{m.store.home.oldPrice}: </span>
-              {money(product.compare_price, locale)}
-            </s>
-          )}
-        </div>
-
-        {product.options.map((o) => (
-          <fieldset key={o.name} className="mt-6">
-            <legend className="font-semibold mb-2">
-              {o.name}
-              {missing === o.name && (
-                <span role="alert" className="sf-bad ms-2 text-sm font-normal">
-                  {f(t.chooseFirst, { option: o.name })}
-                </span>
-              )}
-            </legend>
-            <div role="radiogroup" aria-label={o.name} className="flex flex-wrap gap-2">
-              {o.values.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={choices[o.name] === v}
-                  onClick={() => {
+    <>
+      {product.options.map((o, oi) => (
+        <fieldset key={o.name} id={`opt-${oi}`} className="mt-6 scroll-mt-24" aria-describedby={missing === o.name ? `opt-${oi}-err` : undefined}>
+          <legend className="font-semibold mb-2">{o.name}</legend>
+          <div className="flex flex-wrap gap-2">
+            {o.values.map((v) => (
+              <label key={v} className="sf-opt">
+                <input
+                  type="radio"
+                  name={`opt-${oi}`}
+                  value={v}
+                  checked={choices[o.name] === v}
+                  onChange={() => {
                     setChoices((c) => ({ ...c, [o.name]: v }));
                     if (missing === o.name) setMissing("");
                   }}
-                  className="sf-pill min-w-12 h-11 px-4"
-                >
+                />
+                <span className="sf-pill min-w-12 h-11 px-4 inline-flex items-center justify-center">
                   <bdi>{v}</bdi>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        ))}
-
-        <div className="mt-6 flex items-center gap-3">
-          <span className="font-semibold" id="qty-label">{t.qty}</span>
-          <div role="group" aria-labelledby="qty-label" className="flex items-center sf-pill p-0 h-11">
-            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.max(1, q - 1))} aria-label={t.less}>
-              −
-            </button>
-            <span className="w-8 text-center font-semibold" aria-live="polite">{num(qty, locale)}</span>
-            <button type="button" className="w-11 h-11 text-xl" onClick={() => setQty((q) => Math.min(99, q + 1))} aria-label={t.more}>
-              +
-            </button>
+                </span>
+              </label>
+            ))}
           </div>
-        </div>
+          {missing === o.name && (
+            <p id={`opt-${oi}-err`} role="alert" className="sf-bad mt-2 text-sm font-medium">
+              {f(t.chooseFirst, { option: o.name })}
+            </p>
+          )}
+        </fieldset>
+      ))}
 
-        <div className="mt-8 grid gap-3">
-          <button
-            type="button"
-            className="sf-btn w-full text-lg"
-            onClick={() => {
-              if (commit()) router.push(`/s/${slug}/cart`);
-            }}
-          >
-            {t.buyNow}
+      <div className="mt-6 flex items-center gap-3">
+        <span className="font-semibold" id="qty-label">
+          {t.qty}
+        </span>
+        <div role="group" aria-labelledby="qty-label" className="flex items-center sf-pill p-0 h-12">
+          <button type="button" className="w-12 h-12 text-xl disabled:opacity-40" onClick={() => setQty((q) => Math.max(1, q - 1))} disabled={qty <= 1} aria-label={t.less}>
+            −
           </button>
-          <button
-            type="button"
-            className="sf-btn sf-btn-outline w-full"
-            onClick={() => {
-              if (commit()) {
-                setAdded(true);
-                setTimeout(() => setAdded(false), 2000);
-              }
-            }}
-          >
-            <span aria-live="polite">{added ? t.added : t.addToCart}</span>
+          <output className="w-8 text-center font-semibold tabular-nums" aria-live="polite">
+            {num(qty, locale)}
+          </output>
+          <button type="button" className="w-12 h-12 text-xl disabled:opacity-40" onClick={() => setQty((q) => Math.min(99, q + 1))} disabled={qty >= 99} aria-label={t.more}>
+            +
           </button>
-          <a href={ask} target="_blank" rel="noopener" className="sf-muted text-center text-sm underline underline-offset-4 py-2">
-            {t.ask}
-          </a>
         </div>
-
-        {product.description && (
-          <div className="mt-8 border-t sf-line pt-6">
-            <h2 className="font-semibold mb-2">{t.details}</h2>
-            <p className="sf-muted whitespace-pre-line">{product.description}</p>
-          </div>
-        )}
       </div>
-    </div>
+
+      <div ref={actions} className="mt-8 grid gap-3">
+        <button type="button" className="sf-btn w-full text-lg" onClick={buyNow}>
+          {t.buyNow}
+        </button>
+        <button type="button" className="sf-btn sf-btn-outline w-full" onClick={addToCart}>
+          {added ? (
+            <>
+              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="m5 12 5 5 9-10" />
+              </svg>
+              {t.added}
+            </>
+          ) : (
+            t.addToCart
+          )}
+        </button>
+        <p className="min-h-6 text-center text-sm" aria-live="polite">
+          {added && (
+            <Link href={`/s/${slug}/cart`} className="font-semibold underline underline-offset-4">
+              {t.viewCart}
+            </Link>
+          )}
+        </p>
+        <a href={ask} target="_blank" rel="noopener" className="sf-muted text-center text-sm underline underline-offset-4 py-2">
+          {t.ask}
+        </a>
+      </div>
+
+      {/* Phones: price + buy pinned to the bottom while the main buttons are scrolled away. */}
+      <div className="sf-bar sf-bar-phone" data-show={barVisible || undefined} aria-hidden={!barVisible || undefined} inert={!barVisible}>
+        <div className="min-w-0 flex-1">
+          <p className="sf-muted text-xs truncate">{product.name}</p>
+          <p className="sf-display font-bold whitespace-nowrap">{money(product.price * qty, locale)}</p>
+        </div>
+        <button type="button" className="sf-btn sf-btn-outline !px-0 w-12 shrink-0" onClick={addToCart} aria-label={added ? t.added : t.addToCart}>
+          {added ? (
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="m5 12 5 5 9-10" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+              <path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0M12 11v5M9.5 13.5h5" />
+            </svg>
+          )}
+        </button>
+        <button type="button" className="sf-btn shrink-0" onClick={buyNow}>
+          {t.buyNow}
+        </button>
+      </div>
+    </>
   );
 }

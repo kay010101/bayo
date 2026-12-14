@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
-import { LOCALE_COOKIE, LOCALE_NAME, LOCALES, MODE_COOKIE, type Locale, type Mode } from "@/i18n/config";
+import { LOCALE_COOKIE, LOCALE_NAME, LOCALE_SHORT, LOCALES, MODE_COOKIE, type Locale, type Mode } from "@/i18n/config";
 import { f } from "@/i18n/format";
 
 const YEAR = 60 * 60 * 24 * 365;
@@ -15,22 +15,27 @@ export function LangSwitcher({ options = [...LOCALES], className = "" }: { optio
   const { locale, m } = useI18n();
   if (options.length < 2) return null;
   return (
-    <label className={`relative inline-flex items-center ${className}`}>
+    <label className={`relative inline-flex items-center h-10 [@media(pointer:coarse)]:h-11 rounded-full ring-1 ring-current/20 hover:ring-current/40 cursor-pointer has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bayo ${className}`}>
       <span className="sr-only">{m.common.chooseLanguage}</span>
-      <svg viewBox="0 0 24 24" aria-hidden className="pointer-events-none absolute start-3 w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <svg viewBox="0 0 24 24" aria-hidden className="pointer-events-none ms-3 w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8">
         <circle cx="12" cy="12" r="9" />
         <path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" />
       </svg>
+      {/* Short code on phones, full name from sm up; the real select sits on top, invisible. */}
+      <span aria-hidden className="pointer-events-none ps-2 pe-3.5 text-sm font-medium whitespace-nowrap">
+        <span className="sm:hidden">{LOCALE_SHORT[locale]}</span>
+        <span className="hidden sm:inline">{LOCALE_NAME[locale]}</span>
+      </span>
       <select
         value={locale}
         onChange={(e) => {
           setCookie(LOCALE_COOKIE, e.target.value);
           location.reload();
         }}
-        className="appearance-none h-10 rounded-full ps-9 pe-4 text-sm font-medium bg-transparent ring-1 ring-current/20 hover:ring-current/40 cursor-pointer"
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-ink bg-surface"
       >
         {options.map((l) => (
-          <option key={l} value={l}>
+          <option key={l} value={l} lang={l === "bad" ? "kmr" : l}>
             {LOCALE_NAME[l]}
           </option>
         ))}
@@ -68,7 +73,7 @@ export function ModeToggle({ className = "" }: { className?: string }) {
       }}
       title={label}
       aria-label={f(m.common.mode.switchTo, { mode: label })}
-      className={`inline-grid place-items-center w-10 h-10 rounded-full ring-1 ring-current/20 hover:ring-current/40 ${className}`}
+      className={`inline-grid place-items-center w-10 h-10 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:h-11 rounded-full ring-1 ring-current/20 hover:ring-current/40 ${className}`}
     >
       <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d={ICON[mode]} />

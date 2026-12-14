@@ -12,7 +12,8 @@ import { normalizeIraqiPhone } from "@/lib/iraq";
 import { f, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 
-export type AdminState = { error?: string; ok?: string; secret?: string; email?: string } | undefined;
+/** `field` names the input an error is about, so the form can focus it and link the message to it. */
+export type AdminState = { error?: string; ok?: string; secret?: string; email?: string; field?: string } | undefined;
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const int = (f: FormData, k: string) => Number.parseInt(latinDigits(str(f, k)).replace(/[^\d]/g, ""), 10);
@@ -25,7 +26,7 @@ export async function adminLogin(_: AdminState, form: FormData): Promise<AdminSt
   const r = await tr();
   const email = str(form, "email").toLowerCase();
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { error: r.loginMissing, email };
+  if (!email || !password) return { error: r.loginMissing, email, field: email ? "password" : "email" };
 
   const [{ fails }] = await sql<{ fails: number }[]>`
     select count(*)::int as fails from admin_audit
@@ -35,7 +36,7 @@ export async function adminLogin(_: AdminState, form: FormData): Promise<AdminSt
   const [a] = await sql<{ id: string; password_hash: string }[]>`select id, password_hash from admins where email = ${email}`;
   if (!a || !(await bcrypt.compare(password, a.password_hash))) {
     await audit(null, "login_failed", "admin", email);
-    return { error: r.loginWrong, email };
+    return { error: r.loginWrong, email, field: "password" };
   }
   await sql`update admins set last_login_at = now() where id = ${a.id}`;
   await audit(a.id, "login", "admin", a.id);
@@ -77,9 +78,9 @@ export async function recordPayment(_: AdminState, form: FormData): Promise<Admi
   const amount = int(form, "amount");
   const method = str(form, "method") || "cash";
   const note = str(form, "note").slice(0, 300);
-  if (!["basic", "pro"].includes(plan)) return { error: r.payPlan };
-  if (!months || months < 1 || months > 24) return { error: r.payMonths };
-  if (Number.isNaN(amount) || amount < 0) return { error: r.payAmount };
+  if (!["basic", "pro"].includes(plan)) return { error: r.payPlan, field: "plan" };
+  if (!months || months < 1 || months > 24) return { error: r.payMonths, field: "months" };
+  if (Number.isNaN(amount) || amount < 0) return { error: r.payAmount, field: "amount" };
 
   await sql.begin(async (tx) => {
     await tx`insert into subscription_payments (store_id, plan, months, amount, method, note, admin_id)
@@ -118,10 +119,10 @@ export async function changeSlug(_: AdminState, form: FormData): Promise<AdminSt
   const admin = await requireAdmin();
   const id = str(form, "storeId");
   const slug = str(form, "slug").toLowerCase();
-  if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug)) return { error: r.slugFormat };
-  if (RESERVED.has(slug)) return { error: r.slugReserved };
+  if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug)) return { error: r.slugFormat, field: "slug" };
+  if (RESERVED.has(slug)) return { error: r.slugReserved, field: "slug" };
   const [taken] = await sql`select 1 from stores where slug = ${slug} and id <> ${id}`;
-  if (taken) return { error: r.slugTaken };
+  if (taken) return { error: r.slugTaken, field: "slug" };
   const [old] = await sql<{ slug: string }[]>`update stores s set slug = ${slug} from stores o
     where s.id = ${id} and o.id = s.id returning o.slug`;
   await audit(admin.id, "change_slug", "store", id, { from: old?.slug, to: slug });
@@ -173,7 +174,7 @@ export async function deleteStore(_: AdminState, form: FormData): Promise<AdminS
   const confirm = str(form, "confirm").toLowerCase();
   const [s] = await sql<{ slug: string; name: string }[]>`select slug, name from stores where id = ${id}`;
   if (!s) return { error: r.storeMissing };
-  if (confirm !== s.slug) return { error: f(r.deleteConfirm, { slug: s.slug }) };
+  if (confirm !== s.slug) return { error: f(r.deleteConfirm, { slug: s.slug }), field: "confirm" };
   await sql`delete from stores where id = ${id}`;
   await audit(admin.id, "delete_store", "store", id, { slug: s.slug, name: s.name });
   revalidatePath("/admin/stores");
@@ -190,9 +191,9 @@ export async function saveSettings(_: AdminState, form: FormData): Promise<Admin
   const pro = int(form, "price_pro");
   const wa = str(form, "support_whatsapp");
   const support = wa ? normalizeIraqiPhone(wa) : "";
-  if (!trial || trial < 1 || trial > 90) return { error: r.trialRange };
-  if (!basic || !pro) return { error: r.prices };
-  if (support === null) return { error: r.supportPhone };
+  if (!trial || trial < 1 || trial > 90) return { error: r.trialRange, field: "trial_days" };
+  if (!basic || !pro) return { error: r.prices, field: basic ? "price_pro" : "price_basic" };
+  if (support === null) return { error: r.supportPhone, field: "support_whatsapp" };
   const values: Record<string, unknown> = {
     signups_open: form.get("signups_open") === "on",
     trial_days: trial,
@@ -215,10 +216,10 @@ export async function addAdmin(_: AdminState, form: FormData): Promise<AdminStat
   const admin = await requireAdmin();
   const name = str(form, "name");
   const email = str(form, "email").toLowerCase();
-  if (name.length < 2) return { error: r.adminName };
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: r.adminEmail };
+  if (name.length < 2) return { error: r.adminName, field: "name" };
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: r.adminEmail, field: "email" };
   const [taken] = await sql`select 1 from admins where email = ${email}`;
-  if (taken) return { error: r.adminTaken };
+  if (taken) return { error: r.adminTaken, field: "email" };
   const pw = tempPassword() + tempPassword().slice(0, 4);
   await sql`insert into admins (name, email, password_hash) values (${name}, ${email}, ${await bcrypt.hash(pw, 10)})`;
   await audit(admin.id, "add_admin", "admin", email);
@@ -231,9 +232,9 @@ export async function changeMyPassword(_: AdminState, form: FormData): Promise<A
   const admin = await requireAdmin();
   const current = String(form.get("current") ?? "");
   const next = String(form.get("next") ?? "");
-  if (next.length < 10) return { error: r.pwShort };
+  if (next.length < 10) return { error: r.pwShort, field: "next" };
   const [a] = await sql<{ password_hash: string }[]>`select password_hash from admins where id = ${admin.id}`;
-  if (!(await bcrypt.compare(current, a.password_hash))) return { error: r.pwWrong };
+  if (!(await bcrypt.compare(current, a.password_hash))) return { error: r.pwWrong, field: "current" };
   await sql`update admins set password_hash = ${await bcrypt.hash(next, 10)} where id = ${admin.id}`;
   await audit(admin.id, "change_password", "admin", admin.id);
   return { ok: r.pwOk };

@@ -5,7 +5,7 @@ import { LangSwitcher, ModeToggle } from "@/components/Preferences";
 import { I18nProvider } from "@/i18n/client";
 import { DIR, HTML_LANG, type Locale } from "@/i18n/config";
 import { f } from "@/i18n/format";
-import { messagesFor } from "@/i18n/messages";
+import { messagesFor, type Messages } from "@/i18n/messages";
 import { imgUrl } from "@/lib/img";
 import { storeAccess } from "@/lib/platform";
 import { CartLink } from "./CartLink";
@@ -35,6 +35,16 @@ function readableOn(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111111" : "#ffffff";
 }
 
+/**
+ * Client components under /s/* (cart, checkout, product buy box, language and mode switchers) only read
+ * m.common and m.store. Sending just those keeps the dashboard/admin/landing copy out of the page payload
+ * when the store's language differs from the site's (same-language objects are deduplicated anyway).
+ */
+function storeMessages(locale: Locale): Messages {
+  const all = messagesFor(locale);
+  return { common: all.common, store: all.store } as Messages;
+}
+
 export default async function StoreLayout({ children, params }: P & { children: React.ReactNode }) {
   const { slug } = await params;
   const store = await loadStore(slug);
@@ -44,11 +54,11 @@ export default async function StoreLayout({ children, params }: P & { children: 
   const t = m.store;
   const access = storeAccess(store);
   const paused = access.state !== "open";
-  const logo = imgUrl(store.logo_image_id);
+  const logo = imgUrl(store.logo_image_id, 160);
   const style = { "--accent": store.accent, "--accent-fg": readableOn(store.accent) } as React.CSSProperties;
 
   return (
-    <I18nProvider locale={locale} messages={messagesFor(locale)}>
+    <I18nProvider locale={locale} messages={storeMessages(locale)}>
       <div
         className="sf flex flex-col"
         data-theme={store.theme}
@@ -64,7 +74,14 @@ export default async function StoreLayout({ children, params }: P & { children: 
               {logo ? (
                 // A white plate keeps dark logos visible in dark mode too.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logo} alt="" className="w-10 h-10 shrink-0 rounded-full object-contain bg-white ring-1 ring-black/5" />
+                <img
+                  src={logo}
+                  alt=""
+                  width={40}
+                  height={40}
+                  decoding="async"
+                  className="w-10 h-10 shrink-0 rounded-full object-contain bg-white ring-1 ring-black/5"
+                />
               ) : (
                 <span className="w-10 h-10 shrink-0 rounded-full grid place-items-center font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
                   {store.name.slice(0, 1)}
@@ -94,7 +111,8 @@ export default async function StoreLayout({ children, params }: P & { children: 
           )}
         </main>
 
-        <footer className="sf-line border-t mt-16">
+        {/* Pages keep a WhatsApp button (and, on phones, a buy/checkout bar) fixed at the bottom: leave room for it. */}
+        <footer className="sf-line border-t mt-16 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-16">
           <div className="mx-auto max-w-6xl px-4 py-8 flex flex-wrap items-center justify-between gap-4 text-sm">
             <div className="flex items-center gap-4">
               <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">

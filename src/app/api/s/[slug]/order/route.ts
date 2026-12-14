@@ -1,50 +1,138 @@
+import { createHmac } from "node:crypto";
 import { customAlphabet } from "nanoid";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { f } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
 import { storeAccess } from "@/lib/platform";
-import { decryptSecret } from "@/lib/auth";
-import { getStoreBySlug, sql, type OrderItem, type Product } from "@/lib/db";
+import { appSecret, decryptSecret } from "@/lib/auth";
+import { getStoreBySlug, isUuid, sql, type OrderItem, type Product, type Store } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { createWaylLink } from "@/lib/wayl";
 
-const newRef = customAlphabet("23456789ABCDEFGHJKLMNPQRSTUVWXYZ", 6);
-const bad = (error: string, field?: string, status = 400) => Response.json({ error, field }, { status });
+const REF_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // 32 symbols
+const newRef = customAlphabet(REF_ALPHABET, 6);
+
+// Limits (the cart in src/lib/cart.ts uses the same MAX_LINES / MAX_QTY).
+const MAX_BODY = 32 * 1024;
+const MAX_LINES = 30;
+const MAX_QTY = 99;
+const MAX_UNITS = 300;
+const MAX_TOTAL = 1_000_000_000; // IQD; keeps every sum far below Postgres int4
+// Rate limits: per phone per store (database, survives stateless functions) and per IP (best effort, per instance).
+const PHONE_WINDOW_MIN = 10;
+const PHONE_MAX = 5;
+const STORE_PER_MIN_MAX = 60;
+const IP_WINDOW_MS = 10 * 60_000;
+const IP_MAX = 10;
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const bad = (error: string, field?: string, status = 400) => json({ error, field }, status);
 
 type Body = {
-  name?: string;
-  phone?: string;
-  governorate?: string;
-  address?: string;
-  note?: string;
-  website?: string;
-  method?: "cod" | "wayl";
+  name?: unknown;
+  phone?: unknown;
+  governorate?: unknown;
+  address?: unknown;
+  note?: unknown;
+  website?: unknown;
+  method?: unknown;
   /** The language the checkout was shown in; error messages come back in it. */
-  locale?: string;
-  items?: { productId: string; qty: number; choices: Record<string, string> }[];
+  locale?: unknown;
+  /** Random id the checkout makes once per attempt; a resubmit with the same nonce returns the same order. */
+  nonce?: unknown;
+  items?: unknown;
 };
+
+/** Trim, drop control characters (Postgres rejects NUL) and cap length. */
+const clean = (v: unknown, max: number) =>
+  String(typeof v === "string" ? v : "")
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, max);
+
+// ---- best-effort in-memory IP limiter (each serverless instance has its own; the DB check is the real guard)
+const hits = new Map<string, number[]>();
+function ipLimited(key: string) {
+  const now = Date.now();
+  const list = (hits.get(key) ?? []).filter((t) => now - t < IP_WINDOW_MS);
+  list.push(now);
+  hits.set(key, list);
+  if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < IP_WINDOW_MS)) hits.delete(k);
+  return list.length > IP_MAX;
+}
+function clientIp(req: Request) {
+  const h = req.headers;
+  return (
+    h.get("x-nf-client-connection-ip") ??
+    h.get("x-real-ip") ??
+    h.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown"
+  );
+}
+
+/** Deterministic ref for (store, phone, nonce): a double submit maps to the same ref. Keyed with APP_SECRET so it can't be guessed. */
+function refFromNonce(storeId: string, phone: string, nonce: string) {
+  const mac = createHmac("sha256", appSecret()).update(`order:${storeId}:${phone}:${nonce}`).digest();
+  let out = "";
+  for (let i = 0; i < 6; i++) out += REF_ALPHABET[mac[i] % 32];
+  return out;
+}
+
+type Existing = { ref: string; store_id: string; phone: string; payment_method: string; payment_status: string; wayl_url: string | null; fresh: boolean };
+const replay = (o: Existing) =>
+  json(o.payment_method === "wayl" && o.payment_status === "pending" && o.wayl_url ? { ref: o.ref, payUrl: o.wayl_url } : { ref: o.ref });
+
+async function findByRef(ref: string) {
+  const [o] = await sql<Existing[]>`
+    select ref, store_id, phone, payment_method, payment_status, wayl_url, created_at > now() - interval '1 day' as fresh
+    from orders where ref = ${ref}`;
+  return o ?? null;
+}
+
+const isUniqueViolation = (e: unknown) => typeof e === "object" && e !== null && (e as { code?: string }).code === "23505";
 
 export async function POST(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const b = ((await req.json().catch(() => null)) ?? {}) as Body;
+  const fallback = messagesFor(DEFAULT_LOCALE).store.api;
+
+  // JSON only: a cross-site HTML form can't send it without a CORS preflight, which we never allow.
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return bad(fallback.emptyCart, undefined, 415);
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return bad(fallback.cartTooBig, undefined, 413);
+  const raw = await req.text().catch(() => "");
+  if (raw.length > MAX_BODY) return bad(fallback.cartTooBig, undefined, 413);
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  const b: Body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Body) : {};
+  const askedLocale = typeof b.locale === "string" ? b.locale : "";
+
   const store = await getStoreBySlug(slug);
-  if (!store) return bad(messagesFor(isLocale(b.locale) ? b.locale : DEFAULT_LOCALE).store.api.notFound, undefined, 404);
+  if (!store) return bad(messagesFor(isLocale(askedLocale) ? askedLocale : DEFAULT_LOCALE).store.api.notFound, undefined, 404);
 
   // Errors come back in the checkout's language when the store offers it, else in the store's default.
   const locale: Locale =
-    isLocale(b.locale) && store.languages.includes(b.locale) ? b.locale : isLocale(store.default_lang) ? store.default_lang : DEFAULT_LOCALE;
+    isLocale(askedLocale) && store.languages.includes(askedLocale)
+      ? askedLocale
+      : isLocale(store.default_lang)
+        ? store.default_lang
+        : DEFAULT_LOCALE;
   const { common, store: { api: t } } = messagesFor(locale);
   const govName = (g: string) => common.governorates[g] ?? g;
 
   if (storeAccess(store).state !== "open") return bad(t.paused, undefined, 403);
-  if (b.website) return Response.json({ ref: "OK" }); // honeypot: pretend success for bots
+  if (b.website) return json({ ref: "OK" }); // honeypot: pretend success for bots
+  if (ipLimited(`${clientIp(req)}|${store.id}`)) return bad(t.tooMany, undefined, 429);
 
-  const name = String(b.name ?? "").trim().slice(0, 80);
-  const phone = normalizeIraqiPhone(String(b.phone ?? ""));
-  const governorate = String(b.governorate ?? "");
-  const address = String(b.address ?? "").trim().slice(0, 300);
-  const note = String(b.note ?? "").trim().slice(0, 300);
+  const name = clean(b.name, 80);
+  const phone = normalizeIraqiPhone(clean(b.phone, 40));
+  const governorate = clean(b.governorate, 40);
+  const address = clean(b.address, 300);
+  const note = clean(b.note, 300);
   const method = b.method === "wayl" ? "wayl" : "cod";
+  const nonce = typeof b.nonce === "string" && /^[A-Za-z0-9_-]{8,64}$/.test(b.nonce) ? b.nonce : null;
 
   if (name.length < 2) return bad(t.name, "name");
   if (!phone) return bad(t.phone, "phone");
@@ -53,8 +141,45 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (method === "cod" && !store.cod_enabled) return bad(t.codOff);
   if (method === "wayl" && !(store.wayl_enabled && store.wayl_token_enc)) return bad(t.onlineOff);
 
-  const reqItems = (b.items ?? []).filter((i) => /^[0-9a-f-]{36}$/i.test(i.productId) && i.qty > 0).slice(0, 50);
+  // Same checkout submitted twice (double tap, retry after a timeout): hand back the first order.
+  const nonceRef = nonce ? refFromNonce(store.id, phone, nonce) : null;
+  if (nonceRef) {
+    const prev = await findByRef(nonceRef);
+    if (prev && prev.store_id === store.id && prev.phone === phone && prev.fresh) return replay(prev);
+  }
+
+  // ---- items: shape, limits, merge duplicates
+  if (!Array.isArray(b.items) || !b.items.length) return bad(t.emptyCart);
+  if (b.items.length > MAX_LINES) return bad(t.cartTooBig);
+  const wanted = new Map<string, { productId: string; qty: number; choices: Record<string, string> }>();
+  for (const it of b.items as unknown[]) {
+    if (!it || typeof it !== "object") continue;
+    const x = it as { productId?: unknown; qty?: unknown; choices?: unknown };
+    if (!isUuid(x.productId)) continue;
+    const qty = Math.floor(Number(x.qty));
+    if (!Number.isFinite(qty) || qty < 1) continue;
+    if (qty > MAX_QTY) return bad(t.cartTooBig);
+    const choices: Record<string, string> = {};
+    if (x.choices && typeof x.choices === "object" && !Array.isArray(x.choices))
+      for (const [k, v] of Object.entries(x.choices as Record<string, unknown>).slice(0, 10))
+        if (typeof v === "string") choices[k.slice(0, 60)] = v.slice(0, 60);
+    const key = x.productId + JSON.stringify(Object.entries(choices).sort(([a], [b2]) => a.localeCompare(b2)));
+    const prev = wanted.get(key);
+    if (prev) {
+      prev.qty += qty;
+      if (prev.qty > MAX_QTY) return bad(t.cartTooBig);
+    } else wanted.set(key, { productId: x.productId, qty, choices });
+  }
+  const reqItems = [...wanted.values()];
   if (!reqItems.length) return bad(t.emptyCart);
+  if (reqItems.reduce((a, i) => a + i.qty, 0) > MAX_UNITS) return bad(t.cartTooBig);
+
+  // ---- rate limits in the database (Netlify functions keep no memory between calls)
+  const [{ byPhone, byStore }] = await sql<{ byPhone: number; byStore: number }[]>`
+    select count(*) filter (where phone = ${phone} and created_at > now() - make_interval(mins => ${PHONE_WINDOW_MIN}))::int as "byPhone",
+           count(*) filter (where created_at > now() - interval '1 minute')::int as "byStore"
+    from orders where store_id = ${store.id} and created_at > now() - make_interval(mins => ${PHONE_WINDOW_MIN})`;
+  if (byPhone >= PHONE_MAX || byStore >= STORE_PER_MIN_MAX) return bad(t.tooMany, undefined, 429);
 
   const [zone] = await sql<{ fee: number }[]>`
     select fee from delivery_zones where store_id = ${store.id} and governorate = ${governorate} and enabled`;
@@ -66,48 +191,95 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const items: OrderItem[] = [];
   for (const ri of reqItems) {
     const p = products.find((x) => x.id === ri.productId);
-    if (!p) return bad(t.unavailable);
+    if (!p || !Number.isInteger(p.price) || p.price < 0) return bad(t.unavailable);
     const choices: Record<string, string> = {};
-    for (const o of p.options) {
-      const v = ri.choices?.[o.name];
-      if (!v || !o.values.includes(v)) return bad(f(t.chooseOption, { option: o.name, product: p.name }));
+    for (const o of Array.isArray(p.options) ? p.options : []) {
+      const v = Object.hasOwn(ri.choices, o.name) ? ri.choices[o.name] : undefined;
+      if (!v || !Array.isArray(o.values) || !o.values.includes(v)) return bad(f(t.chooseOption, { option: o.name, product: p.name }));
       choices[o.name] = v;
     }
-    items.push({ productId: p.id, name: p.name, price: p.price, qty: Math.min(99, Math.floor(ri.qty)), choices, image: p.images[0] ?? null });
+    items.push({ productId: p.id, name: p.name, price: p.price, qty: ri.qty, choices, image: p.images[0] ?? null });
   }
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
   const total = subtotal + zone.fee;
-  const ref = newRef();
+  if (!Number.isSafeInteger(total) || total > MAX_TOTAL) return bad(t.cartTooBig);
 
-  const [order] = await sql<{ id: string }[]>`
-    insert into orders (store_id, ref, customer_name, phone, governorate, address, note, items, subtotal, delivery_fee, total,
-                        payment_method, payment_status)
-    values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${note}, ${sql.json(items)}, ${subtotal},
-            ${zone.fee}, ${total}, ${method}, ${method === "wayl" ? "pending" : "unpaid"})
-    returning id`;
-
-  if (method === "wayl") {
-    const base = process.env.APP_URL ?? new URL(req.url).origin;
-    const link = await createWaylLink({
-      token: decryptSecret(store.wayl_token_enc!),
-      env: store.wayl_env,
-      referenceId: ref,
-      total,
-      lineItem: [
-        ...items.map((i) => ({ label: `${i.name} × ${i.qty}`, amount: i.price * i.qty, type: "increase" as const })),
-        { label: f(t.waylDelivery, { gov: govName(governorate) }), amount: zone.fee, type: "increase" as const },
-      ],
-      webhookUrl: `${base}/api/wayl/webhook/${store.id}`,
-      webhookSecret: store.wayl_webhook_secret,
-      redirectionUrl: `${base}/s/${slug}/order/${ref}`,
-    });
-    if ("error" in link) {
-      await sql`update orders set payment_status = 'failed' where id = ${order.id}`;
-      return bad(f(t.waylFailed, { error: link.error }), undefined, 502);
-    }
-    await sql`update orders set wayl_url = ${link.url} where id = ${order.id}`;
-    return Response.json({ ref, payUrl: link.url });
+  // Without a nonce (old checkout), still catch an identical order from the same phone within 2 minutes.
+  if (!nonceRef) {
+    const [dup] = await sql<Existing[]>`
+      select ref, store_id, phone, payment_method, payment_status, wayl_url, true as fresh from orders
+      where store_id = ${store.id} and phone = ${phone} and total = ${total} and payment_method = ${method}
+        and items = ${sql.json(items)} and created_at > now() - interval '2 minutes'
+      order by created_at desc limit 1`;
+    if (dup) return replay(dup);
   }
 
-  return Response.json({ ref });
+  // ---- insert (deterministic ref for a nonce, else random; retry on the rare ref collision)
+  let ref = "";
+  let orderId = "";
+  for (let attempt = 0; attempt < 4 && !orderId; attempt++) {
+    ref = attempt === 0 && nonceRef ? nonceRef : newRef();
+    try {
+      const [row] = await sql<{ id: string }[]>`
+        insert into orders (store_id, ref, customer_name, phone, governorate, address, note, items, subtotal, delivery_fee, total,
+                            payment_method, payment_status)
+        values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${note}, ${sql.json(items)}, ${subtotal},
+                ${zone.fee}, ${total}, ${method}, ${method === "wayl" ? "pending" : "unpaid"})
+        returning id`;
+      orderId = row.id;
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+      if (attempt === 0 && nonceRef) {
+        // A parallel submit of the same checkout won the race: return its order.
+        const prev = await findByRef(nonceRef);
+        if (prev && prev.store_id === store.id && prev.phone === phone && prev.fresh) return replay(prev);
+      }
+    }
+  }
+  if (!orderId) return bad(t.unavailable, undefined, 503);
+
+  if (method === "wayl") return startWayl(req, store, slug, orderId, ref, total, items, zone.fee, f(t.waylDelivery, { gov: govName(governorate) }), t.waylFailed);
+  return json({ ref });
+}
+
+async function startWayl(
+  req: Request,
+  store: Store,
+  slug: string,
+  orderId: string,
+  ref: string,
+  total: number,
+  items: OrderItem[],
+  fee: number,
+  deliveryLabel: string,
+  failedTemplate: string,
+) {
+  const base = process.env.APP_URL || new URL(req.url).origin;
+  let token: string;
+  try {
+    token = decryptSecret(store.wayl_token_enc!);
+  } catch {
+    console.error("wayl token could not be decrypted for store", store.id);
+    await sql`update orders set payment_status = 'failed' where id = ${orderId}`;
+    return bad(f(failedTemplate, { error: "Wayl token" }), undefined, 502);
+  }
+  const link = await createWaylLink({
+    token,
+    env: store.wayl_env,
+    referenceId: ref,
+    total,
+    lineItem: [
+      ...items.map((i) => ({ label: `${i.name} × ${i.qty}`, amount: i.price * i.qty, type: "increase" as const })),
+      { label: deliveryLabel, amount: fee, type: "increase" as const },
+    ],
+    webhookUrl: `${base}/api/wayl/webhook/${store.id}`,
+    webhookSecret: store.wayl_webhook_secret,
+    redirectionUrl: `${base}/s/${slug}/order/${ref}`,
+  });
+  if ("error" in link) {
+    await sql`update orders set payment_status = 'failed' where id = ${orderId}`;
+    return bad(f(failedTemplate, { error: link.error }), undefined, 502);
+  }
+  await sql`update orders set wayl_url = ${link.url} where id = ${orderId}`;
+  return json({ ref, payUrl: link.url });
 }

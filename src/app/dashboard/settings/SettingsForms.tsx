@@ -49,9 +49,19 @@ type StoreView = {
 function Save({ children }: { children: React.ReactNode }) {
   const { m } = useI18n();
   return (
-    <SubmitButton className="btn btn-primary" pending={m.common.loading}>
+    <SubmitButton className="btn btn-primary max-sm:w-full" pending={m.common.loading}>
       {children}
     </SubmitButton>
+  );
+}
+
+/** The save button and its result message: side by side when there is room, stacked on phones. */
+function SaveRow({ label, state }: { label: string; state: ActionState }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+      <Save>{label}</Save>
+      <Result state={state} />
+    </div>
   );
 }
 
@@ -63,14 +73,15 @@ export function StoreInfoForm({ s }: { s: StoreView }) {
     <Section title={t.title}>
       <form action={action} className="grid gap-5">
         <ImageUploader name="logo" kind="logo" max={1} initial={s.logo ? [s.logo] : []} label={t.logo} />
-        <div className="grid sm:grid-cols-2 gap-5">
+        <div className="grid sm:grid-cols-2 gap-5 items-start">
           <label className="field">
             <span>{t.name}</span>
             <input name="name" className="input" defaultValue={s.name} />
           </label>
           <label className="field">
             <span>{t.whatsapp}</span>
-            <input name="whatsapp" className="input" dir="ltr" inputMode="tel" defaultValue={s.whatsapp} />
+            {/* Numbers read left to right, but in RTL forms they sit flush with their label. */}
+            <input name="whatsapp" className="input rtl:text-right" dir="ltr" inputMode="tel" autoComplete="tel" defaultValue={s.whatsapp} />
           </label>
         </div>
         <label className="field">
@@ -79,12 +90,9 @@ export function StoreInfoForm({ s }: { s: StoreView }) {
         </label>
         <label className="field">
           <span>{t.instagram}</span>
-          <input name="instagram" className="input" dir="ltr" defaultValue={s.instagram} placeholder="lamsa.store" />
+          <input name="instagram" className="input rtl:text-right" dir="ltr" autoCapitalize="none" spellCheck={false} defaultValue={s.instagram} placeholder="lamsa.store" />
         </label>
-        <div className="flex items-center gap-4">
-          <Save>{t.save}</Save>
-          <Result state={state} />
-        </div>
+        <SaveRow label={t.save} state={state} />
       </form>
     </Section>
   );
@@ -108,7 +116,7 @@ export function AppearanceForm({ s }: { s: StoreView }) {
       <form action={action} className="grid gap-6">
         <fieldset>
           <legend className="font-medium mb-3">{t.theme}</legend>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
             {THEMES.map((th) => (
               <label key={th.key} className="cursor-pointer">
                 <input type="radio" name="theme" value={th.key} checked={theme === th.key} onChange={() => setTheme(th.key)} className="sr-only peer" />
@@ -124,7 +132,7 @@ export function AppearanceForm({ s }: { s: StoreView }) {
                   </div>
                   <div className="mt-2 h-5" style={{ background: accent, borderRadius: th.r + 4 }} />
                 </div>
-                <span className="block mt-2 text-center font-medium">{t.themes[th.key]}</span>
+                <span className="block mt-2 text-center font-medium leading-snug text-sm sm:text-base">{t.themes[th.key]}</span>
               </label>
             ))}
           </div>
@@ -140,20 +148,17 @@ export function AppearanceForm({ s }: { s: StoreView }) {
                 onClick={() => setAccent(c)}
                 aria-label={f(t.pickColor, { color: c })}
                 aria-pressed={accent.toLowerCase() === c.toLowerCase()}
-                className="w-10 h-10 rounded-full ring-1 ring-line aria-pressed:ring-[3px] aria-pressed:ring-ink"
+                className="w-11 h-11 rounded-full ring-1 ring-line aria-pressed:ring-[3px] aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
                 style={{ background: c }}
               />
             ))}
-            <label className="flex items-center gap-2 ms-2 text-sm text-muted">
+            <label className="flex items-center gap-2 ms-1 text-sm text-muted cursor-pointer">
               {t.customColor}
-              <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-10 h-10 rounded-full cursor-pointer" />
+              <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-11 h-11 rounded-full cursor-pointer" />
             </label>
           </div>
         </fieldset>
-        <div className="flex items-center gap-4">
-          <Save>{t.save}</Save>
-          <Result state={state} />
-        </div>
+        <SaveRow label={t.save} state={state} />
       </form>
     </Section>
   );
@@ -226,10 +231,7 @@ export function LanguagesForm({ s }: { s: StoreView }) {
           </span>
         </label>
 
-        <div className="flex items-center gap-4">
-          <Save>{t.save}</Save>
-          <Result state={state} />
-        </div>
+        <SaveRow label={t.save} state={state} />
       </form>
     </Section>
   );
@@ -247,9 +249,10 @@ export function DeliveryForm({ zones }: { zones: { governorate: string; fee: num
             const gov = m.common.governorates[z.governorate] ?? z.governorate;
             return (
             <div key={z.governorate} className="flex items-center gap-3 py-1.5 border-b border-line">
-              <label className="flex items-center gap-2 flex-1 cursor-pointer">
-                <input type="checkbox" name={`on:${z.governorate}`} defaultChecked={z.enabled} className="w-4 h-4 accent-bayo" />
-                {gov}
+              {/* The whole name is the tap target for the checkbox. */}
+              <label className="flex items-center gap-3 flex-1 min-w-0 min-h-11 cursor-pointer">
+                <input type="checkbox" name={`on:${z.governorate}`} defaultChecked={z.enabled} className="w-5 h-5 shrink-0 accent-bayo" />
+                <span className="leading-snug">{gov}</span>
               </label>
               <label className="sr-only" htmlFor={`fee-${i}`}>{f(t.feeFor, { gov })}</label>
               <input
@@ -258,16 +261,13 @@ export function DeliveryForm({ zones }: { zones: { governorate: string; fee: num
                 defaultValue={z.fee}
                 inputMode="numeric"
                 dir="ltr"
-                className="input min-h-10 py-1 w-28 text-center"
+                className="input min-h-11 py-1 w-28 shrink-0 text-center"
               />
             </div>
             );
           })}
         </div>
-        <div className="flex items-center gap-4">
-          <Save>{t.save}</Save>
-          <Result state={state} />
-        </div>
+        <SaveRow label={t.save} state={state} />
       </form>
     </Section>
   );
@@ -296,7 +296,7 @@ export function PaymentsForm({ s }: { s: StoreView }) {
           </span>
         </label>
         {wayl && (
-          <div className="grid gap-4 rounded-[14px] bg-paper p-4">
+          <div className="grid gap-4 rounded-[18px] bg-paper p-4 sm:p-5">
             <ol className="text-sm text-ink/80 list-decimal ps-5 grid gap-1">
               <li>{t.step1}</li>
               <li>{t.step2}</li>
@@ -323,17 +323,14 @@ export function PaymentsForm({ s }: { s: StoreView }) {
             <div className="field">
               <span>{t.webhook}</span>
               <div className="flex gap-2">
-                <code className="input flex-1 text-sm truncate" dir="ltr">{s.webhookUrl}</code>
-                <CopyButton text={s.webhookUrl} label={m.merchant.settings.copy} done={m.merchant.settings.copied} />
+                <code className="input flex-1 min-w-0 text-sm truncate flex items-center" dir="ltr" title={s.webhookUrl}>{s.webhookUrl}</code>
+                <CopyButton text={s.webhookUrl} label={m.merchant.settings.copy} done={m.merchant.settings.copied} className="btn btn-quiet shrink-0 px-4 text-[0.9rem]" />
               </div>
               <small>{t.webhookHelp}</small>
             </div>
           </div>
         )}
-        <div className="flex items-center gap-4">
-          <Save>{t.save}</Save>
-          <Result state={state} />
-        </div>
+        <SaveRow label={t.save} state={state} />
       </form>
     </Section>
   );
