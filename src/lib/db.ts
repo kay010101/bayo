@@ -9,6 +9,7 @@ export const sql =
   globalThis.__bayoSql ??
   postgres(process.env.DATABASE_URL!, {
     max: 5,
+    prepare: false,
     idle_timeout: 20,
     ssl: process.env.DATABASE_URL?.includes("localhost") ? false : "require",
   });

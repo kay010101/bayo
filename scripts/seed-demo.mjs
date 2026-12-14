@@ -5,7 +5,7 @@ import sharp from "sharp";
 import bcrypt from "bcryptjs";
 import { readFileSync } from "node:fs";
 
-const sql = postgres(process.env.DATABASE_URL, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL, { max: 1, prepare: false });
 const GOVS = ["بغداد","البصرة","نينوى","أربيل","النجف","كربلاء","بابل","ذي قار","الأنبار","ديالى","كركوك","صلاح الدين","واسط","ميسان","القادسية","المثنى","دهوك","السليمانية"];
 
 const [exists] = await sql`select id from stores where slug = 'demo'`;
