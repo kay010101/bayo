@@ -1,6 +1,8 @@
 import { Logo } from "@/components/Logo";
+import { getSettings } from "@/lib/platform";
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const settings = await getSettings();
   return (
     <div className="min-h-dvh grid lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col px-5 py-6 sm:px-10">
@@ -24,7 +26,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <p className="display text-[2.4rem] leading-tight font-bold max-w-md">
           الأسعار والمقاسات بالمتجر، والطلب يوصلك جاهز.
         </p>
-        <span className="tag mt-6 self-start text-lg">من 15,000 د.ع بالشهر</span>
+        <span className="tag mt-6 self-start text-lg">من {settings.price_basic.toLocaleString("en-US")} د.ع بالشهر</span>
       </aside>
     </div>
   );

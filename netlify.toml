@@ -1,5 +1,5 @@
 [build]
-  command = "node scripts/migrate.mjs && node scripts/seed-demo.mjs && npm run build"
+  command = "node scripts/migrate.mjs && node scripts/seed-demo.mjs && node scripts/seed-admin.mjs && npm run build"
   publish = ".next"
 
 [build.environment]

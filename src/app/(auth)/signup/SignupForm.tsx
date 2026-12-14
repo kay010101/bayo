@@ -14,7 +14,7 @@ function toSlug(v: string) {
     .slice(0, 30);
 }
 
-export function SignupForm() {
+export function SignupForm({ trialDays }: { trialDays: number }) {
   const [state, action] = useActionState<FormState, FormData>(signup, undefined);
   const [slug, setSlug] = useState(state?.values?.slug ?? "");
   const err = (f: string) => state?.field === f;
@@ -22,7 +22,7 @@ export function SignupForm() {
   return (
     <>
       <h1 className="text-3xl font-bold">افتح متجرك</h1>
-      <p className="mt-2 text-muted">14 يوم تجربة بكل المزايا. ما نطلب بطاقة.</p>
+      <p className="mt-2 text-muted">{trialDays} يوم تجربة بكل المزايا. ما نطلب بطاقة.</p>
 
       <form action={action} className="mt-8 grid gap-5" noValidate>
         <label className="field">

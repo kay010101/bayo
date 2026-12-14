@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createSession, destroySession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
+import { getSettings } from "@/lib/platform";
 
 export type FormState = { error?: string; field?: string; values?: Record<string, string> } | undefined;
 
@@ -16,6 +17,8 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const phoneRaw = String(form.get("phone") ?? "");
   const password = String(form.get("password") ?? "");
   const values = { name, slug, phone: phoneRaw };
+  const settings = await getSettings();
+  if (!settings.signups_open) return { error: "التسجيل متوقف مؤقتاً. جرّب بعدين", values };
 
   if (name.length < 2) return { error: "اكتب اسم متجرك", field: "name", values };
   if (!/^[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]$/.test(slug))
@@ -33,7 +36,8 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   const hash = await bcrypt.hash(password, 10);
   const { storeId, userId } = await sql.begin(async (tx) => {
     const [s] = await tx<{ id: string }[]>`
-      insert into stores (slug, name, whatsapp) values (${slug}, ${name}, ${phone}) returning id`;
+      insert into stores (slug, name, whatsapp, trial_ends_at)
+      values (${slug}, ${name}, ${phone}, now() + make_interval(days => ${settings.trial_days})) returning id`;
     const [u] = await tx<{ id: string }[]>`
       insert into users (store_id, name, phone, password_hash) values (${s.id}, ${name}, ${phone}, ${hash}) returning id`;
     // Sensible defaults: Baghdad 5,000, everywhere else 7,000. The merchant edits these in settings.

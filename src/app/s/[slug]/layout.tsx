@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getStoreBySlug } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
+import { storeAccess } from "@/lib/platform";
 import { CartLink } from "./CartLink";
 
 type P = { params: Promise<{ slug: string }> };
@@ -27,7 +28,8 @@ export default async function StoreLayout({ children, params }: P & { children: 
   const store = await getStoreBySlug(slug);
   if (!store) notFound();
 
-  const paused = store.plan === "trial" && new Date(store.trial_ends_at).getTime() < Date.now();
+  const access = storeAccess(store);
+  const paused = access.state !== "open";
   const logo = imgUrl(store.logo_image_id);
   const style = { "--accent": store.accent, "--accent-fg": readableOn(store.accent) } as React.CSSProperties;
 
@@ -53,7 +55,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
       <main className="flex-1">
         {paused ? (
           <div className="mx-auto max-w-md px-4 py-24 text-center">
-            <h1 className="sf-display text-2xl font-bold">المتجر متوقف مؤقتاً</h1>
+            <h1 className="sf-display text-2xl font-bold">{access.state === "suspended" ? "المتجر متوقف" : "المتجر متوقف مؤقتاً"}</h1>
             <p className="sf-muted mt-2">تقدر تتواصل ويا المتجر على الواتساب لحد ما يرجع.</p>
             <a href={`https://wa.me/${store.whatsapp}`} className="sf-btn mt-6">
               راسل المتجر

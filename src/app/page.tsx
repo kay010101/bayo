@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Reveal } from "@/components/landing/Reveal";
 import { sells, wall } from "@/components/landing/data";
+import { getSettings } from "@/lib/platform";
 import { getSession } from "@/lib/auth";
 
 /* eslint-disable @next/next/no-img-element */
@@ -16,7 +17,7 @@ const faqs = [
     a: "بالدفع عند الاستلام تستلمها أنت أو شركة التوصيل مالتك. وبالدفع الإلكتروني تروح لحساب Wayl مالتك مباشرة، وبايو ما تمسك فلوسك.",
   },
   {
-    q: "شنو يصير بعد 14 يوم؟",
+    q: "شنو يصير بعد ما تخلص التجربة؟",
     a: "تختار باقة وتكمل. إذا ما اخترت، المتجر يتوقف وبياناتك تبقى محفوظة لحد ما ترجع.",
   },
   {
@@ -72,7 +73,9 @@ function PhoneStore({ theme }: { theme: "soft" | "boutique" | "night" }) {
 }
 
 export default async function Home() {
-  const session = await getSession();
+  const [session, settings] = await Promise.all([getSession(), getSettings()]);
+  const days = settings.trial_days;
+  const price = (n: number) => n.toLocaleString("en-US");
   const primaryHref = session ? "/dashboard" : "/signup";
   const primaryLabel = session ? "روح للوحة التحكم" : "افتح متجرك ببلاش";
   const cols = [0, 1, 2, 3, 4].map((c) => wall.filter((_, i) => i % 5 === c).concat(wall.filter((_, i) => (i + 2) % 5 === c)));
@@ -159,7 +162,7 @@ export default async function Home() {
                   شوف متجر تجريبي
                 </Link>
               </div>
-              <p className="mt-4 text-sm text-muted">14 يوم تجربة بكل المزايا. بدون بطاقة ولا عقد.</p>
+              <p className="mt-4 text-sm text-muted">{days} يوم تجربة بكل المزايا. بدون بطاقة ولا عقد.</p>
             </div>
           </div>
         </section>
@@ -389,13 +392,13 @@ export default async function Home() {
           <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium">
             باقتين بس، <span className="iris-text">وبالدينار.</span>
           </h2>
-          <p data-reveal className="mt-3 text-lg text-ink/70">كل باقة تبدأ بتجربة 14 يوم بكل المزايا. بايو ما تاخذ عمولة على مبيعاتك.</p>
+          <p data-reveal className="mt-3 text-lg text-ink/70">كل باقة تبدأ بتجربة {days} يوم بكل المزايا. بايو ما تاخذ عمولة على مبيعاتك.</p>
           <div className="mt-12 grid md:grid-cols-2 gap-5 max-w-4xl">
             <div data-reveal className="card p-8 md:p-10 flex flex-col">
               <h3 className="text-2xl font-semibold">الأساسية</h3>
               <p className="text-muted">للبيجات اللي تبدي</p>
               <p className="mt-8 flex items-baseline gap-2">
-                <span className="display text-6xl font-semibold">15,000</span>
+                <span className="display text-6xl font-semibold">{price(settings.price_basic)}</span>
                 <span className="text-muted">د.ع بالشهر</span>
               </p>
               <ul className="mt-8 grid gap-3 text-ink/85">
@@ -413,7 +416,7 @@ export default async function Home() {
               <h3 className="mt-4 text-2xl font-semibold">الاحترافية</h3>
               <p className="text-white/60">للبيجات اللي تبيع كل يوم</p>
               <p className="mt-8 flex items-baseline gap-2">
-                <span className="display text-6xl font-semibold">30,000</span>
+                <span className="display text-6xl font-semibold">{price(settings.price_pro)}</span>
                 <span className="text-white/60">د.ع بالشهر</span>
               </p>
               <ul className="mt-8 grid gap-3 text-white/90">
@@ -459,7 +462,7 @@ export default async function Home() {
               <br />
               <span className="iris-text font-semibold">جاهز يبيع.</span>
             </h2>
-            <p className="relative mt-4 text-lg text-ink/70">14 يوم ببلاش. تلغي بأي وقت.</p>
+            <p className="relative mt-4 text-lg text-ink/70">{days} يوم ببلاش. تلغي بأي وقت.</p>
             <Link href={primaryHref} className="relative btn btn-primary btn-sheen text-lg min-h-[58px] px-9 mt-8">
               {primaryLabel}
             </Link>

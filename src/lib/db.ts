@@ -34,6 +34,10 @@ export type Store = {
   wayl_webhook_secret: string;
   plan: string;
   trial_ends_at: Date;
+  status: "active" | "suspended";
+  suspended_reason: string;
+  plan_ends_at: Date | null;
+  admin_note: string;
   created_at: Date;
 };
 

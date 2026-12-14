@@ -85,3 +85,57 @@ create table if not exists orders (
   created_at timestamptz not null default now()
 );
 create index if not exists orders_store_idx on orders(store_id, created_at desc);
+
+-- ---------------------------------------------------------------------------------
+-- Platform admin (لوحة الأدمن)
+-- ---------------------------------------------------------------------------------
+alter table stores add column if not exists status text not null default 'active';      -- active | suspended
+alter table stores add column if not exists suspended_reason text not null default '';
+alter table stores add column if not exists plan_ends_at timestamptz;                    -- paid plans: paid until
+alter table stores add column if not exists admin_note text not null default '';
+
+create table if not exists admins (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text unique not null,
+  password_hash text not null,
+  last_login_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists subscription_payments (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  plan text not null,
+  months int not null check (months > 0),
+  amount int not null check (amount >= 0),
+  method text not null default 'cash',
+  note text not null default '',
+  admin_id uuid references admins(id) on delete set null,
+  paid_at timestamptz not null default now()
+);
+create index if not exists sub_payments_idx on subscription_payments(paid_at desc);
+
+create table if not exists admin_audit (
+  id bigserial primary key,
+  admin_id uuid references admins(id) on delete set null,
+  action text not null,
+  target_type text not null default '',
+  target_id text not null default '',
+  detail jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists admin_audit_idx on admin_audit(created_at desc);
+
+create table if not exists platform_settings (
+  key text primary key,
+  value jsonb not null
+);
+insert into platform_settings (key, value) values
+  ('signups_open', 'true'),
+  ('trial_days', '14'),
+  ('price_basic', '15000'),
+  ('price_pro', '30000'),
+  ('support_whatsapp', '""'),
+  ('announcement', '{"text":"","active":false}')
+on conflict (key) do nothing;

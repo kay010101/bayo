@@ -1,3 +1,4 @@
+import { storeAccess } from "@/lib/platform";
 import { customAlphabet } from "nanoid";
 import { decryptSecret } from "@/lib/auth";
 import { getStoreBySlug, sql, type OrderItem, type Product } from "@/lib/db";
@@ -22,7 +23,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   const { slug } = await ctx.params;
   const store = await getStoreBySlug(slug);
   if (!store) return bad("المتجر مو موجود", undefined, 404);
-  if (store.plan === "trial" && new Date(store.trial_ends_at).getTime() < Date.now())
+  if (storeAccess(store).state !== "open")
     return bad("المتجر متوقف مؤقتاً. راسله على الواتساب", undefined, 403);
 
   const b = (await req.json().catch(() => ({}))) as Body;

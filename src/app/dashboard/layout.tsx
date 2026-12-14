@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { requireStore } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { getSettings, storeAccess } from "@/lib/platform";
 import { logout } from "../(auth)/actions";
 import { Nav } from "./Nav";
 
@@ -11,7 +12,21 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const { store } = await requireStore();
   const [{ count }] = await sql<{ count: number }[]>`
     select count(*)::int as count from orders where store_id = ${store.id} and status = 'new'`;
-  const daysLeft = Math.max(0, Math.ceil((new Date(store.trial_ends_at).getTime() - Date.now()) / 86400000));
+  const settings = await getSettings();
+  const access = storeAccess(store);
+  const support = settings.support_whatsapp;
+  const renewHref = support
+    ? `https://wa.me/${support}?text=${encodeURIComponent(`هلا بايو، أريد أجدد اشتراك متجري «${store.name}» (${store.slug})`)}`
+    : null;
+  let banner: { tone: "warn" | "bad" | "info"; text: string; cta?: string } | null = null;
+  if (access.state === "suspended")
+    banner = { tone: "bad", text: `متجرك موقوف من إدارة بايو${store.suspended_reason ? `: ${store.suspended_reason}` : "."} الزباين ما يگدرون يطلبون هسه.`, cta: "تواصل ويا الدعم" };
+  else if (access.state === "trial_expired")
+    banner = { tone: "warn", text: "خلصت التجربة المجانية ومتجرك متوقف عن الزباين. اشترك حتى يرجع يشتغل، وبياناتك كلها محفوظة.", cta: "اشترك هسه" };
+  else if (access.state === "plan_expired")
+    banner = { tone: "warn", text: "خلص اشتراكك ومتجرك متوقف عن الزباين. جدّد حتى يرجع يشتغل.", cta: "جدّد الاشتراك" };
+  else if (access.daysLeft != null && access.daysLeft <= 3)
+    banner = { tone: "info", text: access.kind === "trial" ? `باقي ${access.daysLeft} يوم من التجربة. اشترك حتى ما يتوقف متجرك.` : `اشتراكك ينتهي بعد ${access.daysLeft} يوم.`, cta: access.kind === "trial" ? "اشترك" : "جدّد" };
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[250px_1fr]">
@@ -19,9 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <Logo href="/dashboard" />
         <Nav newOrders={count} variant="side" />
         <div className="mt-auto grid gap-3 text-sm">
-          {store.plan === "trial" && (
+          {access.state === "open" && access.daysLeft != null && (
             <p className="text-muted">
-              باقي من التجربة <span className="tag tag-flat text-xs">{daysLeft} يوم</span>
+              {access.kind === "trial" ? "باقي من التجربة" : "باقي من الاشتراك"} <span className="tag tag-flat text-xs">{access.daysLeft} يوم</span>
             </p>
           )}
           <form action={logout}>
@@ -42,6 +57,25 @@ export default async function DashboardLayout({ children }: { children: React.Re
             افتح متجري
           </Link>
         </header>
+        {(banner || (settings.announcement.active && settings.announcement.text)) && (
+          <div className="px-5 md:px-10 pt-5 grid gap-3 max-w-5xl">
+            {banner && (
+              <div role={banner.tone === "info" ? "status" : "alert"} className={`rounded-[20px] p-4 flex flex-wrap items-center gap-3 text-sm ${
+                banner.tone === "bad" ? "bg-[#fbe4e8] text-[#7d1426]" : banner.tone === "warn" ? "bg-[#fff3c4] text-[#5c4300]" : "bg-[#ebe6ff] text-[#2c1499]"}`}>
+                <p className="flex-1 min-w-[14rem]">{banner.text}</p>
+                {renewHref && banner.cta && (
+                  <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-primary">{banner.cta}</a>
+                )}
+              </div>
+            )}
+            {settings.announcement.active && settings.announcement.text && (
+              <p role="status" className="rounded-[20px] bg-ink text-paper p-4 text-sm">
+                <span className="tag text-xs me-2">جديد</span>
+                {settings.announcement.text}
+              </p>
+            )}
+          </div>
+        )}
         <main className="px-5 md:px-10 py-8 max-w-5xl">{children}</main>
       </div>
       <Nav newOrders={count} variant="bottom" />
