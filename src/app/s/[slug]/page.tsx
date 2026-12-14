@@ -41,9 +41,22 @@ export default async function StoreHome({ params, searchParams }: P) {
   const dims = await imageDims(products.map((p) => p.images[0]));
   const boutique = store.theme === "boutique";
   const wa = `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(f(t.waHello, { store: store.name }))}`;
+  // Structured data for search engines (schema.org OnlineStore, a kind of Organization). "<" escaped for the script tag.
+  const base = (process.env.APP_URL ?? "").replace(/\/+$/, "");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "OnlineStore",
+    name: store.name,
+    url: `${base}/s/${slug}`,
+    ...(store.tagline ? { description: store.tagline } : {}),
+    ...(store.logo_image_id ? { logo: `${base}${imgUrl(store.logo_image_id, 320)}` } : {}),
+    ...(store.instagram ? { sameAs: [`https://instagram.com/${store.instagram}`] } : {}),
+    contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: `+${store.whatsapp}`, areaServed: "IQ" },
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4">
+      {!c && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
       <section className={`py-10 md:py-14 ${boutique ? "text-center" : ""}`}>
         <h1 className={`sf-display font-bold leading-tight text-balance ${boutique ? "text-4xl md:text-6xl" : "text-3xl md:text-5xl"}`}>{store.name}</h1>
         {store.tagline && <p className={`sf-muted mt-3 text-lg text-pretty ${boutique ? "mx-auto" : ""} max-w-xl`}>{store.tagline}</p>}

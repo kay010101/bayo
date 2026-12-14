@@ -254,3 +254,4 @@ create table if not exists store_stats (
   carts int not null default 0
 );
 create unique index if not exists store_stats_key on store_stats(store_id, day, coalesce(product_id, '00000000-0000-0000-0000-000000000000'::uuid));
+create index if not exists orders_receipt_idx on orders(receipt_image_id) where receipt_image_id is not null;

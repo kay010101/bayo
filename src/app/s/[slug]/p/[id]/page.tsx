@@ -7,6 +7,8 @@ import { sql, type Product } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
 import { PhotoPlaceholder } from "../../_ui/icons";
 import { imageDims, loadStore, storeI18n } from "../../store";
+import { Beacon } from "../../_ui/Beacon";
+import { TrackOnMount } from "../../_ui/pixel";
 import { Gallery } from "./Gallery";
 import { ProductBuy } from "./ProductBuy";
 
@@ -47,9 +49,33 @@ export default async function ProductPage({ params }: P) {
   const [{ m, locale, dir }, dims] = await Promise.all([storeI18n(store), imageDims(product.images)]);
   const t = m.store.product;
   const off = product.compare_price && product.compare_price > product.price ? Math.round((1 - product.price / product.compare_price) * 100) : 0;
+  // Structured data for search engines (schema.org Product). "<" is escaped so text can't close the script tag.
+  const base = (process.env.APP_URL ?? "").replace(/\/+$/, "");
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    ...(product.description ? { description: product.description.slice(0, 5000) } : {}),
+    ...(product.images.length ? { image: product.images.slice(0, 5).map((img) => `${base}${imgUrl(img, 960)}`) } : {}),
+    ...(product.category ? { category: product.category } : {}),
+    sku: product.id,
+    brand: { "@type": "Brand", name: store.name },
+    offers: {
+      "@type": "Offer",
+      url: `${base}/s/${slug}/p/${product.id}`,
+      price: product.price,
+      priceCurrency: "IQD",
+      availability: product.stock !== null && product.stock <= 0 ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+      itemCondition: "https://schema.org/NewCondition",
+      seller: { "@type": "Organization", name: store.name },
+    },
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
+      <TrackOnMount key={product.id} event="ViewContent" data={{ ids: [product.id], name: product.name, value: product.price }} />
+      <Beacon slug={slug} productId={product.id} />
       <Link href={`/s/${slug}`} className="sf-muted text-sm inline-flex items-center gap-1.5 min-h-11 hover:underline underline-offset-4">
         {/* Points back toward the start edge: right in Arabic/Kurdish, left in English. */}
         <svg viewBox="0 0 24 24" aria-hidden className={`w-4 h-4 ${dir === "rtl" ? "-scale-x-100" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

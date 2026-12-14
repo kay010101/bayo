@@ -7,6 +7,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { useI18n } from "@/i18n/client";
 import { HTML_LANG, LOCALE_NAME, LOCALES, type Locale } from "@/i18n/config";
 import { f } from "@/i18n/format";
+import type { TransferAccount } from "@/lib/db";
 import { saveAppearance, saveDelivery, saveLanguages, savePayments, saveStoreInfo, type ActionState } from "../actions";
 
 function Result({ state }: { state: ActionState }) {
@@ -44,6 +45,9 @@ type StoreView = {
   languages: Locale[];
   defaultLang: Locale;
   allowDark: boolean;
+  /** Bank / wallet transfer. When the page doesn't pass these, the transfer part is hidden and left untouched on save. */
+  transferEnabled?: boolean;
+  transferAccounts?: TransferAccount[];
 };
 
 function Save({ children }: { children: React.ReactNode }) {
@@ -330,8 +334,114 @@ export function PaymentsForm({ s }: { s: StoreView }) {
             </div>
           </div>
         )}
+        {s.transferEnabled !== undefined && <TransferFields enabled={s.transferEnabled} initial={s.transferAccounts ?? []} />}
         <SaveRow label={t.save} state={state} />
       </form>
     </Section>
+  );
+}
+
+const TRANSFER_KINDS: TransferAccount["kind"][] = ["zaincash", "fib", "qi", "asiahawala", "bank"];
+const MAX_TRANSFER_ACCOUNTS = 5;
+type AccountRow = TransferAccount & { key: number };
+
+/** "Transfer" toggle + up to 5 accounts (kind, holder's name, number/IBAN). Sent as parallel t_kind / t_name / t_number fields. */
+function TransferFields({ enabled, initial }: { enabled: boolean; initial: TransferAccount[] }) {
+  const { m } = useI18n();
+  const t = m.merchant.transfer;
+  const [on, setOn] = useState(enabled);
+  const [nextKey, setNextKey] = useState(initial.length + 1);
+  const [rows, setRows] = useState<AccountRow[]>(() =>
+    initial.length ? initial.map((a, i) => ({ ...a, key: i })) : [{ kind: "zaincash", name: "", number: "", key: 0 }],
+  );
+  const update = (key: number, patch: Partial<TransferAccount>) =>
+    setRows((cur) => cur.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  const add = () => {
+    if (rows.length >= MAX_TRANSFER_ACCOUNTS) return;
+    setRows((cur) => [...cur, { kind: "zaincash", name: "", number: "", key: nextKey }]);
+    setNextKey((k) => k + 1);
+  };
+
+  return (
+    <>
+      <input type="hidden" name="transfer_form" value="1" />
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input type="checkbox" name="transfer_enabled" checked={on} onChange={(e) => setOn(e.target.checked)} className="w-5 h-5 mt-1 accent-bayo" />
+        <span>
+          <span className="font-semibold">{t.toggle}</span>
+          <span className="block text-sm text-muted">{t.toggleHelp}</span>
+        </span>
+      </label>
+      {/* Accounts stay in the form (and are saved) even while the toggle is off, so turning it back on keeps them. */}
+      <fieldset className={`grid gap-4 rounded-[18px] bg-paper p-4 sm:p-5 ${on ? "" : "hidden"}`}>
+        <legend className="sr-only">{t.accounts}</legend>
+        <div>
+          <p className="font-medium">{t.accounts}</p>
+          <p className="text-sm text-muted">{t.accountsHelp}</p>
+        </div>
+        {rows.map((r, i) => {
+          const n = String(i + 1);
+          return (
+            <div key={r.key} className="grid gap-3 rounded-[14px] bg-surface ring-1 ring-line p-3 sm:p-4" role="group" aria-label={f(t.account, { n })}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-sm font-semibold">{f(t.account, { n })}</span>
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 text-bad"
+                    aria-label={f(t.removeAria, { n })}
+                    onClick={() => setRows((cur) => cur.filter((x) => x.key !== r.key))}
+                  >
+                    {t.remove}
+                  </button>
+                )}
+              </div>
+              <div className="grid sm:grid-cols-[minmax(0,10rem)_1fr_1fr] gap-3 items-start">
+                <label className="field">
+                  <span>{t.kind}</span>
+                  <select name="t_kind" value={r.kind} onChange={(e) => update(r.key, { kind: e.target.value as TransferAccount["kind"] })} className="input">
+                    {TRANSFER_KINDS.map((k) => (
+                      <option key={k} value={k}>{t.kinds[k]}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>{t.name}</span>
+                  <input
+                    name="t_name"
+                    className="input"
+                    maxLength={60}
+                    autoComplete="off"
+                    placeholder={t.namePlaceholder}
+                    value={r.name}
+                    onChange={(e) => update(r.key, { name: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  <span>{t.number}</span>
+                  <input
+                    name="t_number"
+                    className="input rtl:text-right"
+                    dir="ltr"
+                    maxLength={60}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder={t.numberPlaceholder}
+                    value={r.number}
+                    onChange={(e) => update(r.key, { number: e.target.value })}
+                  />
+                </label>
+              </div>
+            </div>
+          );
+        })}
+        {rows.length < MAX_TRANSFER_ACCOUNTS && (
+          <button type="button" className="btn btn-sm btn-quiet justify-self-start max-sm:w-full min-h-11" onClick={add}>
+            + {t.add}
+          </button>
+        )}
+      </fieldset>
+    </>
   );
 }

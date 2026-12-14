@@ -7,6 +7,7 @@ import { displayPhone } from "@/lib/iraq";
 import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { blockOrderPhone, markFake, setStatus, unflagOrder } from "./actions";
+import { TransferReceipt, transferStatus } from "./TransferReceipt";
 import { filterQuery, parseFilter, RANGES, STATUSES } from "./filters";
 import { findOrders } from "./query";
 import { SelectBox, SelectionBar, SelectionProvider, SelectionTools } from "./Selection";
@@ -194,7 +195,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                     {o.landmark && (
                       <div className="flex gap-2"><dt className="text-muted shrink-0">{tt.landmark}</dt><dd dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{o.landmark}</dd></div>
                     )}
-                    <div className="flex gap-2"><dt className="text-muted shrink-0">{t.payment}</dt><dd className="min-w-0">{o.payment_method === "wayl" ? f(t.paymentOnline, { status: m.common.paymentStatus[o.payment_status] ?? o.payment_status }) : t.paymentCod}</dd></div>
+                    <div className="flex gap-2"><dt className="text-muted shrink-0">{t.payment}</dt><dd className="min-w-0">{o.payment_method === "wayl" ? f(t.paymentOnline, { status: m.common.paymentStatus[o.payment_status] ?? o.payment_status }) : o.payment_method === "transfer" ? f(m.merchant.transfer.payment, { status: transferStatus(o, m) }) : t.paymentCod}</dd></div>
                     <div className="flex gap-2"><dt className="text-muted shrink-0">{t.delivery}</dt><dd className="min-w-0">{money(o.delivery_fee, locale)}</dd></div>
                     {o.discount > 0 && (
                       <div className="flex gap-2">
@@ -215,6 +216,8 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                     )}
                     {o.note && <div className="flex gap-2 sm:col-span-2"><dt className="text-muted shrink-0">{t.note}</dt><dd dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{o.note}</dd></div>}
                   </dl>
+
+                  {o.payment_method === "transfer" && <TransferReceipt o={o} />}
 
                   {/* Phones: messaging the customer is the main action, full width on top; the status picker fills the row under it.
                       From sm: status on the start side, WhatsApp on the end side. */}

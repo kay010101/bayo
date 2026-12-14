@@ -9,6 +9,8 @@ import { messagesFor, type Messages } from "@/i18n/messages";
 import { imgUrl } from "@/lib/img";
 import { storeAccess } from "@/lib/platform";
 import { CartLink } from "./CartLink";
+import { Beacon } from "./_ui/Beacon";
+import { Pixels } from "./_ui/Pixels";
 import { loadStore, storeI18n, storeLanguages } from "./store";
 
 type P = { params: Promise<{ slug: string }> };
@@ -93,9 +95,12 @@ export default async function StoreLayout({ children, params }: P & { children: 
               <LangSwitcher options={storeLanguages(store)} className="max-sm:[&_select]:w-28" />
               {store.allow_dark && <ModeToggle />}
               {!paused && <CartLink slug={slug} />}
+              {!paused && <Beacon slug={slug} />}
             </div>
           </div>
         </header>
+        {/* Before <main>, so the pixel snippets run before the page's own events (those wait otherwise). */}
+        {!paused && <Pixels meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />}
 
         <main className="flex-1">
           {paused ? (

@@ -4,6 +4,7 @@ import { Logo } from "@/components/Logo";
 import { Preferences } from "@/components/Preferences";
 import { Reveal } from "@/components/landing/Reveal";
 import { wall, type WallItem } from "@/components/landing/data";
+import { WhatsNew } from "@/components/landing/WhatsNew";
 import { getSettings } from "@/lib/platform";
 import { getSession } from "@/lib/auth";
 import { getI18n } from "@/i18n/server";
@@ -88,6 +89,7 @@ export default async function Home() {
   const cols = [0, 1, 2, 3, 4].map((c) => wall.filter((_, i) => i % 5 === c).concat(wall.filter((_, i) => (i + 2) % 5 === c)));
   const sections = [
     ["#bakam", l.nav.why],
+    ["#new", l.nav.whatsNew],
     ["#themes", l.nav.themes],
     ["#pricing", l.nav.pricing],
   ] as const;
@@ -338,6 +340,10 @@ export default async function Home() {
                     ))}
                   </span>
                 </div>
+                <div className="flex items-center gap-3 rounded-[18px] ring-1 ring-line bg-paper/60 p-4">
+                  <span className="w-5 h-5 rounded-full ring-2 ring-line bg-surface" />
+                  <span className="font-semibold">{l.features.pay.transfer}</span>
+                </div>
               </div>
             </article>
 
@@ -407,6 +413,9 @@ export default async function Home() {
             ))}
           </div>
         </section>
+
+        {/* ============ What's new: features added since launch ============ */}
+        <WhatsNew l={l} common={m.common} locale={locale} />
 
         {/* ============ Themes ============ */}
         <section id="themes" className="py-24 bg-surface scroll-mt-24">

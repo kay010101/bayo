@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { f, money, num } from "@/i18n/format";
 import { MAX_QTY, useCart } from "@/lib/cart";
 import type { ProductOption } from "@/lib/db";
+import { track } from "../../_ui/pixel";
 
 type Props = {
   slug: string;
@@ -64,6 +65,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
       return false;
     }
     add({ productId: product.id, name: product.name, price: product.price, image: product.image, choices }, qty);
+    track("AddToCart", { name: product.name, items: [{ id: product.id, qty, price: product.price }], value: product.price * qty });
     return true;
   }
 

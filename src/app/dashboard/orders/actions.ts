@@ -101,3 +101,18 @@ export async function unblockPhone(form: FormData) {
   await sql`delete from blocked_phones where store_id = ${store.id} and phone = ${phone}`;
   refresh();
 }
+
+/**
+ * Transfer orders: "تأكيد الاستلام" (paid), "رفض" (failed; the order itself stays as it is) or back to pending.
+ * Only for this store's orders paid by transfer; the receipt stays attached so the decision can be checked later.
+ */
+export async function setTransferPayment(form: FormData) {
+  const { store } = await requireStore();
+  const id = String(form.get("id") ?? "");
+  const to = String(form.get("to") ?? "");
+  if (!isUuid(id) || !(to === "paid" || to === "failed" || to === "pending")) return;
+  await sql`
+    update orders set payment_status = ${to}
+    where id = ${id} and store_id = ${store.id} and payment_method = 'transfer' and payment_status <> ${to}`;
+  refresh();
+}

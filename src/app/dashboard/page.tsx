@@ -1,30 +1,80 @@
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
-import { f, money, num } from "@/i18n/format";
+import { INTL_LOCALE } from "@/i18n/config";
+import { dateFmt, f, money, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql, type Order } from "@/lib/db";
+import { imgUrl } from "@/lib/img";
+import { DayBars, type DayPoint } from "./analytics/_ui/DayBars";
 
-export default async function Overview({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+const PERIODS = [7, 30] as const;
+type Period = (typeof PERIODS)[number];
+
+const pill = (on: boolean) =>
+  `shrink-0 rounded-full px-4 h-11 md:h-10 grid place-items-center text-sm font-medium whitespace-nowrap ${
+    on ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white" : "bg-surface ring-1 ring-line hover:bg-chip"
+  }`;
+
+export default async function Overview({ searchParams }: { searchParams: Promise<{ welcome?: string; period?: string }> }) {
   const { store } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.home;
-  const { welcome } = await searchParams;
+  const a = m.dashboard.analytics;
+  const { welcome, period: rawPeriod } = await searchParams;
+  const period: Period = rawPeriod === "7" ? 7 : 30;
   const base = process.env.APP_URL ?? "";
   const link = `${base}/s/${store.slug}`;
   const plural = (forms: { one: string; other: string }, n: number) => f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+  const sid = store.id;
 
-  const [{ products }] = await sql<{ products: number }[]>`
-    select count(*)::int as products from products where store_id = ${store.id}`;
-  const [stats] = await sql<{ orders: number; sales: number; fresh: number }[]>`
-    select count(*)::int as orders,
-           coalesce(sum(total) filter (where status <> 'cancelled'), 0)::int as sales,
-           count(*) filter (where status = 'new')::int as fresh
-    from orders where store_id = ${store.id} and created_at >= date_trunc('month', now())`;
-  const recent = await sql<Order[]>`
-    select * from orders where store_id = ${store.id} order by created_at desc limit 5`;
-  const [{ any_order }] = await sql<{ any_order: boolean }[]>`
-    select exists(select 1 from orders where store_id = ${store.id}) as any_order`;
+  // Every figure below uses Baghdad calendar days: "last 7 days" = today and the 6 days before it.
+  const [{ start }] = await sql<{ start: string }[]>`
+    select to_char((now() at time zone 'Asia/Baghdad')::date - ${period - 1}::int, 'YYYY-MM-DD') as start`;
+
+  const [[{ products }], [{ any_order }], recent, days, topProducts, places] = await Promise.all([
+    sql<{ products: number }[]>`select count(*)::int as products from products where store_id = ${sid}`,
+    sql<{ any_order: boolean }[]>`select exists(select 1 from orders where store_id = ${sid}) as any_order`,
+    sql<Order[]>`select * from orders where store_id = ${sid} order by created_at desc limit 5`,
+    sql<{ day: string; orders: number; revenue: number; visits: number }[]>`
+      with d as (
+        select generate_series(${start}::date, (now() at time zone 'Asia/Baghdad')::date, interval '1 day')::date as day
+      ), o as (
+        select (created_at at time zone 'Asia/Baghdad')::date as day, count(*)::int as orders, sum(total)::float8 as revenue
+        from orders
+        where store_id = ${sid} and status <> 'cancelled' and created_at >= (${start}::date::timestamp at time zone 'Asia/Baghdad')
+        group by 1
+      ), v as (
+        select day, sum(views)::int as visits from store_stats
+        where store_id = ${sid} and product_id is null and day >= ${start}::date
+        group by 1
+      )
+      select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(o.orders, 0)::int as orders,
+             coalesce(o.revenue, 0)::float8 as revenue, coalesce(v.visits, 0)::int as visits
+      from d left join o using (day) left join v using (day)
+      order by d.day`,
+    sql<{ pid: string; name: string; units: number; image: string | null; views: number }[]>`
+      with it as (
+        select i->>'productId' as pid, i->>'name' as name,
+               case when (i->>'qty') ~ '^[0-9]{1,4}$' then (i->>'qty')::int else 0 end as qty
+        from orders o cross join lateral jsonb_array_elements(o.items) i
+        where o.store_id = ${sid} and o.status <> 'cancelled'
+          and o.created_at >= (${start}::date::timestamp at time zone 'Asia/Baghdad')
+      ), top as (
+        select pid, max(name) as name, sum(qty)::int as units from it group by pid
+        order by units desc, name limit 5
+      )
+      select top.pid, coalesce(p.name, top.name) as name, top.units, p.images[1]::text as image,
+             coalesce((select sum(s.views) from store_stats s
+                       where s.store_id = ${sid} and s.product_id = p.id and s.day >= ${start}::date), 0)::int as views
+      from top left join products p on p.store_id = ${sid} and p.id::text = top.pid
+      order by top.units desc, name`,
+    sql<{ governorate: string; orders: number }[]>`
+      select governorate, count(*)::int as orders from orders
+      where store_id = ${sid} and status <> 'cancelled'
+        and created_at >= (${start}::date::timestamp at time zone 'Asia/Baghdad')
+      group by 1 order by 2 desc, 1 limit 5`,
+  ]);
 
   const steps = [
     { key: "product", done: products > 0, ...t.setup.product, href: "/dashboard/products/new" },
@@ -33,11 +83,53 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   ];
   const doneCount = steps.filter((s) => s.done).length;
 
+  // ---- period figures
+  const visits = days.reduce((s, d) => s + d.visits, 0);
+  const orders = days.reduce((s, d) => s + d.orders, 0);
+  const revenue = days.reduce((s, d) => s + d.revenue, 0);
+  const aov = orders > 0 ? revenue / orders : 0;
+  const pct = new Intl.NumberFormat(INTL_LOCALE[locale], { style: "percent", maximumFractionDigits: 1 });
+  const conversion = visits > 0 ? pct.format(orders / visits) : "—";
+
+  const axisFmt = dateFmt(locale, { day: "numeric", month: "numeric" });
+  const fullFmt = dateFmt(locale, { weekday: "long", day: "numeric", month: "long" });
+  const asDate = (day: string) => new Date(`${day}T12:00:00+03:00`);
+  const n = days.length;
+  // 7 days: every day labelled. 30 days: every 7th, counted back from today so today is always labelled.
+  const showAxis = (i: number) => n <= 7 || (n - 1 - i) % 7 === 0;
+  const series = (pick: (d: (typeof days)[number]) => number, forms: { one: string; other: string }): DayPoint[] =>
+    days.map((d, i) => ({
+      key: d.day,
+      axis: showAxis(i) ? axisFmt.format(asDate(d.day)) : "",
+      date: fullFmt.format(asDate(d.day)),
+      value: pick(d),
+      text: plural(forms, pick(d)),
+    }));
+
+  const nothingYet = visits === 0 && orders === 0;
+  const placeMax = Math.max(1, ...places.map((p) => p.orders));
+
+  const tiles = [
+    { key: "visits", label: a.tiles.visits, value: num(visits, locale), cls: "col-span-2" },
+    { key: "orders", label: a.tiles.orders, value: num(orders, locale), cls: "col-span-2" },
+    {
+      key: "conversion",
+      label: a.tiles.conversion,
+      value: conversion,
+      hint: visits > 0 ? f(a.tiles.conversionHint, { orders: num(orders, locale), visits: num(visits, locale) }) : undefined,
+      cls: "col-span-2",
+    },
+    { key: "revenue", label: a.tiles.revenue, value: money(revenue, locale), cls: "col-span-3", money: true },
+    { key: "aov", label: a.tiles.aov, value: orders > 0 ? money(aov, locale) : "—", cls: "col-span-3", money: true },
+  ];
+
+  const hint = (text: string) => <p className="text-sm text-muted leading-relaxed">{text}</p>;
+
   return (
     <div className="grid gap-8">
       <div>
         <h1 className="text-3xl font-bold">{f(welcome ? t.welcomeTitle : t.helloTitle, { name: store.name })}</h1>
-        <p className="mt-1 text-muted">{welcome ? t.welcomeSub : t.helloSub}</p>
+        <p className="mt-1 text-muted">{welcome ? t.welcomeSub : a.sub}</p>
       </div>
 
       {/* Store link: the thing they came for */}
@@ -103,18 +195,174 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {/* Phones: the two counts side by side, sales (the long money figure) across the full width under them. */}
-      <section aria-label={t.stats.label} className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        {[
-          { label: t.stats.fresh, value: num(stats.fresh, locale), wide: false },
-          { label: t.stats.orders, value: num(stats.orders, locale), wide: false },
-          { label: t.stats.sales, value: money(stats.sales, locale), wide: true },
-        ].map((s) => (
-          <div key={s.label} className={`panel p-4 md:p-5 min-w-0 ${s.wide ? "col-span-2 md:col-span-1" : ""}`}>
-            <div className="text-sm text-muted leading-snug">{s.label}</div>
-            <div className="display mt-1 text-2xl md:text-3xl font-bold [overflow-wrap:anywhere]">{s.value}</div>
+      {/* ---- Analytics: one period switch scopes every figure under it. */}
+      <section aria-labelledby="perf" className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="perf" className="text-xl font-semibold">
+            {a.title}
+          </h2>
+          <nav aria-label={a.periodLabel} className="flex gap-2">
+            {PERIODS.map((p) => (
+              <Link
+                key={p}
+                href={`/dashboard?period=${p}`}
+                scroll={false}
+                replace
+                aria-current={period === p ? "page" : undefined}
+                className={pill(period === p)}
+              >
+                {p === 7 ? a.periods.d7 : a.periods.d30}
+              </Link>
+            ))}
+          </nav>
+        </div>
+
+        {/* Phones: three short counts in a row, the two money figures under them. */}
+        <div aria-label={a.tiles.label} role="group" className="grid grid-cols-6 lg:grid-cols-5 gap-3">
+          {tiles.map((s) => (
+            <div key={s.key} className={`panel p-4 md:p-5 min-w-0 ${s.cls} lg:col-span-1`}>
+              <div className="text-sm text-muted leading-snug">{s.label}</div>
+              <div
+                className={`display mt-1 font-bold [overflow-wrap:anywhere] ${
+                  s.money ? "text-xl md:text-2xl" : "text-2xl md:text-3xl"
+                }`}
+              >
+                {s.value}
+              </div>
+              {s.hint && <div className="mt-1 text-xs text-muted leading-snug">{s.hint}</div>}
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-muted">{a.note}</p>
+
+        {nothingYet ? (
+          <div className="panel px-6 py-10 md:p-12 text-center">
+            <span aria-hidden className="mx-auto w-14 h-14 rounded-full bg-chip text-bayo grid place-items-center">
+              <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+                <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+              </svg>
+            </span>
+            <h3 className="mt-4 text-lg font-semibold">{a.empty.title}</h3>
+            <p className="mt-1 text-muted leading-relaxed max-w-md mx-auto">{a.empty.body}</p>
+            <div className="mt-5 flex justify-center">
+              <CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-primary min-h-11" />
+            </div>
           </div>
-        ))}
+        ) : (
+          <>
+            {/* Two measures of different size: two charts, never one with two axes. */}
+            <div className="grid gap-4 lg:grid-cols-5">
+              <div className="panel p-5 md:p-6 lg:col-span-3 min-w-0">
+                {orders > 0 ? (
+                  <DayBars
+                    title={a.charts.orders}
+                    data={series((d) => d.orders, a.charts.ordersN)}
+                    tableLabel={a.charts.table}
+                    dayHead={a.charts.day}
+                    valueHead={a.charts.value}
+                  />
+                ) : (
+                  <>
+                    <h3 className="font-semibold">{a.charts.orders}</h3>
+                    <div className="mt-2">{hint(a.empty.noOrders)}</div>
+                  </>
+                )}
+              </div>
+              <div className="panel p-5 md:p-6 lg:col-span-2 min-w-0">
+                {visits > 0 ? (
+                  <DayBars
+                    title={a.charts.visits}
+                    size="sm"
+                    data={series((d) => d.visits, a.charts.visitsN)}
+                    tableLabel={a.charts.table}
+                    dayHead={a.charts.day}
+                    valueHead={a.charts.value}
+                  />
+                ) : (
+                  <>
+                    <h3 className="font-semibold">{a.charts.visits}</h3>
+                    <div className="mt-2">{hint(a.empty.noVisits)}</div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-5">
+              {/* Top products: a ranked list with units and views (numbers in columns, so tabular). */}
+              <div className="panel p-5 md:p-6 lg:col-span-3 min-w-0">
+                <h3 className="font-semibold">{a.products.title}</h3>
+                {topProducts.length === 0 ? (
+                  <div className="mt-2">{hint(a.empty.noProducts)}</div>
+                ) : (
+                  <table className="mt-3 w-full text-sm">
+                    <thead className="text-muted">
+                      <tr>
+                        <th scope="col" className="pb-2 text-start font-normal">{a.products.name}</th>
+                        <th scope="col" className="pb-2 ps-3 text-end font-normal">{a.products.units}</th>
+                        <th scope="col" className="pb-2 ps-3 text-end font-normal">{a.products.views}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line">
+                      {topProducts.map((p) => {
+                        const src = imgUrl(p.image, 160);
+                        return (
+                          <tr key={p.pid}>
+                            <td className="py-2.5">
+                              <div className="flex items-center gap-3 min-w-0">
+                                {src ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={src} alt="" width={40} height={40} loading="lazy" className="w-10 h-10 shrink-0 rounded-lg object-cover bg-chip" />
+                                ) : (
+                                  <span aria-hidden className="w-10 h-10 shrink-0 rounded-lg bg-chip" />
+                                )}
+                                <span className="font-medium line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span>
+                              </div>
+                            </td>
+                            <td className="py-2.5 ps-3 text-end tabular-nums font-semibold">{num(p.units, locale)}</td>
+                            <td className="py-2.5 ps-3 text-end tabular-nums text-muted">{num(p.views, locale)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+
+              {/* Governorates: thin bars, every value labelled at the tip, so no hover is needed. */}
+              <div className="panel p-5 md:p-6 lg:col-span-2 min-w-0">
+                <h3 className="font-semibold">{a.places.title}</h3>
+                {places.length === 0 ? (
+                  <div className="mt-2">{hint(a.empty.noPlaces)}</div>
+                ) : (
+                  <ul className="mt-4 grid gap-3.5">
+                    {places.map((p) => {
+                      const name = (m.common.governorates as Record<string, string>)[p.governorate] ?? p.governorate;
+                      return (
+                        <li key={p.governorate} className="min-w-0">
+                          <div className="text-sm">{name}</div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div
+                                aria-hidden
+                                className="h-2.5 rounded-e-[4px] bg-bayo"
+                                style={{ width: `max(${(p.orders / placeMax) * 100}%, 3px)` }}
+                              />
+                            </div>
+                            <span className="shrink-0 min-w-8 text-end text-sm tabular-nums font-semibold">
+                              <span aria-hidden>{num(p.orders, locale)}</span>
+                              <span className="sr-only">{plural(a.charts.ordersN, p.orders)}</span>
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       <section>

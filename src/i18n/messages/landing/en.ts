@@ -9,6 +9,7 @@ const en: typeof ar = {
   nav: {
     label: "Sections",
     why: "Why Bayo",
+    whatsNew: "What's new",
     themes: "Themes",
     pricing: "Pricing",
     demo: "Demo store",
@@ -82,10 +83,11 @@ const en: typeof ar = {
     titleB: "in one place.",
     pay: {
       title: "Cash or online, in the same store",
-      body: "Cash on delivery works from day one. If you have a Wayl account, customers can pay with Qi Card or FIB and the money goes straight to your account.",
+      body: "Cash on delivery works from day one. If you have a Wayl account, customers can pay with Qi Card or FIB. Or let them transfer to your account and upload the receipt.",
       cod: "Cash on delivery",
       online: "Online payment",
       methods: ["Qi Card", "FIB", "Card"],
+      transfer: "Transfer with a receipt photo",
     },
     delivery: {
       title: "Delivery fees per governorate",
@@ -100,6 +102,60 @@ const en: typeof ar = {
     sizes: { title: "Sizes and colours", body: "Customers choose before they order." },
     discounts: { title: "Clear discounts", body: "The old price shows struck through.", off: "{pct}% off" },
     mobile: { title: "All from your phone", body: "Snap a product and upload it. We shrink the photo for you." },
+  },
+  whatsNew: {
+    badge: "New in Bayo",
+    titleA: "Your store now",
+    titleB: "does a lot more.",
+    lead: "All of this is live today. Switch it on from your dashboard.",
+    langs: {
+      title: "Four languages, Kurdish included",
+      body: "Your store and dashboard in Arabic, Sorani and Badini Kurdish, and English. Customers pick their language in one tap.",
+    },
+    dark: {
+      title: "Dark mode",
+      body: "Your store follows the customer's phone: light by day, dark at night. Turn it off if it doesn't suit your brand.",
+      light: "Light",
+      dark: "Dark",
+    },
+    coupons: {
+      title: "Discount coupons",
+      body: "Create a code like EID20, then set the percent or amount, the last day and how many times it can be used.",
+      code: "EID20",
+      off: "{pct}% off",
+    },
+    tracking: {
+      title: "Customers track their order",
+      body: "A page where customers see where their order is, instead of asking you in DMs.",
+    },
+    telegram: {
+      title: "A Telegram alert for every order",
+      body: "Connect your account once and every new order pings your phone.",
+      bot: "Bayo bot",
+      sample: "New order 🛍️ {total}",
+    },
+    labels: {
+      title: "Delivery labels and Excel export",
+      body: "Print labels for your courier in one go, or download your orders as a file that opens in Excel.",
+      label: "Delivery label",
+      excel: "Excel",
+    },
+    stock: {
+      title: "Stock that never oversells",
+      body: "Enter how many you have and every order counts down. When it hits zero, the product stops taking orders on its own.",
+      left: "{n} left",
+      soldOut: "Sold out",
+    },
+    transfer: {
+      title: "Transfers with a receipt photo",
+      body: "Customers send money to your ZainCash, FIB or Qi account and upload the receipt with their order. The money comes straight to you.",
+      methods: ["ZainCash", "FIB", "Qi"],
+      receipt: "Receipt photo",
+    },
+    pixels: {
+      title: "Meta and TikTok pixels",
+      body: "Add your pixel ID in settings to measure your ads on Facebook, Instagram and TikTok.",
+    },
   },
   themes: {
     titleA: "Your store",
@@ -152,7 +208,15 @@ const en: typeof ar = {
       },
       {
         q: "Where does my customers' money go?",
-        a: "With cash on delivery, you or your delivery company collect it. With online payment it goes straight to your own Wayl account. Bayo never holds your money.",
+        a: "With cash on delivery, you or your delivery company collect it. With a transfer, the customer sends it to your ZainCash, FIB or Qi account and uploads the receipt. With online payment it goes to your own Wayl account. Either way, Bayo never holds your money.",
+      },
+      {
+        q: "Can my store be in Kurdish?",
+        a: "Yes. In settings you choose your store's languages: Arabic, Sorani Kurdish, Badini Kurdish and English. Customers switch between them in one tap.",
+      },
+      {
+        q: "How do I know when an order comes in?",
+        a: "The order arrives ready on your WhatsApp and shows up in your dashboard. Connect Telegram and you get an alert for every new order too.",
       },
       {
         q: "What happens when the trial ends?",

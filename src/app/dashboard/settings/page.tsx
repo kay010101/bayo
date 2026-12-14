@@ -9,6 +9,7 @@ import { storeAccess } from "@/lib/platform";
 import { logout } from "../../(auth)/actions";
 import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
 import { TelegramForm } from "./TelegramForm";
+import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,6 +29,8 @@ export default async function Settings() {
   );
   const languages = (store.languages ?? []).filter(isLocale);
   const s = {
+    transferEnabled: store.transfer_enabled,
+    transferAccounts: store.transfer_accounts,
     name: store.name,
     tagline: store.tagline,
     whatsapp: displayPhone(store.whatsapp),
@@ -54,6 +57,7 @@ export default async function Settings() {
       <DeliveryForm zones={zones} />
       <PaymentsForm s={s} />
       <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
+      <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
 
       {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
       <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">

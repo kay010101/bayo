@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { encryptSecret, requireStore } from "@/lib/auth";
-import { INT_MAX, isUuid, sql, type ProductOption } from "@/lib/db";
+import { INT_MAX, isUuid, sql, type ProductOption, type TransferAccount } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
 import { f, latinDigits, num } from "@/i18n/format";
@@ -224,6 +224,37 @@ export async function saveDelivery(_: ActionState, form: FormData): Promise<Acti
   return { ok: m.merchant.saved.delivery };
 }
 
+const TRANSFER_KINDS: readonly TransferAccount["kind"][] = ["zaincash", "fib", "qi", "asiahawala", "bank"];
+const MAX_TRANSFER_ACCOUNTS = 5;
+
+/**
+ * Transfer accounts from the payments form (parallel t_kind / t_name / t_number fields, in order).
+ * Fully blank rows are skipped; a half-filled row is an error naming its number.
+ * Numbers: Arabic/Kurdish digits → Latin, spaces and dashes dropped, then 4–34 Latin letters/digits (phone, card or IBAN).
+ */
+function parseTransferAccounts(
+  form: FormData,
+  e: { kind: string; name: string; number: string },
+): { accounts: TransferAccount[] } | { error: string; field: string } {
+  const kinds = form.getAll("t_kind").map(String);
+  const names = form.getAll("t_name");
+  const numbers = form.getAll("t_number");
+  const accounts: TransferAccount[] = [];
+  const rows = Math.min(Math.max(kinds.length, names.length, numbers.length), MAX_TRANSFER_ACCOUNTS);
+  for (let i = 0; i < rows; i++) {
+    const n = String(i + 1);
+    const name = text(names[i] ?? null, 60);
+    const number = latinDigits(text(numbers[i] ?? null, 60)).replace(/[\s\-‐-―_.]/g, "").toUpperCase();
+    if (!name && !number) continue;
+    const kind = TRANSFER_KINDS.find((k) => k === kinds[i]);
+    if (!kind) return { error: f(e.kind, { n }), field: "t_kind" };
+    if (name.length < 2) return { error: f(e.name, { n }), field: "t_name" };
+    if (!/^[A-Z0-9]{4,34}$/.test(number)) return { error: f(e.number, { n }), field: "t_number" };
+    accounts.push({ kind, name, number });
+  }
+  return { accounts };
+}
+
 export async function savePayments(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireStore();
   const { m } = await getI18n();
@@ -231,10 +262,24 @@ export async function savePayments(_: ActionState, form: FormData): Promise<Acti
   const wayl = form.get("wayl_enabled") === "on";
   const env = form.get("wayl_env") === "live" ? "live" : "test";
   const token = text(form.get("wayl_token"), 512);
-  if (!cod && !wayl) return { error: m.merchant.errors.paymentMethod };
+  // The transfer part is only touched when the form carries it (marker field), so an older form can't wipe the accounts.
+  const hasTransfer = form.get("transfer_form") === "1";
+  let transfer = store.transfer_enabled;
+  let accounts = store.transfer_accounts ?? [];
+  if (hasTransfer) {
+    const parsed = parseTransferAccounts(form, m.merchant.transfer.errors);
+    transfer = form.get("transfer_enabled") === "on";
+    // While transfers are off the account rows are hidden: a half-filled row there keeps the saved list instead of an error.
+    if ("error" in parsed) {
+      if (transfer) return parsed;
+    } else accounts = parsed.accounts;
+    if (transfer && !accounts.length) return { error: m.merchant.transfer.errors.none, field: "t_name" };
+  }
+  if (!cod && !wayl && !transfer) return { error: m.merchant.errors.paymentMethod };
   if (wayl && !token && !store.wayl_token_enc) return { error: m.merchant.errors.waylToken, field: "wayl_token" };
   const enc = token ? encryptSecret(token) : store.wayl_token_enc;
-  await sql`update stores set cod_enabled = ${cod}, wayl_enabled = ${wayl}, wayl_env = ${env}, wayl_token_enc = ${enc}
+  await sql`update stores set cod_enabled = ${cod}, wayl_enabled = ${wayl}, wayl_env = ${env}, wayl_token_enc = ${enc},
+    transfer_enabled = ${transfer}, transfer_accounts = ${sql.json(accounts)}
     where id = ${store.id}`;
   revalidatePath("/dashboard/settings");
   revalidatePath(`/s/${store.slug}`, "layout");

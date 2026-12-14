@@ -82,7 +82,8 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   }
 
   await createSession({ uid: ids.userId, sid: ids.storeId });
-  redirect("/dashboard?welcome=1");
+  // First run: a short, skippable setup (look, first product, share). /dashboard never forces it.
+  redirect("/dashboard/welcome");
 }
 
 export async function login(_: FormState, form: FormData): Promise<FormState> {

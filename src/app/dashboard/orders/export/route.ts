@@ -51,7 +51,9 @@ export async function GET(req: NextRequest) {
       })
       .join(" | ");
     const payment =
-      r.payment_method === "wayl" ? f(o.paymentOnline, { status: m.common.paymentStatus[r.payment_status] ?? r.payment_status }) : o.paymentCod;
+      r.payment_method === "cod"
+        ? o.paymentCod
+        : `${r.payment_method === "transfer" ? m.merchant.transfer.telegramPayment : f(o.paymentOnline, { status: "" }).replace(/[،,]\s*$/, "")} - ${m.common.paymentStatus[r.payment_status] ?? r.payment_status}`;
     lines.push(
       [
         r.ref,

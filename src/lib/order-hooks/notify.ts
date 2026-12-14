@@ -40,7 +40,7 @@ export function orderAlertText(store: Pick<Store, "name" | "default_lang">, orde
   if (items.length > MAX_LINES) lines.push(`• ${esc(f(t.more, { n: num(items.length - MAX_LINES, locale) }))}`);
 
   const gov = m.common.governorates[order.governorate] ?? order.governorate;
-  const pay = order.payment_method === "wayl" ? t.paymentWayl : t.paymentCod;
+  const pay = order.payment_method === "wayl" ? t.paymentWayl : order.payment_method === "transfer" ? m.merchant.transfer.telegramPayment : t.paymentCod;
 
   const base = (process.env.APP_URL ?? "").replace(/\/+$/, "");
   const url = `${base}/dashboard/orders#${encodeURIComponent(order.ref)}`;

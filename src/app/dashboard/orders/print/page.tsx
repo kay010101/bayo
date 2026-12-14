@@ -100,7 +100,7 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
             {chunk(orders, 4).map((sheet, si) => (
               <div key={si} className="bayo-sheet grid gap-4 sm:grid-cols-2">
                 {sheet.map((o) => {
-                  const paid = o.payment_method === "wayl" && o.payment_status === "paid";
+                  const paid = o.payment_method !== "cod" && o.payment_status === "paid";
                   const shown = o.items.length > MAX_LINES ? o.items.slice(0, MAX_LINES - 1) : o.items;
                   const hidden = o.items.length - shown.length;
                   return (

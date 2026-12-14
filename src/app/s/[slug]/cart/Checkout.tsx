@@ -9,9 +9,19 @@ import { useCart, type CartLine } from "@/lib/cart";
 import { imgUrl } from "@/lib/img";
 import { normalizeIraqiPhone } from "@/lib/iraq";
 import { rememberPlaced } from "../_ui/orderMemory";
+import { TrackOnMount } from "../_ui/pixel";
 
 type Zone = { governorate: string; fee: number };
-type Props = { slug: string; zones: Zone[]; cod: boolean; online: boolean; /** The store has a coupon that works now. */ coupons?: boolean };
+type Props = {
+  slug: string;
+  zones: Zone[];
+  cod: boolean;
+  online: boolean;
+  /** The store has a coupon that works now. */
+  coupons?: boolean;
+  /** Bank / wallet transfer is on and has at least one account. */
+  transfer?: boolean;
+};
 
 /** The cart lives in localStorage, so the server can't know it: show a skeleton (not "your cart is empty") until hydrated. */
 const noop = () => () => {};
@@ -103,7 +113,7 @@ type Field = "name" | "phone" | "governorate" | "address";
 const FIELDS: Field[] = ["name", "phone", "governorate", "address"];
 type Values = Customer & { note: string; coupon: string };
 
-function CheckoutForm({ slug, zones, cod, online, coupons, cart }: Props & { cart: ReturnType<typeof useCart> }) {
+function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Props & { cart: ReturnType<typeof useCart> }) {
   const router = useRouter();
   const { m, locale, dir } = useI18n();
   const t = m.store.cart;
@@ -127,7 +137,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, cart }: Props & { car
   });
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [method, setMethod] = useState<"cod" | "wayl">(cod ? "cod" : "wayl");
+  const [method, setMethod] = useState<"cod" | "wayl" | "transfer">(cod ? "cod" : online ? "wayl" : transfer ? "transfer" : "cod");
   const [busy, setBusy] = useState(false);
   const [serverErr, setServerErr] = useState<{ field?: string; message: string } | null>(null);
   const [nonce, setNonce] = useState(makeNonce);
@@ -219,6 +229,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, cart }: Props & { car
 
   return (
     <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+      <TrackOnMount event="InitiateCheckout" data={{ items: lines.map((l) => ({ id: l.productId, qty: l.qty, price: l.price })), value: subtotal }} />
       <form onSubmit={submit} className="grid gap-5 order-2 lg:order-1" noValidate>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="sf-display text-xl font-bold">{t.delivery}</h2>
@@ -427,6 +438,15 @@ function CheckoutForm({ slug, zones, cod, online, coupons, cart }: Props & { car
               <span>
                 <span className="font-semibold block">{t.online}</span>
                 <span className="sf-muted text-sm">{t.onlineHint}</span>
+              </span>
+            </label>
+          )}
+          {transfer && (
+            <label className="sf-pay flex items-center gap-3 sf-card p-4 cursor-pointer min-h-16">
+              <input type="radio" name="method" checked={method === "transfer"} onChange={() => setMethod("transfer")} className="w-5 h-5 shrink-0" style={{ accentColor: "var(--accent)" }} />
+              <span>
+                <span className="font-semibold block">{m.store.transfer.option}</span>
+                <span className="sf-muted text-sm">{m.store.transfer.optionHint}</span>
               </span>
             </label>
           )}

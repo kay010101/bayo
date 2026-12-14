@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import { getI18n } from "@/i18n/server";
+import { requireStore } from "@/lib/auth";
+import { sql } from "@/lib/db";
+import { WelcomeSteps, type WelcomeStore } from "./WelcomeSteps";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { m } = await getI18n();
+  return { title: m.dashboard.welcome.meta };
+}
+
+/**
+ * First run, reached from the sign-up redirect. Three skippable steps toward the activation event
+ * (first product added + store link shared). Never forced: /dashboard does not redirect here.
+ */
+export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+  const { store } = await requireStore();
+  const { step } = await searchParams;
+  const [{ products }] = await sql<{ products: number }[]>`
+    select count(*)::int as products from products where store_id = ${store.id}`;
+  // ?step=1..3 keeps the place on reload (the client writes it as the merchant moves on).
+  const n = Number(step);
+  const initialStep = Number.isInteger(n) && n >= 1 && n <= 3 ? n - 1 : 0;
+  const s: WelcomeStore = {
+    name: store.name,
+    slug: store.slug,
+    logo: store.logo_image_id,
+    theme: store.theme,
+    accent: /^#[0-9a-f]{6}$/i.test(store.accent) ? store.accent : "#111111",
+  };
+  // Same link as the dashboard home; relative when APP_URL is unset, the client then prefixes its own origin.
+  const link = `${process.env.APP_URL ?? ""}/s/${store.slug}`;
+  return <WelcomeSteps store={s} link={link} productCount={products} initialStep={initialStep} />;
+}

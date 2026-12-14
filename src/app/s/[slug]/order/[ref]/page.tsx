@@ -5,9 +5,11 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
+import { TrackPurchase } from "../../_ui/pixel";
 import { LiveStatus } from "./LiveStatus";
 import { MyDetails } from "./MyDetails";
 import { SendOrder } from "./SendOrder";
+import { TransferBox, type TransferState } from "./TransferBox";
 import { buildSteps, isFinal, Timeline, type OrderEvent } from "./Timeline";
 
 type P = { params: Promise<{ slug: string; ref: string }> };
@@ -55,12 +57,20 @@ export default async function OrderPage({ params }: P) {
       ? [order.coupon_code ? f(tr.waDiscountCode, { code: order.coupon_code, v: cur(order.discount) }) : f(tr.waDiscount, { v: cur(order.discount) })]
       : []),
     f(w.total, { v: cur(order.total) }),
-    order.payment_method === "wayl" ? w.payOnline : w.payCod,
+    order.payment_method === "wayl" ? w.payOnline : order.payment_method === "transfer" ? m.store.transfer.waPay : w.payCod,
   ].join("\n");
   // 0770 *** 4567
   const maskedPhone = displayPhone(order.phone).replace(/^(\d{4}) \d{3} (\d{4})$/, "$1 *** $2");
 
   const online = order.payment_method === "wayl";
+  // Bank / wallet transfer: pending → (receipt uploaded) → paid by the merchant, or rejected (failed).
+  const transfer = order.payment_method === "transfer";
+  const transferState: TransferState =
+    order.payment_status === "paid" ? "paid"
+    : order.payment_status === "failed" ? "rejected"
+    : order.status === "cancelled" ? "closed"
+    : order.receipt_image_id ? "sent"
+    : "waiting";
   const paid = order.payment_status === "paid";
   const final = isFinal(order.status);
 
@@ -95,6 +105,17 @@ export default async function OrderPage({ params }: P) {
         </div>
       )}
 
+      {transfer && (
+        <TransferBox
+          slug={slug}
+          orderRef={order.ref}
+          total={cur(order.total)}
+          amount={String(order.total)}
+          accounts={(store.transfer_accounts ?? []).map((a) => ({ kind: a.kind, name: a.name, number: a.number }))}
+          state={transferState}
+        />
+      )}
+
       <Timeline
         steps={buildSteps(order.status, events, order.created_at)}
         locale={locale}
@@ -104,6 +125,10 @@ export default async function OrderPage({ params }: P) {
         autoUpdate={final ? null : tr.autoUpdate}
       />
       <LiveStatus active={!final} />
+      {/* Ad pixels: a sale once the order is placed (Wayl: once paid). Fires only in the browser that ordered. */}
+      {!(online && !paid) && order.status !== "cancelled" && (
+        <TrackPurchase slug={slug} orderRef={order.ref} value={order.total} items={order.items.map((i) => ({ id: i.productId, qty: i.qty, price: i.price }))} />
+      )}
 
       <div className="sf-card mt-6 p-5 text-start">
         <ul className="grid gap-2">
