@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/config";
-import { count, dateFmt, type CountForms } from "@/i18n/format";
+import { count, dateFmt, f, num, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
 import type { Store } from "@/lib/db";
@@ -167,7 +167,7 @@ export function Stat({ label, value, sub, featured, wide }: { label: string; val
  * The bars are a picture for the mouse; the same numbers are in a real table under "show the numbers", which
  * keyboard and screen-reader users reach in one stop instead of tabbing through 30 bars.
  */
-export async function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: Forms }) {
+export async function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: CountForms }) {
   const { m, locale, dir } = await getI18n();
   const max = Math.max(1, ...data.map((d) => d.n));
   const total = data.reduce((s, d) => s + d.n, 0);
