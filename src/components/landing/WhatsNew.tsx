@@ -43,7 +43,7 @@ export function WhatsNew({ l, common, locale }: Props) {
   return (
     <section id="new" className="mx-auto max-w-6xl px-5 py-24 scroll-mt-24">
       <span data-reveal className="tag">{t.badge}</span>
-      <h2 data-reveal className="mt-5 text-4xl md:text-[3.2rem] leading-tight font-medium max-w-3xl">
+      <h2 data-reveal className="mt-5 text-4xl md:text-[3.2rem] leading-[1.3] font-semibold max-w-3xl">
         {t.titleA} <span className="iris-text">{t.titleB}</span>
       </h2>
       <p data-reveal className="mt-3 text-lg text-ink/70 max-w-xl">{t.lead}</p>

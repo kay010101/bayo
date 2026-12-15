@@ -200,10 +200,10 @@ export default async function Home() {
                 <span className="live-dot" aria-hidden />
                 {l.hero.badge}
               </span>
-              <h1 className="mt-6 text-[2.7rem] leading-[1.12] md:text-[4.6rem] md:leading-[1.08] font-medium tracking-tight">
+              <h1 className="mt-6 text-[2.6rem] leading-[1.3] md:text-[4.4rem] md:leading-[1.25] font-semibold tracking-tight">
                 {l.hero.titleA}
                 <br />
-                <span className="iris-text font-semibold">{l.hero.titleB}</span>
+                <span className="iris-text font-bold">{l.hero.titleB}</span>
               </h1>
               <p className="mt-5 md:mt-6 text-[1.05rem] sm:text-lg md:text-xl text-ink/75 max-w-[30rem] mx-auto">{l.hero.lead}</p>
               {/* Phones and small tablets: full-width stack, so long labels get the whole card and stay on one line.
@@ -247,7 +247,7 @@ export default async function Home() {
         <section id="bakam" className="mx-auto max-w-6xl px-5 pt-28 pb-10 scroll-mt-24">
           <div className="grid md:grid-cols-[1.3fr_1fr] items-center gap-6" data-watch>
             <h2
-              className={`display font-semibold leading-none tracking-tight ${locale === "ar" ? "text-[7.5rem] md:text-[13rem]" : "bakam-fit"}`}
+              className={`display font-bold leading-[1.15] tracking-tight ${locale === "ar" ? "text-[7.5rem] md:text-[13rem]" : "bakam-fit"}`}
               style={locale === "ar" ? undefined : { ["--em" as string]: STRIKE_FIT[locale].em, ["--max" as string]: STRIKE_FIT[locale].max }}
             >
               <span className="strike whitespace-nowrap">{l.bakam.word}</span>
@@ -318,7 +318,7 @@ export default async function Home() {
 
         {/* ============ Bento: what's inside ============ */}
         <section className="mx-auto max-w-6xl px-5 py-24">
-          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium max-w-3xl">
+          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-[1.3] font-semibold max-w-3xl">
             {l.features.titleA} <span className="iris-text">{l.features.titleB}</span>
           </h2>
           <div className="mt-12 grid md:grid-cols-6 gap-4">
@@ -420,7 +420,7 @@ export default async function Home() {
         {/* ============ Themes ============ */}
         <section id="themes" className="py-24 bg-surface scroll-mt-24">
           <div className="mx-auto max-w-6xl px-5">
-            <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium">
+            <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-[1.3] font-semibold">
               {l.themes.titleA} <span className="iris-text">{l.themes.titleB}</span>
             </h2>
             <p data-reveal className="mt-3 text-lg text-ink/70 max-w-xl">{l.themes.lead}</p>
@@ -440,7 +440,7 @@ export default async function Home() {
 
         {/* ============ Steps (a real sequence) ============ */}
         <section className="mx-auto max-w-6xl px-5 py-24">
-          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium">{l.steps.title}</h2>
+          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-[1.3] font-semibold">{l.steps.title}</h2>
           <ol className="mt-12 grid md:grid-cols-3 gap-4">
             {l.steps.items.map((s, i) => (
               <li key={s.title} data-reveal style={{ ["--d" as string]: `${i * 0.1}s` }} className="card p-8">
@@ -454,7 +454,7 @@ export default async function Home() {
 
         {/* ============ Pricing ============ */}
         <section id="pricing" className="mx-auto max-w-6xl px-5 py-12 scroll-mt-24">
-          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-tight font-medium">
+          <h2 data-reveal className="text-4xl md:text-[3.2rem] leading-[1.3] font-semibold">
             {l.pricing.titleA} <span className="iris-text">{l.pricing.titleB}</span>
           </h2>
           <p data-reveal className="mt-3 text-lg text-ink/70">{f(l.pricing.lead, { days: num(days, locale) })}</p>
@@ -503,7 +503,7 @@ export default async function Home() {
 
         {/* ============ FAQ ============ */}
         <section className="mx-auto max-w-3xl px-5 py-24">
-          <h2 data-reveal className="text-4xl font-medium">{l.faq.title}</h2>
+          <h2 data-reveal className="text-4xl font-semibold">{l.faq.title}</h2>
           <div className="mt-8 grid gap-3">
             {l.faq.items.map((x) => (
               <details key={x.q} className="group card px-5 py-4 sm:px-6 sm:py-5">
@@ -524,7 +524,7 @@ export default async function Home() {
           <div data-reveal className="relative iris-bg rounded-[32px] md:rounded-[40px] px-5 py-14 sm:px-8 md:px-16 md:py-24 text-center overflow-hidden">
             <img src="/landing/3d-tag.webp" alt="" aria-hidden className="floaty absolute top-4 start-3 md:top-6 md:start-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "-18deg" }} />
             <img src="/landing/3d-bubble.webp" alt="" aria-hidden className="floaty absolute bottom-4 end-3 md:bottom-6 md:end-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "10deg", ["--delay" as string]: "-2s" }} />
-            <h2 className="relative text-4xl md:text-[3.6rem] leading-tight font-medium">
+            <h2 className="relative text-4xl md:text-[3.6rem] leading-[1.3] font-semibold">
               {l.cta.titleA}
               <br />
               <span className="iris-text font-semibold">{l.cta.titleB}</span>

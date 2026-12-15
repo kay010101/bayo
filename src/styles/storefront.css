@@ -87,10 +87,9 @@
 
 /* ---------- Per-store language ----------
    The store can show a different language than <html>, so reset what globals.css sets from the html
-   element: heading face (Kurdish needs Noto Kufi), line height, and Latin-only heading tracking. */
+   element: line height and Latin-only heading tracking. */
 .sf[data-locale="ar"],
 .sf[data-locale="en"] {
-  --font-display: "Readex Pro Variable", "Readex Pro", system-ui, sans-serif;
   line-height: 1.7;
 }
 .sf[data-locale="ckb"],

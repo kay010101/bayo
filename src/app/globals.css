@@ -27,7 +27,8 @@
   --color-bayo-solid: #4f2bf5; /* filled violet behind white text */
   --color-on-tag: #1c1433;     /* text on the yellow tag: never flips */
 
-  --font-display: "Readex Pro Variable", "Readex Pro", system-ui, sans-serif;
+  /* One family for every script: IBM Plex Sans Arabic has گ پ چ ژ and all Kurdish letters (ڕ ڵ ێ ۆ ە ڤ). */
+  --font-display: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-sans: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-naskh: "Noto Naskh Arabic", serif;
 
@@ -97,10 +98,10 @@
   }
 }
 
-/* ---------- Type: Kurdish needs a heading face with ڕ ڵ ێ ۆ ە; Readex Pro lacks them ---------- */
-[data-locale="ckb"],
-[data-locale="bad"] {
-  --font-display: "Noto Kufi Arabic Variable", "IBM Plex Sans Arabic", system-ui, sans-serif;
+/* ---------- Arabic-script type ----------
+   Negative tracking pulls joined Arabic letters into each other, so it only applies to left-to-right text. */
+[dir="rtl"] :is(.tracking-tight, .tracking-tighter, .tracking-tightest) {
+  letter-spacing: normal;
 }
 
 @layer base {
