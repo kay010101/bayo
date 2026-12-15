@@ -163,6 +163,7 @@ with sync_playwright() as p:
     @step("blocked number can't order")
     def _():
         cp.goto(f"{B}/s/{slug}/p/{st['shoe']}")
+        cp.locator("button:not([aria-busy=true])", has_text="بیخە سەبەتەوە").first.wait_for()  # buttons wait for hydration now
         cp.locator("label.sf-opt:has-text('41')").first.click()
         cp.get_by_role("button", name="بیخە سەبەتەوە").first.click(); cp.wait_for_timeout(400)
         cp.goto(f"{B}/s/{slug}/cart"); cp.wait_for_timeout(800)
