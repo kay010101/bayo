@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { f, money, num } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
 import { imgSrcSet, imgUrl } from "@/lib/img";
+import { avgText, countText, ratingSummaries } from "@/lib/reviews";
 import { BagIcon, PhotoPlaceholder, WhatsAppIcon } from "./_ui/icons";
 import { imageDims, loadStore, storeI18n } from "./store";
 
@@ -38,7 +39,7 @@ export default async function StoreHome({ params, searchParams }: P) {
     from products where store_id = ${store.id} and is_visible and not is_draft order by sort desc, created_at desc`;
   const categories = [...new Set(all.map((p) => p.category).filter(Boolean))];
   const products = c ? all.filter((p) => p.category === c) : all;
-  const dims = await imageDims(products.map((p) => p.images[0]));
+  const [dims, ratings] = await Promise.all([imageDims(products.map((p) => p.images[0])), ratingSummaries(store.id)]);
   const boutique = store.theme === "boutique";
   const wa = `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(f(t.waHello, { store: store.name }))}`;
   // Structured data for search engines (schema.org OnlineStore, a kind of Organization). "<" escaped for the script tag.
@@ -155,6 +156,22 @@ export default async function StoreHome({ params, searchParams }: P) {
                       </s>
                     )}
                   </div>
+                  {(() => {
+                    // Published verified reviews: a compact "★ 4.7 (12)".
+                    const r = ratings.get(p.id);
+                    if (!r || r.count < 1) return null;
+                    const avg = avgText(r.avg, locale);
+                    return (
+                      <p className="mt-0.5 text-sm flex items-center gap-1">
+                        <svg viewBox="0 0 24 24" aria-hidden className="w-3.5 h-3.5 shrink-0" fill="currentColor">
+                          <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z" />
+                        </svg>
+                        <span aria-hidden className="font-semibold">{avg}</span>
+                        <span aria-hidden className="sf-muted">({num(r.count, locale)})</span>
+                        <span className="sr-only">{f(m.store.reviews.summaryLabel, { avg, count: countText(m.store.reviews.count, r.count, locale) })}</span>
+                      </p>
+                    );
+                  })()}
                   {few && <p className="sf-bad mt-0.5 text-sm font-semibold">{f(st.left, { n: num(p.stock!, locale) })}</p>}
                 </Link>
               </li>

@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { isUuid, sql } from "@/lib/db";
+import { getMerchant } from "@/lib/auth";
 
 // Product, logo and cover images are public by design (any store's id is fine): ids are random UUIDs.
 const SAFE_TYPES = new Set(["image/webp", "image/jpeg", "image/png", "image/gif", "image/avif"]);
@@ -25,18 +26,26 @@ async function variant(id: string, w: number): Promise<Buffer | null> {
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   if (!isUuid(id)) return notFound();
-  // Payment receipts are private: the merchant sees them through /dashboard/orders/receipt/[orderId].
+  // Payment receipts and unpublished review photos are private.
   const [receipt] = await sql`
     select 1 from orders where receipt_image_id = ${id}
-    union all select 1 from subscription_requests where receipt_image_id = ${id} limit 1`;
-  if (receipt) return notFound();
+    union all select 1 from subscription_requests where receipt_image_id = ${id}
+    union all select 1 from reviews where image_id = ${id} and status <> 'published' limit 1`;
+  // Only the store's own signed-in merchant may see them, never cached by shared caches.
+  let privateImage = false;
+  if (receipt) {
+    const me = await getMerchant();
+    const [own] = me ? await sql`select 1 from images where id = ${id} and store_id = ${me.store.id}` : [];
+    if (!own) return notFound();
+    privateImage = true;
+  }
   const w = Number(new URL(req.url).searchParams.get("w"));
   const width = WIDTHS.has(w) ? w : 0;
 
   // Ids never change content, so id (+ width) is the ETag.
   const etag = `"${id}${width ? `-${width}` : ""}"`;
   const base = {
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": privateImage ? "private, no-store" : "public, max-age=31536000, immutable",
     ETag: etag,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "default-src 'none'; sandbox",

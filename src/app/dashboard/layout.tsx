@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Preferences } from "@/components/Preferences";
@@ -9,13 +9,28 @@ import { sql } from "@/lib/db";
 import { getSettings, storeAccess } from "@/lib/platform";
 import { logout } from "../(auth)/actions";
 import { Nav } from "./Nav";
+import { PwaRegister } from "./PwaRegister";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
   const brand = m.dashboard.brand.name;
   // The root template carries the Arabic brand; the dashboard uses the merchant's own language end to end.
-  return { title: { absolute: `${m.dashboard.meta.title} | ${brand}`, template: `%s | ${brand}` } };
+  return {
+    title: { absolute: `${m.dashboard.meta.title} | ${brand}`, template: `%s | ${brand}` },
+    // Installable merchant app (manifest + service worker scoped to /dashboard).
+    manifest: "/dashboard/manifest.webmanifest",
+    icons: { apple: { url: "/icons/apple-touch-icon.png", sizes: "180x180" } },
+    appleWebApp: { capable: true, title: brand, statusBarStyle: "default" },
+  };
 }
+
+// Status bar follows the page colour (--color-paper) when the app runs installed.
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ecebf1" },
+    { media: "(prefers-color-scheme: dark)", color: "#110d1d" },
+  ],
+};
 
 const BANNER_TONE = {
   bad: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
@@ -150,6 +165,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <main className="px-5 md:px-10 py-8 max-w-5xl">{children}</main>
       </div>
       <Nav newOrders={count} variant="bottom" />
+      <PwaRegister />
     </div>
   );
 }

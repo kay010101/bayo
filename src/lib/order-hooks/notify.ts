@@ -1,9 +1,10 @@
 // Owned by the notifications feature. Called by the order API after an order is saved. Must never throw.
 import { sql, type Order, type Store } from "@/lib/db";
-import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
+import { DEFAULT_LOCALE, DIR, HTML_LANG, isLocale, type Locale } from "@/i18n/config";
 import { f, money, num } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
 import { escapeHtml as esc, sendMessage, telegramEnabled, type SendResult } from "@/lib/telegram";
+import { pushEnabled, sendPush, type PushPayload } from "@/lib/push";
 
 type NewOrder = Pick<Order, "id" | "ref" | "customer_name" | "phone" | "governorate" | "total" | "items" | "payment_method">;
 
@@ -61,7 +62,26 @@ export function orderAlertText(store: Pick<Store, "name" | "default_lang">, orde
   ].join("\n");
 }
 
-export async function notifyNewOrder(store: Store, order: NewOrder): Promise<void> {
+/**
+ * Push notification for the merchant app. Privacy: only the ref, the customer's first name, the governorate and the total
+ * (no phone, address or items), since it shows on a lock screen.
+ */
+export function orderPushPayload(store: Pick<Store, "default_lang">, order: Pick<NewOrder, "ref" | "customer_name" | "governorate" | "total">): PushPayload {
+  const locale = storeAlertLocale(store);
+  const m = messagesFor(locale);
+  const firstName = clip(String(order.customer_name ?? "").trim().split(/\s+/)[0] ?? "", 40);
+  const gov = m.common.governorates[order.governorate] ?? order.governorate;
+  return {
+    title: f(m.merchant.push.newOrderTitle, { ref: order.ref }),
+    body: [firstName, gov, money(order.total, locale)].filter(Boolean).join(" · "),
+    url: `/dashboard/orders#${encodeURIComponent(order.ref)}`,
+    tag: `order-${order.ref}`,
+    lang: HTML_LANG[locale],
+    dir: DIR[locale],
+  };
+}
+
+async function telegramAlert(store: Store, order: NewOrder) {
   try {
     const chatId = store.telegram_chat_id;
     if (!chatId || !telegramEnabled()) return;
@@ -70,4 +90,18 @@ export async function notifyNewOrder(store: Store, order: NewOrder): Promise<voi
   } catch {
     // An alert must never break or slow down an order.
   }
+}
+
+async function pushAlert(store: Store, order: NewOrder) {
+  try {
+    if (!pushEnabled()) return;
+    await sendPush(store.id, orderPushPayload(store, order));
+  } catch {
+    // Same rule as Telegram: never break an order.
+  }
+}
+
+export async function notifyNewOrder(store: Store, order: NewOrder): Promise<void> {
+  // Telegram and push go out side by side; neither waits on or breaks the other.
+  await Promise.allSettled([telegramAlert(store, order), pushAlert(store, order)]);
 }

@@ -7,14 +7,19 @@ import { sql, type Product } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
 import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
 import { storeAccess } from "@/lib/platform";
+import { ratingSummaries } from "@/lib/reviews";
 import { PhotoPlaceholder } from "../../_ui/icons";
 import { imageDims, loadStore, storeI18n } from "../../store";
 import { Beacon } from "../../_ui/Beacon";
 import { TrackOnMount } from "../../_ui/pixel";
 import { Gallery } from "./Gallery";
 import { ProductBuy } from "./ProductBuy";
+import { RatingLine, ReviewList, type PublicReview } from "./Reviews";
 
 type P = { params: Promise<{ slug: string; id: string }> };
+/** Published reviews shown at first; ?reviews=all shows up to REVIEWS_ALL. */
+const REVIEWS_FIRST = 10;
+const REVIEWS_ALL = 200;
 
 /** Shared by generateMetadata and the page: one product query per request. */
 const load = cache(async (slug: string, id: string) => {
@@ -51,12 +56,23 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   };
 }
 
-export default async function ProductPage({ params }: P) {
+export default async function ProductPage({ params, searchParams }: P & { searchParams: Promise<{ reviews?: string }> }) {
   const { slug, id } = await params;
   const data = await load(slug, id);
   if (!data) notFound();
   const { store, product } = data;
-  const [{ m, locale, dir }, dims] = await Promise.all([storeI18n(store), imageDims(product.images)]);
+  const allReviews = (await searchParams).reviews === "all";
+  const [{ m, locale, dir }, dims, summaries, reviews] = await Promise.all([
+    storeI18n(store),
+    imageDims(product.images),
+    ratingSummaries(store.id, [product.id]),
+    sql<PublicReview[]>`
+      select id, rating, body, image_id, author, created_at from reviews
+      where product_id = ${product.id} and store_id = ${store.id} and status = 'published'
+      order by created_at desc, id
+      limit ${allReviews ? REVIEWS_ALL : REVIEWS_FIRST}`,
+  ]);
+  const rating = summaries.get(product.id) ?? null;
   const t = m.store.product;
   const off = product.compare_price && product.compare_price > product.price ? Math.round((1 - product.price / product.compare_price) * 100) : 0;
   // Structured data for search engines (schema.org Product). "<" is escaped so text can't close the script tag.
@@ -79,6 +95,25 @@ export default async function ProductPage({ params }: P) {
       itemCondition: "https://schema.org/NewCondition",
       seller: { "@type": "Organization", name: store.name },
     },
+    // Verified-buyer reviews the merchant published (never pending or hidden ones).
+    ...(rating && rating.count > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Math.round(rating.avg * 10) / 10,
+            reviewCount: rating.count,
+            bestRating: 5,
+            worstRating: 1,
+          },
+          review: reviews.slice(0, 5).map((r) => ({
+            "@type": "Review",
+            author: { "@type": "Person", name: r.author || m.store.reviews.anonymous },
+            datePublished: new Date(r.created_at).toISOString().slice(0, 10),
+            reviewRating: { "@type": "Rating", ratingValue: r.rating, bestRating: 5, worstRating: 1 },
+            ...(r.body ? { reviewBody: r.body } : {}),
+          })),
+        }
+      : {}),
   };
 
   return (
@@ -105,6 +140,7 @@ export default async function ProductPage({ params }: P) {
 
         <div className="md:pt-4">
           <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight text-balance">{product.name}</h1>
+          {rating && rating.count > 0 && <RatingLine summary={rating} m={m} locale={locale} href="#reviews" />}
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="sf-display text-2xl font-bold whitespace-nowrap">{money(product.price, locale)}</span>
             {off > 0 && (
@@ -135,6 +171,16 @@ export default async function ProductPage({ params }: P) {
           )}
         </div>
       </div>
+
+      {rating && rating.count > 0 && reviews.length > 0 && (
+        <ReviewList
+          reviews={reviews}
+          summary={rating}
+          m={m}
+          locale={locale}
+          moreHref={!allReviews && rating.count > reviews.length ? `/s/${slug}/p/${product.id}?reviews=all#reviews` : null}
+        />
+      )}
     </div>
   );
 }

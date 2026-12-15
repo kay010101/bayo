@@ -116,3 +116,44 @@ export async function setTransferPayment(form: FormData) {
     where id = ${id} and store_id = ${store.id} and payment_method = 'transfer' and payment_status <> ${to}`;
   refresh();
 }
+
+/**
+ * Hand one order to a courier ("" = nobody). A new/confirmed order goes on the road ("shipped") with it.
+ * Only this store's active couriers can be picked; delivered/cancelled orders keep their courier as it is.
+ */
+export async function assignCourier(form: FormData) {
+  const { store } = await requireStore();
+  const id = String(form.get("id") ?? "");
+  const courier = String(form.get("courier") ?? "");
+  if (!isUuid(id)) return;
+  if (!courier) {
+    await sql`update orders set courier_id = null where id = ${id} and store_id = ${store.id} and status in ('new', 'confirmed', 'shipped')`;
+  } else {
+    if (!isUuid(courier)) return;
+    await sql`
+      update orders set courier_id = c.id,
+        status = case when orders.status in ('new', 'confirmed') then 'shipped' else orders.status end
+      from couriers c
+      where c.id = ${courier} and c.store_id = ${store.id} and c.active
+        and orders.id = ${id} and orders.store_id = ${store.id} and orders.status in ('new', 'confirmed', 'shipped')`;
+  }
+  refresh();
+}
+
+/** Selected orders → one courier. Delivered and cancelled orders are skipped. */
+export async function bulkAssignCourier(ids: string[], courierId: string): Promise<{ ok: string } | { error: string }> {
+  const { store } = await requireStore();
+  const { m } = await getI18n();
+  const t = m.merchant.couriers.bulk;
+  const list = [...new Set((Array.isArray(ids) ? ids : []).filter(isUuid).map((s) => s.toLowerCase()))].slice(0, MAX_BULK);
+  if (!list.length || !isUuid(courierId)) return { error: t.error };
+  const rows = await sql`
+    update orders set courier_id = c.id,
+      status = case when orders.status in ('new', 'confirmed') then 'shipped' else orders.status end
+    from couriers c
+    where c.id = ${courierId} and c.store_id = ${store.id} and c.active
+      and orders.store_id = ${store.id} and orders.id = any(${list}::uuid[]) and orders.status in ('new', 'confirmed', 'shipped')
+    returning orders.id`;
+  refresh();
+  return { ok: f(t.done, { n: rows.length }) };
+}

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
-import { bulkSetStatus } from "./actions";
+import { bulkAssignCourier, bulkSetStatus } from "./actions";
 import { STATUSES } from "./filters";
 
 type Ctx = {
@@ -79,11 +79,13 @@ export function SelectionTools() {
 }
 
 /** Floats above the bottom nav while something is selected: print labels, change status. */
-export function SelectionBar() {
+export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name: string }[] }) {
   const { selected, set } = useSelection();
   const { m, locale } = useI18n();
   const t = m.merchant.orderTools.select;
+  const tb = m.merchant.couriers.bulk;
   const [status, setStatus] = useState<string>("shipped");
+  const [courier, setCourier] = useState<string>("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [pending, start] = useTransition();
   const n = selected.length;
@@ -141,6 +143,39 @@ export function SelectionBar() {
               {pending ? m.common.loading : t.apply}
             </button>
           </form>
+          {couriers.length > 0 && (
+            <form
+              className="flex items-center gap-2 max-sm:w-full"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!courier) return;
+                setMsg(null);
+                start(async () => {
+                  const r = await bulkAssignCourier(selected, courier);
+                  setMsg(r);
+                  if ("ok" in r) set([]);
+                });
+              }}
+            >
+              <label htmlFor="bulk-courier" className="sr-only">{tb.label}</label>
+              <select
+                id="bulk-courier"
+                value={courier}
+                onChange={(e) => setCourier(e.target.value)}
+                className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:w-auto text-ink"
+                title={tb.label}
+                required
+              >
+                <option value="" disabled>{tb.pick}</option>
+                {couriers.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+              <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending || !courier} aria-busy={pending}>
+                {pending ? m.common.loading : tb.apply}
+              </button>
+            </form>
+          )}
           {msg?.error && <p role="alert" className="basis-full text-sm px-1">{msg.error}</p>}
         </div>
       )}

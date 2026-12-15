@@ -322,3 +322,4 @@ create table if not exists ai_usage (
   count int not null default 0,
   primary key (store_id, month)
 );
+create index if not exists reviews_store_idx on reviews(store_id, status);

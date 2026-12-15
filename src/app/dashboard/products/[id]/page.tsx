@@ -33,7 +33,7 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
         {t.back}
       </Link>
       <h1 className="mb-6 text-3xl font-bold [overflow-wrap:anywhere]">{product.name}</h1>
-      <ProductForm product={product} categories={cats.map((c) => c.category)} />
+      <ProductForm product={product} categories={cats.map((c) => c.category)} aiEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
       <form action={deleteProduct} className="mt-10 border-t border-line pt-6">
         <input type="hidden" name="id" value={product.id} />
         <p className="text-sm text-muted mb-3">{t.deleteNote}</p>

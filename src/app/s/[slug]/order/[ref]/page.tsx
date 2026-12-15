@@ -8,6 +8,7 @@ import { loadStore, storeI18n } from "../../store";
 import { TrackPurchase } from "../../_ui/pixel";
 import { LiveStatus } from "./LiveStatus";
 import { MyDetails } from "./MyDetails";
+import { RateOrder } from "./RateOrder";
 import { SendOrder } from "./SendOrder";
 import { TransferBox, type TransferState } from "./TransferBox";
 import { buildSteps, isFinal, Timeline, type OrderEvent } from "./Timeline";
@@ -74,6 +75,27 @@ export default async function OrderPage({ params }: P) {
   const paid = order.payment_status === "paid";
   const final = isFinal(order.status);
 
+  // Delivered orders can be reviewed: one review per product (an item ordered in two sizes is one product).
+  // Products the store has since deleted are left out; already-reviewed ones show "thanks".
+  let rate: { items: { id: string; name: string; image: string | null }[]; reviewed: string[] } | null = null;
+  if (order.status === "delivered") {
+    const ids = [...new Set(order.items.map((i) => i.productId).filter((id) => /^[0-9a-f-]{36}$/i.test(id)))];
+    const [live, done] = ids.length
+      ? await Promise.all([
+          sql<{ id: string }[]>`select id from products where store_id = ${store.id} and id = any(${ids}::uuid[])`,
+          sql<{ product_id: string }[]>`select product_id from reviews where order_id = ${order.id}`,
+        ])
+      : [[], []];
+    const liveIds = new Set(live.map((r) => r.id));
+    const items = ids
+      .filter((id) => liveIds.has(id))
+      .map((id) => {
+        const i = order.items.find((x) => x.productId === id)!;
+        return { id, name: i.name, image: i.image };
+      });
+    if (items.length) rate = { items, reviewed: done.map((r) => r.product_id) };
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-12 text-center">
       <div className="mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
@@ -115,6 +137,8 @@ export default async function OrderPage({ params }: P) {
           state={transferState}
         />
       )}
+
+      {rate && <RateOrder slug={slug} orderRef={order.ref} items={rate.items} reviewed={rate.reviewed} />}
 
       <Timeline
         steps={buildSteps(order.status, events, order.created_at)}

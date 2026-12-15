@@ -13,6 +13,8 @@ import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoFor
 import { TelegramForm } from "./TelegramForm";
 import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
+import { pushPublicKey } from "@/lib/push";
+import { NotificationsCard } from "./NotificationsCard";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -60,6 +62,7 @@ export default async function Settings() {
       <DeliveryForm zones={zones} />
       <PaymentsForm s={s} />
       <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
+      <NotificationsCard publicKey={pushPublicKey()} />
       <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
 
       {/* Pro perks: the storefront's "made with Bayo" line and staff logins. */}

@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Classic dynamic rendering for the MVP: pages read the database per request.
-  serverExternalPackages: ["sharp", "harfbuzzjs"],
+  serverExternalPackages: ["sharp", "harfbuzzjs", "web-push"],
   // Share-card renderer reads these at runtime: ship them with the /og functions.
   outputFileTracingIncludes: {
     "/og/**": [

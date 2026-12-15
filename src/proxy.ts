@@ -28,7 +28,7 @@ export function proxy(req: NextRequest) {
   if (!host.endsWith(`.${ROOT}`)) return secure(NextResponse.next(), path);
   const sub = host.slice(0, -(ROOT.length + 1));
   if (!SLUG.test(sub) || RESERVED.has(sub)) return secure(NextResponse.next(), path);
-  if (path.startsWith("/img/") || path.startsWith("/og/") || path.startsWith("/api/") || path === "/robots.txt" || path === "/sitemap.xml") return secure(NextResponse.next(), path);
+  if (path.startsWith("/img/") || path.startsWith("/c/") || path.startsWith("/og/") || path.startsWith("/api/") || path === "/robots.txt" || path === "/sitemap.xml") return secure(NextResponse.next(), path);
   const url = req.nextUrl.clone();
   url.pathname = `/s/${sub}${path === "/" ? "" : path}`;
   return secure(NextResponse.rewrite(url), url.pathname);

@@ -6,7 +6,7 @@ import { sql } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
-import { blockOrderPhone, markFake, setStatus, unflagOrder } from "./actions";
+import { assignCourier, blockOrderPhone, markFake, setStatus, unflagOrder } from "./actions";
 import { TransferReceipt, transferStatus } from "./TransferReceipt";
 import { filterQuery, parseFilter, RANGES, STATUSES } from "./filters";
 import { findOrders } from "./query";
@@ -49,6 +49,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
     sql<{ blockedCount: number }[]>`select count(*)::int as "blockedCount" from blocked_phones where store_id = ${store.id}`,
   ]);
   const blocked = new Set(blockedRows.map((r) => r.phone));
+  const tc = m.merchant.couriers;
+  const couriers = await sql<{ id: string; name: string; active: boolean }[]>`
+    select id, name, active from couriers where store_id = ${store.id} order by active desc, created_at, id`;
+  const activeCouriers = couriers.filter((c) => c.active);
+  const courierName = new Map(couriers.map((c) => [c.id, c.name]));
 
   const statusFilters = [{ key: "" as const, label: t.all }, ...STATUSES.map((k) => ({ key: k, label: m.common.orderStatus[k] }))];
 
@@ -67,6 +72,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           <Link href="/dashboard/orders/blocked" className="btn btn-sm btn-quiet max-sm:min-h-11">
             {tt.blockedLink}
             {blockedCount > 0 && <span className="text-muted">({num(blockedCount, locale)})</span>}
+          </Link>
+          <Link href="/dashboard/couriers" className="btn btn-sm btn-quiet max-sm:min-h-11">
+            {tc.link}
           </Link>
         </div>
       </div>
@@ -156,6 +164,9 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                           {o.flagged && (
                             <span className="self-center rounded-full bg-bad/10 text-bad px-2.5 py-0.5 text-xs font-semibold">{tt.flagged}</span>
                           )}
+                          {o.cash_collected && (
+                            <span className="self-center rounded-full bg-ok/10 text-ok px-2.5 py-0.5 text-xs font-semibold">{tc.cashCollected}</span>
+                          )}
                         </div>
                         <p className="text-sm text-muted">{fmt.format(new Date(o.created_at))}</p>
                       </div>
@@ -218,6 +229,29 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                   </dl>
 
                   {o.payment_method === "transfer" && <TransferReceipt o={o} />}
+
+                  {/* Courier: a picker while the order is still open; afterwards just who took it. */}
+                  {o.status === "delivered" || o.status === "cancelled" ? (
+                    o.courier_id && courierName.has(o.courier_id) && (
+                      <p className="mt-3 text-sm text-muted">{f(tc.assign.current, { name: courierName.get(o.courier_id) ?? "" })}</p>
+                    )
+                  ) : (
+                    (activeCouriers.length > 0 || o.courier_id) && (
+                      <form key={o.courier_id ?? ""} action={assignCourier} className="mt-4 flex flex-wrap items-center gap-2">
+                        <input type="hidden" name="id" value={o.id} />
+                        <label className="text-sm text-muted shrink-0" htmlFor={`cr-${o.id}`}>{tc.assign.label}</label>
+                        <select id={`cr-${o.id}`} name="courier" defaultValue={o.courier_id ?? ""} className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:flex-none sm:w-auto">
+                          <option value="">{tc.assign.none}</option>
+                          {couriers
+                            .filter((c) => c.active || c.id === o.courier_id)
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>{c.active ? c.name : `${c.name} (${tc.inactive})`}</option>
+                            ))}
+                        </select>
+                        <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11">{tc.assign.save}</button>
+                      </form>
+                    )
+                  )}
 
                   {/* Phones: messaging the customer is the main action, full width on top; the status picker fills the row under it.
                       From sm: status on the start side, WhatsApp on the end side. */}
@@ -301,7 +335,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
               );
             })}
           </ul>
-          <SelectionBar />
+          <SelectionBar couriers={activeCouriers.map((c) => ({ id: c.id, name: c.name }))} />
         </SelectionProvider>
       )}
     </div>

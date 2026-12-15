@@ -7,8 +7,9 @@ import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import type { Product, ProductOption } from "@/lib/db";
 import { saveProduct, type ActionState } from "../actions";
+import { AiDescribe } from "./AiDescribe";
 
-export function ProductForm({ product, categories }: { product?: Product; categories: string[] }) {
+export function ProductForm({ product, categories, aiEnabled }: { product?: Product; categories: string[]; aiEnabled?: boolean }) {
   const { m, locale } = useI18n();
   const t = m.dashboard.form;
   const s = m.dashboard.stock;
@@ -66,10 +67,12 @@ export function ProductForm({ product, categories }: { product?: Product; catego
           <small>{t.categoryHelp}</small>
         </label>
 
-        <label className="field">
-          <span>{t.description}</span>
-          <textarea name="description" className="input" defaultValue={product?.description} placeholder={t.descriptionPlaceholder} />
-        </label>
+        {/* A div, not a label: the AI button must not sit inside the textarea's label. */}
+        <div className="field">
+          <label htmlFor="product-description" className="font-medium text-[0.95rem]">{t.description}</label>
+          <textarea id="product-description" name="description" className="input" defaultValue={product?.description} placeholder={t.descriptionPlaceholder} />
+          <AiDescribe textareaId="product-description" enabled={aiEnabled} />
+        </div>
       </section>
 
       <section className="panel p-5 md:p-6 grid gap-4">

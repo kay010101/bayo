@@ -29,7 +29,10 @@ export async function POST(req: Request) {
 
   const [{ recent }] = await sql<{ recent: number }[]>`
     select count(*)::int as recent from images
-    where store_id = ${storeId} and created_at > now() - make_interval(mins => ${WINDOW_MIN})`;
+    where store_id = ${storeId} and created_at > now() - make_interval(mins => ${WINDOW_MIN})
+      -- customer review photos and payment receipts don't use up the merchant's upload budget
+      and not exists (select 1 from reviews r where r.image_id = images.id)
+      and not exists (select 1 from orders o where o.receipt_image_id = images.id)`;
   if (recent >= WINDOW_MAX) return json({ error: m.merchant.upload.tooMany }, 429);
 
   let form: FormData;

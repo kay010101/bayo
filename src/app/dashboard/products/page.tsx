@@ -39,6 +39,8 @@ export default async function Products({ searchParams }: { searchParams: Promise
   // The "How much?" reply goes to the store's customers, so it is written in the store's language, not the merchant's UI language.
   const replyLocale = isLocale(store.default_lang) ? store.default_lang : DEFAULT_LOCALE;
   const replyTemplate = messagesFor(replyLocale).dashboard.products.reply;
+  const [{ pendingReviews }] = await sql<{ pendingReviews: number }[]>`
+    select count(*)::int as "pendingReviews" from reviews where store_id = ${store.id} and status = 'pending'`;
 
   return (
     <div>
@@ -52,6 +54,9 @@ export default async function Products({ searchParams }: { searchParams: Promise
           </p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
+          <Link href="/dashboard/reviews" className="btn btn-quiet">
+            {pendingReviews > 0 ? f(m.dashboard.reviews.linkPending, { n: num(pendingReviews, locale) }) : m.dashboard.reviews.link}
+          </Link>
           <Link href="/dashboard/products/bulk" className="btn btn-ghost">
             {m.dashboard.bulk.open}
           </Link>

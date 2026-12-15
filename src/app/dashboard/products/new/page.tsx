@@ -26,7 +26,7 @@ export default async function NewProduct() {
         {t.back}
       </Link>
       <h1 className="mb-6 text-3xl font-bold [overflow-wrap:anywhere]">{t.newTitle}</h1>
-      <ProductForm categories={cats.map((c) => c.category)} />
+      <ProductForm categories={cats.map((c) => c.category)} aiEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
     </div>
   );
 }
