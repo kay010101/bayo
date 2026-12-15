@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SubmitButton } from "@/components/FormBits";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { PLAN_FEATURES } from "@/lib/plan";
 import { getSettings, storeAccess } from "@/lib/platform";
@@ -36,19 +36,10 @@ const STATUS_TONE: Record<SubscriptionRequest["status"], keyof typeof TONE> = {
 };
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
-  const { session, store } = await requireStore();
+  // Owner only, like settings and team: staff go to the products page with the owner-only notice.
+  const { store } = await requireOwner();
   const { m, locale } = await getI18n();
   const t = m.dashboard.billing;
-
-  const [u] = await sql<{ role: string }[]>`select role from users where id = ${session.uid}`;
-  if (!u || u.role === "staff") {
-    return (
-      <div className="grid gap-6">
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="panel p-6 text-muted">{t.ownerOnly}</p>
-      </div>
-    );
-  }
 
   const [settings, rows, { paid }] = await Promise.all([
     getSettings(),

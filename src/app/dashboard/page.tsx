@@ -17,7 +17,7 @@ const pill = (on: boolean) =>
   }`;
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
-  const { store } = await requireStore();
+  const { store, role } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.home;
   const a = m.dashboard.analytics;
@@ -77,11 +77,12 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   ]);
 
   // Until the welcome steps are finished, the first two steps send them back there (logo + first product in one flow).
+  // Staff can't open the welcome steps or settings (owner only): they get the product form, and no button for the look.
   const setup = (step: { title: string; body: string; cta: string }, href: string) =>
-    store.onboarded ? { ...step, href } : { ...step, href: "/dashboard/welcome", cta: t.setup.continueWelcome };
+    store.onboarded || role === "staff" ? { ...step, href } : { ...step, href: "/dashboard/welcome", cta: t.setup.continueWelcome };
   const steps = [
     { key: "product", done: products > 0, ...setup(t.setup.product, "/dashboard/products/new") },
-    { key: "look", done: !!store.logo_image_id, ...setup(t.setup.look, "/dashboard/settings") },
+    { key: "look", done: !!store.logo_image_id, ...setup(t.setup.look, role === "owner" ? "/dashboard/settings" : "") },
     { key: "firstOrder", done: any_order, ...t.setup.firstOrder, href: `/s/${store.slug}` },
   ];
   const doneCount = steps.filter((s) => s.done).length;
@@ -186,7 +187,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                     <h3 className={`font-semibold leading-snug ${s.done ? "text-muted line-through decoration-1" : ""}`}>{s.title}</h3>
                     {!s.done && <p className="mt-0.5 text-sm text-muted">{s.body}</p>}
                   </div>
-                  {!s.done && (
+                  {!s.done && s.href && (
                     <Link href={s.href} className="btn btn-sm btn-quiet self-start sm:self-center shrink-0 max-sm:min-h-11">
                       {s.cta}
                     </Link>

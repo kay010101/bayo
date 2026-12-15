@@ -6,6 +6,7 @@ import { createSession, destroySession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { getSettings } from "@/lib/platform";
+import { planFeatures } from "@/lib/plan";
 import { getI18n } from "@/i18n/server";
 
 export type FormState = { error?: string; field?: string; values?: Record<string, string> } | undefined;
@@ -101,14 +102,24 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
       and created_at > now() - make_interval(mins => ${LOCK_MINUTES})`;
   if (fails >= MAX_FAILS) return { error: e.loginLocked, values };
 
-  const [u] = await sql<{ id: string; store_id: string; password_hash: string }[]>`
-    select id, store_id, password_hash from users where phone = ${phone}`;
+  const [u] = await sql<{ id: string; store_id: string; password_hash: string; role: string }[]>`
+    select id, store_id, password_hash, role from users where phone = ${phone}`;
   // Always run one bcrypt compare, so a wrong phone and a wrong password take the same time.
   const ok = await bcrypt.compare(password, u?.password_hash ?? DUMMY_HASH);
   if (!u || !ok) {
     await sql`insert into admin_audit (admin_id, action, target_type, target_id)
               values (null, 'merchant_login_failed', 'user', ${phone})`;
     return { error: e.loginWrong, field: "password", values };
+  }
+
+  // Staff past the plan's seats (after a downgrade) are refused by getMerchant(); say why here instead of
+  // signing them in only to bounce them back to this page. Same seat order as getMerchant (oldest first).
+  if (u.role === "staff") {
+    const [s] = await sql<{ plan: string; seat: number }[]>`
+      select st.plan, (select count(*)::int from users o
+        where o.store_id = me.store_id and o.role = 'staff' and (o.created_at, o.id) <= (me.created_at, me.id)) as seat
+      from users me join stores st on st.id = me.store_id where me.id = ${u.id}`;
+    if (!s || s.seat > planFeatures(s).staffSeats) return { error: e.staffLocked, values };
   }
 
   await createSession({ uid: u.id, sid: u.store_id });

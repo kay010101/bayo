@@ -60,8 +60,11 @@ async function api(method: "POST" | "DELETE", body: unknown) {
 type Status = "loading" | "off" | "on" | "denied";
 type Busy = "enable" | "test" | "disable" | "install" | null;
 
-/** Settings card: install the merchant app, and turn on new-order notifications for this device. */
-export function NotificationsCard({ publicKey }: { publicKey: string | null }) {
+/**
+ * Install the merchant app, and turn on new-order notifications for this device.
+ * `titled={false}` when the page heading already says what it is (/dashboard/app).
+ */
+export function NotificationsCard({ publicKey, titled = true }: { publicKey: string | null; titled?: boolean }) {
   const { m } = useI18n();
   const t = m.merchant.push;
   const env = parseEnv(useSyncExternalStore(noop, readEnv, () => SERVER_ENV));
@@ -234,10 +237,14 @@ export function NotificationsCard({ publicKey }: { publicKey: string | null }) {
   }
 
   return (
-    <section className="panel p-5 md:p-7">
-      <h2 className="text-xl font-semibold">{t.title}</h2>
-      <p className="text-sm text-muted mt-1">{t.note}</p>
-      <div className="mt-5 grid gap-6 md:grid-cols-2">
+    <section className="panel p-5 md:p-7" aria-label={titled ? undefined : t.title}>
+      {titled && (
+        <>
+          <h2 className="text-xl font-semibold">{t.title}</h2>
+          <p className="text-sm text-muted mt-1">{t.note}</p>
+        </>
+      )}
+      <div className={`${titled ? "mt-5 " : ""}grid gap-6 md:grid-cols-2`}>
         <div className="grid gap-3 content-start">
           <h3 className="font-semibold">{t.installTitle}</h3>
           {installBody}

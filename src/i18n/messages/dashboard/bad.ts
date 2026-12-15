@@ -17,6 +17,9 @@ const bad: typeof ar = {
     products: "بەرهەم",
     orders: "داخوازی",
     settings: "ڕێکخستن",
+    app: "ئەپ",
+    appLong: "ئەپ و ئاگەهداری",
+    appOpen: "پەڕا ئەپێ ڤەکە",
     newOrders: { one: "{n} داخوازیا نوی", other: "{n} داخوازیێن نوی" },
   },
   shell: {

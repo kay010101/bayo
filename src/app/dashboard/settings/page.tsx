@@ -13,8 +13,6 @@ import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoFor
 import { TelegramForm } from "./TelegramForm";
 import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
-import { pushPublicKey } from "@/lib/push";
-import { NotificationsCard } from "./NotificationsCard";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -62,7 +60,14 @@ export default async function Settings() {
       <DeliveryForm zones={zones} />
       <PaymentsForm s={s} />
       <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
-      <NotificationsCard publicKey={pushPublicKey()} />
+      {/* Install + notifications live on their own page so staff (who can't open settings) reach them too. */}
+      <section className="panel p-5 md:p-7 grid gap-3 justify-items-start">
+        <h2 className="text-xl font-semibold">{m.merchant.push.title}</h2>
+        <p className="text-sm text-muted">{m.merchant.push.note}</p>
+        <Link href="/dashboard/app" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
+          {m.dashboard.nav.appOpen}
+        </Link>
+      </section>
       <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
 
       {/* Pro perks: the storefront's "made with Bayo" line and staff logins. */}

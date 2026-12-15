@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireStore } from "@/lib/auth";
+import { requireOwner, requireStore } from "@/lib/auth";
 import { INT_MAX, isUuid, sql } from "@/lib/db";
 import { latinDigits } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
@@ -40,7 +40,8 @@ async function ownsImage(storeId: string, id: string) {
 
 /** Step 1: logo (optional), theme and button colour in one save. */
 export async function saveLook(_: WelcomeState, form: FormData): Promise<WelcomeState> {
-  const { store } = await requireStore();
+  // The store's look is a setting: owner only, like the appearance form.
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const e = m.merchant.errors;
   const logo = firstId(form.get("logo"));
@@ -80,7 +81,7 @@ export async function saveFirstProduct(_: WelcomeState, form: FormData): Promise
 
 /** Last step (or "skip the rest"): remember the welcome was done and land on the dashboard. */
 export async function finishWelcome() {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   await sql`update stores set onboarded = true where id = ${store.id}`;
   revalidatePath("/dashboard", "layout");
   redirect("/dashboard");

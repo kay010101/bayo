@@ -17,6 +17,9 @@ const ar = {
     products: "المنتجات",
     orders: "الطلبات",
     settings: "الإعدادات",
+    app: "التطبيق",
+    appLong: "التطبيق والإشعارات",
+    appOpen: "افتح صفحة التطبيق",
     newOrders: { one: "{n} طلب جديد", other: "{n} طلب جديد" },
   },
   shell: {

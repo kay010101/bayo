@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { getI18n } from "@/i18n/server";
 import { audit, requireAdmin } from "@/lib/admin";
 import { isUuid, sql } from "@/lib/db";
@@ -31,7 +32,8 @@ export async function confirmSubscription(_: RequestState, form: FormData): Prom
     amount: request.amount,
   });
   paths(request.store_id);
-  return { ok: r.confirmed };
+  // The row leaves the pending list (and its own message with it): say it on the page instead.
+  redirect("/admin/requests?done=confirmed");
 }
 
 /** Not paid (or wrong amount): close the request with an optional reason the merchant sees. */
@@ -49,5 +51,5 @@ export async function rejectSubscription(_: RequestState, form: FormData): Promi
   // The reason lives in the audit log; the merchant's billing page reads it from there.
   await audit(admin.id, "reject_subscription", "store", row.store_id, { request_id: id, reason });
   paths(row.store_id);
-  return { ok: r.rejected };
+  redirect("/admin/requests?done=rejected");
 }

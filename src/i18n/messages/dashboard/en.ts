@@ -17,6 +17,9 @@ const en: typeof ar = {
     products: "Products",
     orders: "Orders",
     settings: "Settings",
+    app: "App",
+    appLong: "App & notifications",
+    appOpen: "Open app settings",
     newOrders: { one: "{n} new order", other: "{n} new orders" },
   },
   shell: {

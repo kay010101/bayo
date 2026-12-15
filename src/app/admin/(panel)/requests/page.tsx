@@ -23,8 +23,9 @@ const TONE: Record<SubscriptionRequest["status"], string> = {
   cancelled: "bg-chip text-muted",
 };
 
-export default async function Requests() {
+export default async function Requests({ searchParams }: { searchParams: Promise<{ done?: string }> }) {
   await requireAdmin();
+  const { done } = await searchParams;
   const [{ m, locale }, pending, recent] = await Promise.all([
     getI18n(),
     sql<Row[]>`
@@ -52,6 +53,12 @@ export default async function Requests() {
         <h1 className="text-3xl font-bold">{t.title}</h1>
         <p className="text-muted mt-1 max-w-3xl">{t.sub}</p>
       </header>
+
+      {(done === "confirmed" || done === "rejected") && (
+        <p role="status" className="rounded-[16px] bg-[#e3f4ec] text-[#14653f] dark:bg-[#143a2b] dark:text-[#8ee6b9] px-4 py-3 font-medium">
+          {done === "confirmed" ? t.result.confirmed : t.result.rejected}
+        </p>
+      )}
 
       <section aria-labelledby="pending-title" className="grid gap-4">
         <h2 id="pending-title" className="text-xl font-bold">

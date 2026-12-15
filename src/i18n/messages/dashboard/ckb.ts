@@ -17,6 +17,9 @@ const ckb: typeof ar = {
     products: "بەرهەم",
     orders: "داواکاری",
     settings: "ڕێکخستن",
+    app: "ئەپ",
+    appLong: "ئەپ و ئاگادارکردنەوە",
+    appOpen: "پەڕەی ئەپ بکەرەوە",
     newOrders: { one: "{n} داواکاریی نوێ", other: "{n} داواکاریی نوێ" },
   },
   shell: {

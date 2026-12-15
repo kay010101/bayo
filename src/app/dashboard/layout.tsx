@@ -39,7 +39,7 @@ const BANNER_TONE = {
 } as const;
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { store } = await requireStore();
+  const { store, role } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.shell;
   const [{ count }] = await sql<{ count: number }[]>`
@@ -72,7 +72,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-dvh md:grid md:grid-cols-[250px_1fr]">
       <aside className="hidden md:flex flex-col gap-8 p-5 border-e border-line sticky top-0 h-dvh">
         <Logo href="/dashboard" />
-        <Nav newOrders={count} variant="side" />
+        <Nav newOrders={count} variant="side" role={role} />
         <div className="mt-auto grid gap-4 text-sm">
           {access.state === "open" && access.daysLeft != null && (
             <p className="text-muted">
@@ -80,9 +80,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <span className="tag tag-flat text-xs">{count1(t.days, access.daysLeft)}</span>
             </p>
           )}
-          <Link href="/dashboard/billing" className="text-bayo font-medium hover:underline underline-offset-4">
-            {m.dashboard.billing.nav}
-          </Link>
+          {role === "owner" && (
+            <Link href="/dashboard/billing" className="text-bayo font-medium hover:underline underline-offset-4">
+              {m.dashboard.billing.nav}
+            </Link>
+          )}
           <section aria-label={t.preferences}>
             <Preferences />
           </section>
@@ -107,6 +109,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <section aria-label={t.preferences} className="md:hidden">
               <Preferences />
             </section>
+            {/* Phones: the app & notifications page (owners have settings in the bottom bar instead of it). */}
+            <Link
+              href="/dashboard/app"
+              className="md:hidden btn btn-sm btn-quiet w-10 px-0"
+              aria-label={m.dashboard.nav.appLong}
+              title={m.dashboard.nav.appLong}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />
+              </svg>
+            </Link>
             <Link
               href={`/s/${store.slug}`}
               target="_blank"
@@ -138,7 +151,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
                     </a>
                   )
                 ) : (
-                  banner.cta && (
+                  // Renewing is the owner's job (billing is owner only): staff just see the notice.
+                  banner.cta && role === "owner" && (
                     <>
                       <Link href="/dashboard/billing" className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
                         {banner.cta}
@@ -164,7 +178,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         )}
         <main className="px-5 md:px-10 py-8 max-w-5xl">{children}</main>
       </div>
-      <Nav newOrders={count} variant="bottom" />
+      <Nav newOrders={count} variant="bottom" role={role} />
       <PwaRegister />
     </div>
   );

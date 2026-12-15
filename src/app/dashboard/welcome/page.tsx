@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getI18n } from "@/i18n/server";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { WelcomeSteps, type WelcomeStore } from "./WelcomeSteps";
 
@@ -14,7 +14,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * (first product added + store link shared). Never forced: /dashboard does not redirect here.
  */
 export default async function WelcomePage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
-  const { store } = await requireStore();
+  // First-run setup (store look included) is the owner's: staff go to products with the owner-only notice.
+  const { store } = await requireOwner();
   const { step } = await searchParams;
   const [{ products }] = await sql<{ products: number }[]>`
     select count(*)::int as products from products where store_id = ${store.id} and not is_draft`;

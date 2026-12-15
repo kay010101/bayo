@@ -66,7 +66,7 @@ export async function POST(req: Request) {
       {
         title: t.testTitle,
         body: f(t.testBody, { store: me.store.name }),
-        url: "/dashboard/settings",
+        url: "/dashboard/app",
         tag: "bayo-test",
         lang: HTML_LANG[locale],
         dir: DIR[locale],

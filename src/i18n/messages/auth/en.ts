@@ -49,6 +49,7 @@ const en: typeof ar = {
     loginPhone: "Enter a valid Iraqi phone number",
     loginWrong: "Wrong number or password. Check them and try again",
     loginLocked: "Too many attempts. Wait 15 minutes and try again",
+    staffLocked: "The store's current plan doesn't include your login. Ask the store owner to upgrade",
   },
 };
 
