@@ -24,13 +24,13 @@ const ar = {
     badge: "متاجر لبيجات الإنستا بالعراق",
     titleA: "خلّي رابط البايو",
     titleB: "يبيع بدالك",
-    lead: "متجر لبيجك فيه كل منتج بسعره ومقاساته. الزبون يطلب بنفسه، والطلب يوصلك جاهز على الواتساب، والدفع كاش أو إلكتروني.",
+    lead: "اعرض منتجاتك بأسعارها ومقاساتها برابط واحد على الإنستا. زبونك يختار، والطلب يوصلك مرتّب على الواتساب.",
     ctaOpen: "افتح متجرك ببلاش",
     ctaDashboard: "روح للوحة التحكم",
     demo: "شوف متجر تجريبي",
     trialNote: "{days} يوم تجربة بكل المزايا. بدون بطاقة ولا عقد.",
   },
-  /** Product names on the hero wall and in the phone mockups (keys match data.ts). */
+  /** Product names in the hero deck and in the phone mockups (keys match data.ts). */
   products: {
     abaya: "عباية سادة",
     perfume: "عطر عود",

@@ -43,9 +43,9 @@ export function WhatsNew({ l, common, locale }: Props) {
   const steps = ["new", "confirmed", "shipped"] as const;
   return (
     <section id="new" className="mx-auto max-w-6xl px-5 pt-4 pb-20 md:pb-28 scroll-mt-24">
-      <span data-reveal className="tag">{t.badge}</span>
+      <span data-reveal className="text-bayo font-semibold">{t.badge}</span>
       <h2 data-reveal className="mt-5 text-[2.1rem] sm:text-4xl md:text-[3.2rem] leading-[1.3] font-semibold max-w-3xl">
-        {t.titleA} <span className="iris-text">{t.titleB}</span>
+        {t.titleA} <span className="text-bayo">{t.titleB}</span>
       </h2>
       <p data-reveal className="mt-4 text-lg text-ink/70 max-w-xl">{t.lead}</p>
 
@@ -105,7 +105,7 @@ export function WhatsNew({ l, common, locale }: Props) {
             <div className="flex items-center gap-2.5 min-w-0 rounded-[14px] bg-paper/70 p-2 pe-3">
               <img src="/landing/sneakers.webp" alt="" className="w-11 h-12 object-cover rounded-[10px]" />
               <span className="flex-1 min-w-0 truncate text-sm font-medium">{l.products.sneakers}</span>
-              <span className="tag tag-flat lp-num text-xs shrink-0">{f(t.stock.left, { n: num(2, locale) })}</span>
+              <span className="chip bg-chip lp-num text-xs shrink-0">{f(t.stock.left, { n: num(2, locale) })}</span>
             </div>
             <div className="flex items-center gap-2.5 min-w-0 rounded-[14px] bg-paper/70 p-2 pe-3">
               <img src="/landing/hoodie.webp" alt="" className="w-11 h-12 object-cover rounded-[10px] grayscale opacity-70" />

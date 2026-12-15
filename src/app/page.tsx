@@ -3,8 +3,9 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Preferences } from "@/components/Preferences";
 import { Reveal } from "@/components/landing/Reveal";
-import { wall, type WallItem } from "@/components/landing/data";
+import { wall } from "@/components/landing/data";
 import { WhatsNew } from "@/components/landing/WhatsNew";
+import { ProductDeck } from "@/components/landing/ProductDeck";
 import { CheckIcon, PlusIcon, WhatsAppIcon } from "@/components/landing/icons";
 import { getSettings } from "@/lib/platform";
 import { PLAN_FEATURES } from "@/lib/plan";
@@ -37,24 +38,17 @@ const STRIKE_FIT: Record<Exclude<Locale, "ar">, { em: number; max: string }> = {
   en: { em: 5.6, max: "7.5rem" },
 };
 
-function WallCard({ item, locale }: { item: WallItem; locale: Locale }) {
-  return (
-    <figure className="relative">
-      <img src={item.src} alt="" className="w-full aspect-[4/5] object-cover rounded-[22px]" loading="eager" />
-      <span className="tag lp-num absolute bottom-3 start-3 text-[0.8rem]">{num(item.price, locale)}</span>
-    </figure>
-  );
-}
+const themes = ["soft", "boutique", "night"] as const;
 
-function PhoneStore({ theme, l, locale }: { theme: "soft" | "boutique" | "night"; l: L; locale: Locale }) {
+function PhoneStore({ theme, l, locale }: { theme: (typeof themes)[number]; l: L; locale: Locale }) {
   const t = {
     soft: { bg: "#fff", fg: "#17141f", muted: "#6f6a7a", r: 12, accent: "#4F2BF5", accentFg: "#fff", font: "var(--font-display)", items: [0, 2, 7, 11] },
     boutique: { bg: "#fbf6f4", fg: "#2a1a1f", muted: "#7d6a6f", r: 2, accent: "#8C2F45", accentFg: "#fff", font: "var(--font-naskh)", items: [1, 8, 3, 6] },
-    night: { bg: "#121016", fg: "#f3f1f7", muted: "#a49eb3", r: 18, accent: "#FFD43B", accentFg: "#121016", font: "var(--font-display)", items: [9, 5, 2, 11] },
+    night: { bg: "#121016", fg: "#f3f1f7", muted: "#a49eb3", r: 18, accent: "var(--color-bayo-solid)", accentFg: "#fff", font: "var(--font-display)", items: [9, 5, 2, 11] },
   }[theme];
   return (
     <div
-      className="rounded-[42px] bg-ink p-2.5 shadow-[0_30px_60px_-30px_rgba(28,20,51,0.55)] dark:bg-[#07050d] dark:ring-1 dark:ring-white/10 dark:shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]"
+      className="rounded-[42px] bg-on-tag p-2.5 shadow-float dark:ring-1 dark:ring-line"
       aria-hidden
     >
       <div className="rounded-[34px] overflow-hidden flex flex-col" style={{ background: t.bg, color: t.fg }}>
@@ -66,7 +60,7 @@ function PhoneStore({ theme, l, locale }: { theme: "soft" | "boutique" | "night"
         <div className="grid grid-cols-2 gap-2.5 px-3">
           {t.items.map((i) => (
             <div key={i} className="min-w-0">
-              <img src={wall[i].src} alt="" className="w-full aspect-[4/5] object-cover" style={{ borderRadius: t.r }} />
+              <img loading="lazy" src={wall[i].src} alt="" className="w-full aspect-[4/5] object-cover" style={{ borderRadius: t.r }} />
               <div className="mt-1.5 truncate text-[0.72rem] leading-tight">{l.products[wall[i].id]}</div>
               <div className="lp-num mt-0.5 text-[0.72rem] font-bold">{money(wall[i].price, locale)}</div>
             </div>
@@ -94,15 +88,14 @@ export default async function Home() {
   };
   const primaryHref = session ? "/dashboard" : "/signup";
   const primaryLabel = session ? l.hero.ctaDashboard : l.hero.ctaOpen;
-  const cols = [0, 1, 2, 3, 4].map((c) => wall.filter((_, i) => i % 5 === c).concat(wall.filter((_, i) => (i + 2) % 5 === c)));
   const sections = [
     ["#bakam", l.nav.why],
     ["#new", l.nav.whatsNew],
     ["#themes", l.nav.themes],
     ["#pricing", l.nav.pricing],
   ] as const;
-  const hoverGlass = "transition-colors duration-(--dur-fast) hover:bg-white/80 active:bg-white dark:hover:bg-white/10 dark:active:bg-white/15";
-  const navLink = `px-4 h-10 grid place-items-center rounded-full ${hoverGlass}`;
+  const navHover = "transition-colors duration-(--dur-fast) hover:bg-paper active:bg-chip";
+  const navLink = `px-4 h-10 grid place-items-center rounded-full ${navHover}`;
   const menuLink = "flex items-center h-11 px-4 rounded-[14px] transition-colors duration-(--dur-fast) hover:bg-paper active:bg-chip";
   /* One rhythm for the whole page: every section title, lead and grid uses these. */
   const h2 = "text-[2.1rem] sm:text-4xl md:text-[3.2rem] leading-[1.3] font-semibold";
@@ -114,12 +107,12 @@ export default async function Home() {
   const chatTone = ["bg-[#ffd9ec] text-[#7a1f4c]", "bg-[#d9d2ff] text-[#3a22b8]", "bg-[#ffe9c7] text-[#7a4a00]", "bg-[#cfeee0] text-[#0f5a3c]"];
 
   return (
-    <div className="min-h-dvh overflow-x-clip">
+    <div className="bayo-home min-h-dvh overflow-x-clip">
       <Reveal />
 
-      {/* ============ Floating glass nav ============ */}
-      <header className="fixed top-3 inset-x-3 z-50">
-        <div className="glass mx-auto max-w-6xl h-16 rounded-full ps-5 pe-2 flex items-center justify-between gap-3">
+      {/* ============ Store navigation ============ */}
+      <header className="fixed top-3 sm:top-5 inset-x-3 z-50">
+        <div className="mx-auto max-w-[76rem] min-h-16 sm:min-h-[72px] rounded-full bg-surface shadow-soft ps-4 sm:ps-6 pe-2.5 flex items-center justify-between gap-1 sm:gap-3">
           <Logo />
           <nav className="hidden xl:flex items-center gap-1 text-[0.95rem]" aria-label={l.nav.label}>
             {sections.map(([h, label]) => (
@@ -134,7 +127,7 @@ export default async function Home() {
           <div className="flex items-center gap-1.5">
             <Preferences className="hidden md:flex me-1" />
             {!session && (
-              <Link href="/login" className={`hidden md:inline-flex btn btn-sm ${hoverGlass}`}>
+              <Link href="/login" className={`hidden md:inline-flex btn btn-sm ${navHover}`}>
                 {l.nav.login}
               </Link>
             )}
@@ -153,7 +146,7 @@ export default async function Home() {
             <details data-menu className="relative xl:hidden">
               <summary
                 aria-label={l.nav.menu}
-                className={`list-none [&::-webkit-details-marker]:hidden cursor-pointer w-11 h-11 grid place-items-center rounded-full ${hoverGlass}`}
+                className={`list-none [&::-webkit-details-marker]:hidden cursor-pointer w-11 h-11 grid place-items-center rounded-full ${navHover}`}
               >
                 <svg viewBox="0 0 24 24" aria-hidden className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 7h16M4 12h16M4 17h16" />
@@ -186,105 +179,54 @@ export default async function Home() {
       </header>
 
       <main>
-        {/* ============ Hero: a living wall of Iraqi shop products ============ */}
-        <section className="relative min-h-[100svh] overflow-hidden grid place-items-center px-4 pt-24 pb-12">
-          <div
-            className="absolute inset-0 grid grid-cols-3 md:grid-cols-5 gap-4 px-4 [mask-image:linear-gradient(to_bottom,transparent,black_18%,black_82%,transparent)]"
-            aria-hidden
-          >
-            {cols.map((col, c) => (
-              <div key={c} className={`overflow-hidden ${c > 2 ? "hidden md:block" : ""}`}>
-                <div className="mq-col" data-dir={c % 2 ? "down" : "up"} style={{ ["--dur" as string]: `${54 + c * 9}s` }}>
-                  {[...col, ...col].map((item, i) => (
-                    <WallCard key={i} item={item} locale={locale} />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* 720px: room for both CTAs on one line in Kurdish too (their labels are about 70% longer than Arabic). */}
-          <div className="relative w-full max-w-[720px]">
-            <img
-              src="/landing/3d-tag.webp"
-              alt=""
-              aria-hidden
-              className="floaty absolute -top-12 md:-top-16 -start-6 md:-start-24 w-24 md:w-40 z-10 pointer-events-none"
-              style={{ ["--r" as string]: "-14deg", ["--dur" as string]: "7s" }}
-            />
-            <div className="glass bg-white/85 dark:bg-[rgba(27,21,48,0.9)] rounded-[28px] md:rounded-[36px] px-5 py-10 sm:px-8 md:px-14 md:py-14 text-center">
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 dark:bg-white/[0.07] dark:ring-1 dark:ring-white/10 px-4 min-h-9 py-1 text-sm leading-snug">
-                <span className="live-dot" aria-hidden />
-                {l.hero.badge}
+        <section className="store-intro mx-auto grid max-w-[76rem] items-center px-5 lg:grid-cols-2">
+          <div className="min-w-0 text-center lg:text-start">
+            <h1 className="store-headline font-bold tracking-tight">
+              {l.hero.titleA}<br />
+              <span className="relative inline-block text-bayo">
+                {l.hero.titleB}
+                <svg viewBox="0 0 350 24" preserveAspectRatio="none" aria-hidden className="absolute top-full inset-x-0 w-full h-[0.23em] overflow-visible rtl:-scale-x-100">
+                  <path d="M2 19Q128 -5 271 6Q309 8 346 17C355 21 337 22 327 20Q202 3 5 23Q-3 23 2 19Z" fill="currentColor" />
+                </svg>
               </span>
-              <h1 className="mt-6 text-[2.6rem] leading-[1.3] md:text-[4.4rem] md:leading-[1.25] font-semibold">
-                {l.hero.titleA}
-                <br />
-                <span className="iris-text font-bold">{l.hero.titleB}</span>
-              </h1>
-              <p className="mt-5 md:mt-6 text-[1.05rem] sm:text-lg md:text-xl text-ink/75 max-w-[30rem] mx-auto">{l.hero.lead}</p>
-              {/* Phones and small tablets: full-width stack, so long labels get the whole card and stay on one line.
-                  From md: side by side and never broken mid-label; if a language is ever too long for one row they wrap as whole buttons. */}
-              <div className="mt-8 flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center justify-center gap-3">
-                <Link
-                  href={primaryHref}
-                  className="btn btn-primary btn-sheen min-h-[58px] px-5 sm:px-7 text-base sm:text-lg leading-snug text-balance md:whitespace-nowrap"
-                >
-                  {primaryLabel}
-                </Link>
-                <Link
-                  href="/s/demo"
-                  className="btn bg-surface text-ink ring-1 ring-line min-h-[58px] px-5 sm:px-7 leading-snug text-balance md:whitespace-nowrap hover:bg-ink hover:text-paper hover:ring-ink dark:ring-white/10"
-                >
-                  {l.hero.demo}
-                </Link>
-              </div>
-              <p className="mt-4 text-sm text-muted">{f(l.hero.trialNote, { days: num(days, locale) })}</p>
+            </h1>
+            <p className="mx-auto lg:ms-0 mt-7 sm:mt-10 max-w-[32rem] text-base sm:text-xl text-ink/80">{l.hero.lead}</p>
+            <div className="store-actions flex flex-wrap justify-center lg:justify-start gap-2 sm:gap-3 mt-5 sm:mt-8">
+              <Link href={primaryHref} className="btn btn-primary">
+                {primaryLabel}
+                <svg viewBox="0 0 24 24" className="size-5 shrink-0 rtl:-scale-x-100" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 12h16m-7-7 7 7-7 7" />
+                </svg>
+              </Link>
+              <Link href="/s/demo" className="btn bg-surface hover:bg-ink hover:text-paper">
+                <svg viewBox="0 0 24 24" className="size-5 shrink-0" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 11v9h16v-9M4 4h16l2 5a3.34 3.34 0 0 1-6.67 0 3.33 3.33 0 0 1-6.66 0A3.34 3.34 0 0 1 2 9zM9.5 20v-5h5v5" />
+                </svg>
+                {l.hero.demo}
+              </Link>
             </div>
+            <p className="mt-3 sm:mt-5 text-sm text-muted">{f(l.hero.trialNote, { days: num(days, locale) })}</p>
           </div>
-        </section>
-
-        {/* ============ What pages sell: horizontal ribbon ============ */}
-        <section aria-label={l.sellsLabel} className="py-5 overflow-hidden border-y border-line bg-white/50 dark:bg-white/[0.03]">
-          <div className="mq-row" style={{ ["--dur" as string]: "45s" }}>
-            {[...l.sells, ...l.sells].map((s, i) => (
-              <span
-                key={i}
-                aria-hidden={i >= l.sells.length || undefined}
-                className="shrink-0 inline-flex items-center gap-3 rounded-full bg-surface ring-1 ring-line/70 px-5 h-12 display text-[1.05rem] dark:ring-white/[0.06]"
-              >
-                <span className="w-2.5 h-2.5 rounded-full bg-tag ring-[1.5px] ring-on-tag" aria-hidden />
-                {s}
-              </span>
-            ))}
-          </div>
+          <ProductDeck />
         </section>
 
         {/* ============ The «بكم؟» moment ============ */}
-        <section id="bakam" className="mx-auto max-w-6xl px-5 pt-20 md:pt-28 pb-4 scroll-mt-24">
-          <div className="grid md:grid-cols-[1.3fr_1fr] items-center gap-6" data-watch>
+        <section id="bakam" className="mx-auto max-w-[76rem] px-5 pt-8 md:pt-14 scroll-mt-24">
+          <div className="relative grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-5 lg:gap-8 text-center md:text-start" data-watch>
             <h2
-              className={`display font-bold leading-[1.15] ${locale === "ar" ? "text-[7.5rem] md:text-[13rem]" : "bakam-fit"}`}
+              className={`display font-bold leading-[1.15] tracking-tight md:text-center ${locale === "ar" ? "text-[5.5rem] md:text-[clamp(7rem,13vw,11rem)]" : "bakam-fit"}`}
               style={locale === "ar" ? undefined : { ["--em" as string]: STRIKE_FIT[locale].em, ["--max" as string]: STRIKE_FIT[locale].max }}
             >
               <span className="strike whitespace-nowrap">{l.bakam.word}</span>
             </h2>
-            <div className="relative">
-              <img
-                src="/landing/3d-bubble.webp"
-                alt=""
-                aria-hidden
-                className="floaty w-40 md:w-56 mb-4"
-                style={{ ["--r" as string]: "8deg", ["--dur" as string]: "6.5s" }}
-              />
-              <p className="text-2xl md:text-3xl font-medium leading-snug display">
-                {l.bakam.line} <span className="iris-text">{l.bakam.lineHi}</span> {l.bakam.lineEnd}
-              </p>
-            </div>
+            <img src="/landing/3d-bubble.webp" alt="" className="hidden md:block w-24 lg:w-32 rotate-12" />
+            <p className="text-xl md:text-[1.45rem] lg:text-[1.85rem] font-semibold leading-snug display">
+              {l.bakam.line} <span className="text-bayo">{l.bakam.lineHi}</span> {l.bakam.lineEnd}
+            </p>
           </div>
 
           {/* chat → ready order */}
-          <div className="seq mt-12 md:mt-16 grid md:grid-cols-2 gap-4">
+          <div className="seq mt-7 md:mt-10 grid md:grid-cols-2 gap-4">
             <div className="card p-6 md:p-8 flex flex-col">
               <h3 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>{l.bakam.beforeTitle}</h3>
               <div className="mt-5 grid gap-3">
@@ -339,7 +281,7 @@ export default async function Home() {
         {/* ============ Bento: what's inside ============ */}
         <section className={section}>
           <h2 data-reveal className={`${h2} max-w-3xl`}>
-            {l.features.titleA} <span className="iris-text">{l.features.titleB}</span>
+            {l.features.titleA} <span className="text-bayo">{l.features.titleB}</span>
           </h2>
           <div className="mt-10 md:mt-12 grid md:grid-cols-6 gap-4">
             {/* payments */}
@@ -441,27 +383,35 @@ export default async function Home() {
         <WhatsNew l={l} common={m.common} locale={locale} />
 
         {/* ============ Themes ============ */}
-        <section id="themes" className="py-20 md:py-28 bg-surface scroll-mt-24">
-          <div className="mx-auto max-w-6xl px-5">
-            <h2 data-reveal className={h2}>
-              {l.themes.titleA} <span className="iris-text">{l.themes.titleB}</span>
-            </h2>
-            <p data-reveal className={lead}>{l.themes.lead}</p>
-          </div>
-          {/* Phones: one swipeable row (each mockup snaps to the centre). From sm: the three side by side. */}
-          <div
-            data-reveal
-            className="lp-snap mt-10 md:mt-14 flex gap-5 overflow-x-auto snap-x snap-mandatory px-[11vw] pt-2 pb-12 -mb-10 sm:mb-0 sm:pb-2 sm:mx-auto sm:max-w-5xl sm:grid sm:grid-cols-3 sm:gap-8 md:gap-10 sm:overflow-visible sm:px-5 sm:pt-6"
-          >
-            {(["soft", "boutique", "night"] as const).map((k, i) => (
-              <figure key={k} className={`w-[78vw] max-w-[320px] shrink-0 snap-center sm:w-auto sm:max-w-none ${i === 1 ? "sm:-translate-y-6" : ""}`}>
-                <PhoneStore theme={k} l={l} locale={locale} />
-                <figcaption className="mt-5 text-center">
-                  <span className="display text-xl font-semibold">{l.themes[k].name}</span>
-                  <span className="block mt-1 text-muted text-balance">{l.themes[k].desc}</span>
-                </figcaption>
-              </figure>
-            ))}
+        <section id="themes" className="py-12 md:py-20 bg-surface scroll-mt-24">
+          <div className="theme-studio mx-auto max-w-6xl px-5 grid items-center gap-8 md:grid-cols-2">
+            <div>
+              <h2 className={h2}>
+                {l.themes.titleA} <span className="text-bayo">{l.themes.titleB}</span>
+              </h2>
+              <p className={lead}>{l.themes.lead}</p>
+              <fieldset className="mt-6 grid grid-cols-3 gap-2 md:grid-cols-1">
+                <legend className="sr-only">{l.nav.themes}</legend>
+                {themes.map((k) => (
+                  <label key={k} className="theme-choice">
+                    <input type="radio" name="theme-preview" value={k} defaultChecked={k === "soft"} className="sr-only" />
+                    <span>
+                      <span className="block text-base md:text-xl font-semibold">{l.themes[k].name}</span>
+                      <span className="hidden md:block text-muted">{l.themes[k].desc}</span>
+                    </span>
+                    <span className="theme-dot" aria-hidden />
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            <div className="grid place-items-center">
+              {themes.map((k) => (
+                <figure key={k} data-preview={k} className="w-full max-w-[300px]">
+                  <PhoneStore theme={k} l={l} locale={locale} />
+                  <figcaption className="mt-5 text-center text-muted md:hidden">{l.themes[k].desc}</figcaption>
+                </figure>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -471,7 +421,7 @@ export default async function Home() {
           <ol className="mt-10 md:mt-12 grid md:grid-cols-3 gap-4">
             {l.steps.items.map((s, i) => (
               <li key={s.title} data-reveal style={{ ["--d" as string]: `${i * 0.1}s` }} className="card p-6 md:p-8 max-md:flex max-md:items-start max-md:gap-5">
-                <span className="display lp-num text-5xl md:text-6xl leading-none font-semibold iris-text shrink-0" aria-hidden>{num(i + 1, locale)}</span>
+                <span className="display lp-num text-5xl md:text-6xl leading-none font-semibold text-bayo shrink-0" aria-hidden>{num(i + 1, locale)}</span>
                 <div className="md:mt-6">
                   <h3 className="text-xl font-semibold leading-snug">{s.title}</h3>
                   <p className="mt-2 text-ink/70">{s.body}</p>
@@ -484,7 +434,7 @@ export default async function Home() {
         {/* ============ Pricing ============ */}
         <section id="pricing" className="mx-auto max-w-6xl px-5 pt-4 pb-20 md:pb-28 scroll-mt-24">
           <h2 data-reveal className={h2}>
-            {l.pricing.titleA} <span className="iris-text">{l.pricing.titleB}</span>
+            {l.pricing.titleA} <span className="text-bayo">{l.pricing.titleB}</span>
           </h2>
           <p data-reveal className={`${lead} max-w-2xl`}>{f(l.pricing.lead, { days: num(days, locale) })}</p>
           <div className="mt-10 md:mt-12 grid md:grid-cols-2 gap-4">
@@ -513,7 +463,7 @@ export default async function Home() {
               className="relative card p-6 sm:p-8 md:p-10 bg-ink text-white flex flex-col overflow-hidden dark:bg-[#231a47] dark:bg-[linear-gradient(160deg,#33246e_0%,#1d1636_75%)] dark:ring-1 dark:ring-bayo/40"
             >
               <img src="/landing/3d-bag.webp" alt="" aria-hidden className="floaty absolute -top-4 -end-4 w-32 md:w-40 opacity-95 pointer-events-none" style={{ ["--r" as string]: "10deg" }} />
-              <span className="tag self-start">{l.pricing.pro.badge}</span>
+              <span className="self-start rounded-full bg-white/15 px-3 py-1 text-sm font-semibold">{l.pricing.pro.badge}</span>
               <h3 className="mt-4 text-2xl font-semibold">{l.pricing.pro.name}</h3>
               <p className="mt-1 text-white/65">{l.pricing.pro.for}</p>
               <p className="mt-8 flex flex-wrap items-baseline gap-x-2.5">
@@ -523,7 +473,7 @@ export default async function Home() {
               <ul className="mt-8 mb-10 pt-8 border-t border-white/15 grid gap-3.5 text-white/90">
                 {l.pricing.pro.features.map((x) => (
                   <li key={x} className="flex items-start gap-3">
-                    <CheckIcon className="w-5 h-5 shrink-0 mt-[0.3rem] text-tag" />
+                    <CheckIcon className="w-5 h-5 shrink-0 mt-[0.3rem] text-white" />
                     <span>{f(x, planVars)}</span>
                   </li>
                 ))}

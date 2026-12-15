@@ -22,12 +22,12 @@ const en: typeof ar = {
   },
   hero: {
     badge: "Stores for Instagram pages in Iraq",
-    titleA: "Let your link in bio",
+    titleA: "Let your bio link",
     titleB: "do the selling",
-    lead: "A store for your page with every product, its price and its sizes. Customers order on their own, the order lands on your WhatsApp ready to go, and they pay cash or online.",
-    ctaOpen: "Open your store for free",
+    lead: "Turn your Instagram bio into a storefront. Shoppers pick a product and size, see the price and send the order straight to your WhatsApp.",
+    ctaOpen: "Start for free",
     ctaDashboard: "Go to your dashboard",
-    demo: "See a demo store",
+    demo: "Explore the demo",
     trialNote: "{days}-day trial with every feature. No card, no contract.",
   },
   products: {
