@@ -35,7 +35,7 @@ export default async function StoreHome({ params, searchParams }: P) {
 
   const all = await sql<Pick<Product, "id" | "name" | "price" | "compare_price" | "category" | "images" | "stock">[]>`
     select id, name, price, compare_price, category, images, stock
-    from products where store_id = ${store.id} and is_visible order by sort desc, created_at desc`;
+    from products where store_id = ${store.id} and is_visible and not is_draft order by sort desc, created_at desc`;
   const categories = [...new Set(all.map((p) => p.category).filter(Boolean))];
   const products = c ? all.filter((p) => p.category === c) : all;
   const dims = await imageDims(products.map((p) => p.images[0]));

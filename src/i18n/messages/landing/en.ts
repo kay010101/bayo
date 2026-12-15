@@ -178,22 +178,23 @@ const en: typeof ar = {
   pricing: {
     titleA: "Just two plans,",
     titleB: "in Iraqi dinars.",
-    lead: "During launch, every feature is on in both plans. Each plan starts with a {days}-day trial, and Bayo takes no commission on your sales.",
+    lead: "Both plans have every selling feature. Each plan starts with a {days}-day trial, and Bayo takes no commission on your sales.",
     perMonth: "IQD / month",
     start: "Start your trial",
     basic: {
       name: "Basic",
       for: "For pages just starting out",
-      features: ["Unlimited products and orders", "Cash on delivery, bank transfer and Wayl online payment", "Delivery fees per governorate and discount coupons", "3 themes, 4 languages and store stats"],
+      features: ["Unlimited products and orders", "Cash on delivery, bank transfer and Wayl online payment", "Coupons, Telegram alerts, Meta and TikTok pixels, delivery labels", "3 themes, 4 languages and store stats", "{aiBasic} AI product descriptions a month"],
     },
     pro: {
-      badge: "Same features",
+      badge: "Just your brand",
       name: "Pro",
       for: "For pages that sell every day",
       features: [
         "Everything in Basic",
-        "Telegram alerts, Meta and TikTok pixels",
-        "Delivery labels and Excel export",
+        "No “made with Bayo” line at the bottom of your store",
+        "Up to {staff} staff logins",
+        "{ai} AI product descriptions a month",
       ],
     },
     setup: "Want someone to set up the whole store for you? We add your first 30 products and hand it over within 24 hours for a one-time {price}.",

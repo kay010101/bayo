@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { latinDigits } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
@@ -27,7 +27,7 @@ function tiktokId(v: string) {
 }
 
 export async function saveMarketing(_: MarketingState, form: FormData): Promise<MarketingState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const t = m.merchant.marketing;
   const meta = metaId(raw(form.get("meta")));

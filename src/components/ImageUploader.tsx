@@ -40,7 +40,7 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number) {
 }
 
 /** Returns a smaller file ready to upload, or the original when it is fine as is (or cannot be decoded here, e.g. HEIC on some browsers). */
-async function prepareImage(file: File): Promise<File> {
+export async function prepareImage(file: File): Promise<File> {
   if (file.type === "image/gif") return file; // may be animated: leave it to the server
   let img: Awaited<ReturnType<typeof decode>>;
   try {

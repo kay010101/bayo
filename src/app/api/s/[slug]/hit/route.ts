@@ -48,7 +48,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ slug: s
       await sql`
         insert into store_stats (store_id, day, product_id, views)
         select s.id, (now() at time zone 'Asia/Baghdad')::date, p.id, 1
-        from stores s join products p on p.store_id = s.id and p.id = ${productId}
+        from stores s join products p on p.store_id = s.id and p.id = ${productId} and p.is_visible and not p.is_draft
         where s.slug = ${slug} and s.id is distinct from ${ownStore}::uuid
         on conflict (store_id, day, (coalesce(product_id, '00000000-0000-0000-0000-000000000000'::uuid)))
         do update set views = store_stats.views + 1`;

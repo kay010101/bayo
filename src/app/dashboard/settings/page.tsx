@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { requireStore } from "@/lib/auth";
+import Link from "next/link";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { displayPhone, GOVERNORATES } from "@/lib/iraq";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
 import { f, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
+import { planFeatures } from "@/lib/plan";
 import { logout } from "../../(auth)/actions";
 import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
 import { TelegramForm } from "./TelegramForm";
@@ -18,7 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Settings() {
-  const { store } = await requireStore();
+  // Staff can't change store settings: requireOwner sends them to the products page.
+  const { store } = await requireOwner();
   const { m, locale } = await getI18n();
   const shell = m.dashboard.shell;
   const access = storeAccess(store);
@@ -58,6 +61,35 @@ export default async function Settings() {
       <PaymentsForm s={s} />
       <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
       <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
+
+      {/* Pro perks: the storefront's "made with Bayo" line and staff logins. */}
+      <section className="panel p-5 md:p-7 grid gap-5 md:grid-cols-2">
+        <div className="grid gap-2 content-start justify-items-start">
+          <h2 className="text-xl font-semibold">{m.dashboard.plan.brandingTitle}</h2>
+          <p className="text-sm text-muted">
+            {f(
+              !planFeatures(store).hideBranding
+                ? m.dashboard.plan.brandingShown
+                : store.plan === "trial"
+                  ? m.dashboard.plan.brandingTrial
+                  : m.dashboard.plan.brandingHidden,
+              { line: m.store.footer.madeWith },
+            )}
+          </p>
+          {store.plan !== "pro" && (
+            <Link href="/dashboard/billing" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
+              {m.dashboard.plan.plans}
+            </Link>
+          )}
+        </div>
+        <div className="grid gap-2 content-start justify-items-start md:border-s md:border-line md:ps-5">
+          <h2 className="text-xl font-semibold">{m.dashboard.plan.teamTitle}</h2>
+          <p className="text-sm text-muted">{m.dashboard.plan.teamBody}</p>
+          <Link href="/dashboard/team" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
+            {m.dashboard.plan.teamOpen}
+          </Link>
+        </div>
+      </section>
 
       {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
       <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">

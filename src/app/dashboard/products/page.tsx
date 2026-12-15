@@ -8,6 +8,8 @@ import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql, type Product } from "@/lib/db";
 import { adjustStock, toggleProduct } from "../actions";
+import { logout } from "../../(auth)/actions";
+import { Drafts } from "./bulk/Drafts";
 
 /** At or below this count a product shows the "low" badge (same threshold as the storefront). */
 const LOW_STOCK = 3;
@@ -17,14 +19,22 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: m.dashboard.meta.products };
 }
 
-export default async function Products({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string }> }) {
+export default async function Products({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string; owner_only?: string; drafts?: string }> }) {
   const { store } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.products;
   const s = m.dashboard.stock;
   const sp = await searchParams;
-  const products = await sql<Product[]>`
+  const all = await sql<Product[]>`
     select * from products where store_id = ${store.id} order by sort desc, created_at desc`;
+  // Bulk-upload drafts are finished in their own list at the top; they never count as store products.
+  const drafts = all.filter((p) => p.is_draft);
+  const products = all.filter((p) => !p.is_draft);
+  const createdN = Number(sp.drafts);
+  const created =
+    Number.isInteger(createdN) && createdN > 0 && drafts.length > 0
+      ? f(createdN === 1 ? m.dashboard.bulk.drafts.created.one : m.dashboard.bulk.drafts.created.other, { n: num(createdN, locale) })
+      : undefined;
   const base = process.env.APP_URL ?? "";
   // The "How much?" reply goes to the store's customers, so it is written in the store's language, not the merchant's UI language.
   const replyLocale = isLocale(store.default_lang) ? store.default_lang : DEFAULT_LOCALE;
@@ -41,10 +51,25 @@ export default async function Products({ searchParams }: { searchParams: Promise
               : t.none}
           </p>
         </div>
-        <Link href="/dashboard/products/new" className="btn btn-primary shrink-0">
-          {t.add}
-        </Link>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link href="/dashboard/products/bulk" className="btn btn-ghost">
+            {m.dashboard.bulk.open}
+          </Link>
+          <Link href="/dashboard/products/new" className="btn btn-primary">
+            {t.add}
+          </Link>
+        </div>
       </div>
+
+      {/* Staff sent here from an owner-only page (settings, team, billing). On phones logging out lives in settings, so it is offered here too. */}
+      {sp.owner_only && (
+        <div role="status" className="mt-6 rounded-[12px] bg-[#ebe6ff] text-[#2c1499] dark:bg-[#231a4d] dark:text-[#d6ccff] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="font-medium">{m.dashboard.team.ownerOnly}</p>
+          <form action={logout} className="md:hidden">
+            <button className="btn btn-sm btn-quiet min-h-11">{m.dashboard.shell.logout}</button>
+          </form>
+        </div>
+      )}
 
       {(sp.saved || sp.deleted) && (
         <p role="status" className="mt-6 rounded-[12px] bg-ok/10 text-ok px-4 py-3 font-medium">
@@ -52,7 +77,14 @@ export default async function Products({ searchParams }: { searchParams: Promise
         </p>
       )}
 
-      {products.length === 0 ? (
+      {drafts.length > 0 && (
+        <Drafts
+          drafts={drafts.map((d) => ({ id: d.id, image: d.images[0] ?? null, name: d.name, price: d.price }))}
+          created={created}
+        />
+      )}
+
+      {products.length === 0 && drafts.length === 0 ? (
         <div className="mt-8 panel p-8 md:p-12 text-center">
           <span className="tag text-lg">{money(25000, locale)}</span>
           <h2 className="mt-5 text-2xl font-bold">{t.emptyTitle}</h2>

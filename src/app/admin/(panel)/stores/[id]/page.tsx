@@ -31,7 +31,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const [store] = await sql<(Store & { phone: string | null; owner: string | null; owner_since: Date | null })[]>`
     select s.*, u.phone, u.name as owner, u.created_at as owner_since
-    from stores s left join users u on u.store_id = s.id where s.id = ${id} limit 1`;
+    from stores s left join users u on u.store_id = s.id and u.role = 'owner' where s.id = ${id} limit 1`;
   if (!store) notFound();
 
   const [{ m, locale }, settings, [stats], orders, payments, log] = await Promise.all([

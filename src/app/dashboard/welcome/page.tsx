@@ -17,7 +17,7 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const { store } = await requireStore();
   const { step } = await searchParams;
   const [{ products }] = await sql<{ products: number }[]>`
-    select count(*)::int as products from products where store_id = ${store.id}`;
+    select count(*)::int as products from products where store_id = ${store.id} and not is_draft`;
   // ?step=1..3 keeps the place on reload (the client writes it as the merchant moves on).
   const n = Number(step);
   const initialStep = Number.isInteger(n) && n >= 1 && n <= 3 ? n - 1 : 0;

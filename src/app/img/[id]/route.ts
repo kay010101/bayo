@@ -26,7 +26,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   if (!isUuid(id)) return notFound();
   // Payment receipts are private: the merchant sees them through /dashboard/orders/receipt/[orderId].
-  const [receipt] = await sql`select 1 from orders where receipt_image_id = ${id} limit 1`;
+  const [receipt] = await sql`
+    select 1 from orders where receipt_image_id = ${id}
+    union all select 1 from subscription_requests where receipt_image_id = ${id} limit 1`;
   if (receipt) return notFound();
   const w = Number(new URL(req.url).searchParams.get("w"));
   const width = WIDTHS.has(w) ? w : 0;

@@ -65,6 +65,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <span className="tag tag-flat text-xs">{count1(t.days, access.daysLeft)}</span>
             </p>
           )}
+          <Link href="/dashboard/billing" className="text-bayo font-medium hover:underline underline-offset-4">
+            {m.dashboard.billing.nav}
+          </Link>
           <section aria-label={t.preferences}>
             <Preferences />
           </section>
@@ -111,10 +114,27 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 className={`rounded-[20px] p-4 flex flex-wrap items-center gap-3 text-sm ${BANNER_TONE[banner.tone]}`}
               >
                 <p className="flex-1 min-w-[14rem]">{banner.text}</p>
-                {renewHref && banner.cta && (
-                  <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
-                    {banner.cta}
-                  </a>
+                {/* Suspension is decided by Bayo: only support can help. Every other banner renews on /dashboard/billing,
+                    with WhatsApp support kept as a secondary link. */}
+                {access.state === "suspended" ? (
+                  renewHref && banner.cta && (
+                    <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
+                      {banner.cta}
+                    </a>
+                  )
+                ) : (
+                  banner.cta && (
+                    <>
+                      <Link href="/dashboard/billing" className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
+                        {banner.cta}
+                      </Link>
+                      {renewHref && (
+                        <a href={renewHref} target="_blank" rel="noopener" className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11">
+                          {t.banner.contactSupport}
+                        </a>
+                      )}
+                    </>
+                  )
                 )}
               </div>
             )}

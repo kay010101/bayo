@@ -25,7 +25,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const products = await sql<ProductRow[]>`
       select p.id, s.slug, p.images[1] as image
       from products p join stores s on s.id = p.store_id
-      where p.is_visible and p.store_id = any(${open.map((s) => s.id)}::uuid[])
+      where p.is_visible and not p.is_draft and p.store_id = any(${open.map((s) => s.id)}::uuid[])
       order by p.created_at desc
       limit ${room}`;
     for (const p of products)

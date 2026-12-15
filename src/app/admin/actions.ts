@@ -151,7 +151,7 @@ export async function resetOwnerPassword(_: AdminState, form: FormData): Promise
   const id = str(form, "storeId");
   const pw = tempPassword();
   const hash = await bcrypt.hash(pw, 10);
-  const rows = await sql`update users set password_hash = ${hash} where store_id = ${id} returning id`;
+  const rows = await sql`update users set password_hash = ${hash} where store_id = ${id} and role = 'owner' returning id`;
   if (!rows.length) return { error: r.ownerMissing };
   await audit(admin.id, "reset_password", "store", id);
   return { ok: r.resetOk, secret: pw };
@@ -160,7 +160,7 @@ export async function resetOwnerPassword(_: AdminState, form: FormData): Promise
 export async function impersonate(form: FormData) {
   const admin = await requireAdmin();
   const id = str(form, "storeId");
-  const [u] = await sql<{ id: string }[]>`select id from users where store_id = ${id} order by created_at limit 1`;
+  const [u] = await sql<{ id: string }[]>`select id from users where store_id = ${id} and role = 'owner' order by created_at limit 1`;
   if (!u) return;
   await audit(admin.id, "impersonate", "store", id);
   await createSession({ uid: u.id, sid: id });

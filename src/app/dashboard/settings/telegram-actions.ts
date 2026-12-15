@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { f } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
@@ -13,7 +13,7 @@ export type TelegramState = { ok?: string; error?: string; link?: string } | und
 
 /** Make a fresh one-time code (replacing any older one) and return the t.me deep link that sends it to the bot. */
 export async function createTelegramLink(): Promise<TelegramState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const t = m.merchant.telegram;
   if (!telegramEnabled()) return { error: t.unavailable };
@@ -29,7 +29,7 @@ export async function createTelegramLink(): Promise<TelegramState> {
 }
 
 export async function sendTelegramTest(): Promise<TelegramState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const t = m.merchant.telegram;
   if (!telegramEnabled()) return { error: t.unavailable };
@@ -44,7 +44,7 @@ export async function sendTelegramTest(): Promise<TelegramState> {
 }
 
 export async function disconnectTelegram(): Promise<TelegramState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const t = m.merchant.telegram;
   try {

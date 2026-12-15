@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { encryptSecret, requireStore } from "@/lib/auth";
+import { encryptSecret, requireOwner, requireStore } from "@/lib/auth";
 import { INT_MAX, isUuid, sql, type ProductOption, type TransferAccount } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
@@ -102,9 +102,12 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   if (owned.length !== images.length) return { error: e.imageNotYours, field: "images" };
 
   if (id) {
+    // A bulk-upload draft that now has a name, price and photo (checked above) is published: it leaves the
+    // drafts list and goes live. Both right-hand sides read the row as it was before this update.
     const updated = await sql`
       update products set name = ${name}, price = ${price}, compare_price = ${compare}, category = ${category},
-        description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)}, is_visible = ${is_visible},
+        description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)},
+        is_visible = (${is_visible}::boolean or is_draft), is_draft = false,
         stock = ${stock}
       where id = ${id} and store_id = ${store.id}
       returning id`;
@@ -125,7 +128,7 @@ export async function toggleProduct(form: FormData) {
   const { store } = await requireStore();
   const id = String(form.get("id") ?? "");
   if (!isUuid(id)) return;
-  await sql`update products set is_visible = not is_visible where id = ${id} and store_id = ${store.id}`;
+  await sql`update products set is_visible = not is_visible where id = ${id} and store_id = ${store.id} and not is_draft`;
   revalidatePath("/dashboard/products");
   revalidatePath(`/s/${store.slug}`, "layout");
 }
@@ -154,7 +157,7 @@ export async function deleteProduct(form: FormData) {
 
 // ---------------- Settings ----------------
 export async function saveStoreInfo(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const name = text(form.get("name"), 80);
   const tagline = text(form.get("tagline"), 120);
@@ -181,7 +184,7 @@ export async function saveStoreInfo(_: ActionState, form: FormData): Promise<Act
 }
 
 export async function saveAppearance(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const theme = String(form.get("theme") ?? "");
   const accent = String(form.get("accent") ?? "");
@@ -194,7 +197,7 @@ export async function saveAppearance(_: ActionState, form: FormData): Promise<Ac
 }
 
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   // Validate every row first, then write them together: no half-saved table.
   const rows: { g: string; fee: number; enabled: boolean }[] = [];
@@ -246,7 +249,7 @@ function parseTransferAccounts(
 }
 
 export async function savePayments(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const cod = form.get("cod_enabled") === "on";
   const wayl = form.get("wayl_enabled") === "on";
@@ -277,7 +280,7 @@ export async function savePayments(_: ActionState, form: FormData): Promise<Acti
 }
 
 export async function saveLanguages(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const { m } = await getI18n();
   const picked = new Set(form.getAll("languages").map(String).filter(isLocale));
   const languages = LOCALES.filter((l) => picked.has(l));

@@ -198,7 +198,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
 
   // Prices always come from the database, never from the browser.
   const products = await sql<Product[]>`
-    select * from products where store_id = ${store.id} and is_visible and id = any(${reqItems.map((i) => i.productId)}::uuid[])`;
+    select * from products where store_id = ${store.id} and is_visible and not is_draft and id = any(${reqItems.map((i) => i.productId)}::uuid[])`;
   const items: OrderItem[] = [];
   for (const ri of reqItems) {
     const p = products.find((x) => x.id === ri.productId);

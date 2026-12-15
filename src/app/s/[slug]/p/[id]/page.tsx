@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { f, money } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
+import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
+import { storeAccess } from "@/lib/platform";
 import { PhotoPlaceholder } from "../../_ui/icons";
 import { imageDims, loadStore, storeI18n } from "../../store";
 import { Beacon } from "../../_ui/Beacon";
@@ -19,7 +21,7 @@ const load = cache(async (slug: string, id: string) => {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const store = await loadStore(slug);
   if (!store) return null;
-  const [product] = await sql<Product[]>`select * from products where id = ${id} and store_id = ${store.id} and is_visible`;
+  const [product] = await sql<Product[]>`select * from products where id = ${id} and store_id = ${store.id} and is_visible and not is_draft`;
   return product ? { store, product } : null;
 });
 
@@ -30,14 +32,22 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const { locale } = await storeI18n(data.store);
   const price = money(data.product.price, locale);
   const description = data.product.description ? `${price} · ${data.product.description.slice(0, 150)}` : price;
+  // Share card (photo + name + price tag), see src/app/og. The URL changes when what it shows changes.
+  const { product: pr, store: st } = data;
+  const card = {
+    url: ogImageUrl("p", pr.id, [pr.name, pr.price, pr.compare_price, pr.images[0], st.name, st.logo_image_id, st.accent, st.default_lang, st.plan, storeAccess(st).state]),
+    ...OG_SIZE,
+    alt: data.product.name,
+  };
   return {
     title: data.product.name,
     description,
     openGraph: {
       title: data.product.name,
       description,
-      images: data.product.images[0] ? [imgUrl(data.product.images[0], 960)!] : undefined,
+      images: [card],
     },
+    twitter: { card: "summary_large_image", title: data.product.name, description, images: [card.url] },
   };
 }
 

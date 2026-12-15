@@ -27,6 +27,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     select count(*)::int as n from stores where status = 'active' and (
       (plan = 'trial' and trial_ends_at between now() and now() + interval '3 days') or
       (plan <> 'trial' and plan_ends_at between now() and now() + interval '3 days'))`;
+  // Transfer receipts waiting for an admin (/admin/requests).
+  const [{ requests }] = await sql<{ requests: number }[]>`
+    select count(*)::int as requests from subscription_requests where method = 'transfer' and status = 'pending'`;
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[240px_1fr]">
@@ -52,7 +55,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </form>
           </div>
         </div>
-        <AdminNav alerts={n} />
+        <AdminNav alerts={n} requests={requests} />
         <div className="hidden md:grid mt-auto gap-2 text-sm">
           <Preferences className={`mb-2 ${prefs}`} />
           <p className="truncate opacity-75">{admin.name}</p>

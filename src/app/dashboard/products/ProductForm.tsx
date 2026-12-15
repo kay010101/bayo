@@ -148,7 +148,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       </section>
 
       <label className="panel p-5 flex items-center gap-3 cursor-pointer">
-        <input type="checkbox" name="is_visible" defaultChecked={product?.is_visible ?? true} className="w-5 h-5 shrink-0 accent-[var(--color-bayo)]" />
+        <input type="checkbox" name="is_visible" defaultChecked={product?.is_draft || (product?.is_visible ?? true)} className="w-5 h-5 shrink-0 accent-[var(--color-bayo)]" />
         <span>
           <span className="font-semibold">{t.visible}</span>
           <span className="block text-sm text-muted">{t.visibleHelp}</span>

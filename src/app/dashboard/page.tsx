@@ -33,7 +33,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
     select to_char((now() at time zone 'Asia/Baghdad')::date - ${period - 1}::int, 'YYYY-MM-DD') as start`;
 
   const [[{ products }], [{ any_order }], recent, days, topProducts, places] = await Promise.all([
-    sql<{ products: number }[]>`select count(*)::int as products from products where store_id = ${sid}`,
+    sql<{ products: number }[]>`select count(*)::int as products from products where store_id = ${sid} and not is_draft`,
     sql<{ any_order: boolean }[]>`select exists(select 1 from orders where store_id = ${sid}) as any_order`,
     sql<Order[]>`select * from orders where store_id = ${sid} order by created_at desc limit 5`,
     sql<{ day: string; orders: number; revenue: number; visits: number }[]>`

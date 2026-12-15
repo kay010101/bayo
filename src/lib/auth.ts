@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { getStoreById, sql, type Store } from "./db";
+import { planFeatures } from "./plan";
 
 const COOKIE = "bayo_session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 days
@@ -72,22 +73,48 @@ export async function getSession(): Promise<Session | null> {
   return t ? { uid: t.uid, sid: t.sid } : null;
 }
 
-/** Signed-in merchant, checked against the database: user still exists, still owns this store, password unchanged. */
-export async function getMerchant(): Promise<{ session: Session; store: Store; userName: string } | null> {
+export type UserRole = "owner" | "staff";
+export type Merchant = { session: Session; store: Store; userName: string; role: UserRole };
+
+/**
+ * Signed-in merchant, checked against the database: user still exists, still belongs to this store, password unchanged.
+ * A removed staff member's row is gone, so their session ends on the next request.
+ */
+export async function getMerchant(): Promise<Merchant | null> {
   const t = await readToken();
   if (!t) return null;
-  const [u] = await sql<{ name: string; password_hash: string }[]>`
-    select name, password_hash from users where id = ${t.uid} and store_id = ${t.sid}`;
+  // For staff, `seat` is their place in the store's staff list (oldest first); the owner skips that count.
+  const [u] = await sql<{ name: string; password_hash: string; role: string; seat: number | null }[]>`
+    select u.name, u.password_hash, u.role,
+      case when u.role = 'staff' then (
+        select count(*)::int from users o
+        where o.store_id = u.store_id and o.role = 'staff' and (o.created_at, o.id) <= (u.created_at, u.id)
+      ) end as seat
+    from users u where u.id = ${t.uid} and u.store_id = ${t.sid}`;
   if (!u || passwordVersion(u.password_hash) !== t.pv) return null;
   const store = await getStoreById(t.sid);
   if (!store) return null;
-  return { session: { uid: t.uid, sid: t.sid }, store, userName: u.name };
+  // Anything but an explicit 'staff' is the owner (the column defaults to 'owner').
+  const role: UserRole = u.role === "staff" ? "staff" : "owner";
+  // After a downgrade, staff beyond the plan's seats are locked out until the owner upgrades or removes them.
+  if (role === "staff" && (u.seat ?? Infinity) > planFeatures(store).staffSeats) return null;
+  return { session: { uid: t.uid, sid: t.sid }, store, userName: u.name, role };
 }
 
-/** For dashboard pages and actions: the signed-in merchant's store, or a redirect to login. */
-export async function requireStore(): Promise<{ session: Session; store: Store; userName: string }> {
+/** For dashboard pages and actions: the signed-in merchant's store (owner or staff), or a redirect to login. */
+export async function requireStore(): Promise<Merchant> {
   const me = await getMerchant();
   if (!me) redirect("/login");
+  return me;
+}
+
+/**
+ * Like requireStore(), but only the store owner gets through (settings, team, billing).
+ * Staff are sent to the products page with a short "owner only" notice.
+ */
+export async function requireOwner(): Promise<Merchant> {
+  const me = await requireStore();
+  if (me.role !== "owner") redirect("/dashboard/products?owner_only=1");
   return me;
 }
 

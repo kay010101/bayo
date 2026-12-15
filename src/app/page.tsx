@@ -6,6 +6,7 @@ import { Reveal } from "@/components/landing/Reveal";
 import { wall, type WallItem } from "@/components/landing/data";
 import { WhatsNew } from "@/components/landing/WhatsNew";
 import { getSettings } from "@/lib/platform";
+import { PLAN_FEATURES } from "@/lib/plan";
 import { getSession } from "@/lib/auth";
 import { getI18n } from "@/i18n/server";
 import { f, money, num } from "@/i18n/format";
@@ -84,6 +85,12 @@ export default async function Home() {
   const [session, settings, { m, locale }] = await Promise.all([getSession(), getSettings(), getI18n()]);
   const l = m.landing;
   const days = settings.trial_days;
+  // Pricing card numbers come from the real plan gates, so the copy can't drift from what the app enforces.
+  const planVars = {
+    staff: num(PLAN_FEATURES.pro.staffSeats, locale),
+    ai: num(PLAN_FEATURES.pro.aiPerMonth, locale),
+    aiBasic: num(PLAN_FEATURES.basic.aiPerMonth, locale),
+  };
   const primaryHref = session ? "/dashboard" : "/signup";
   const primaryLabel = session ? l.hero.ctaDashboard : l.hero.ctaOpen;
   const cols = [0, 1, 2, 3, 4].map((c) => wall.filter((_, i) => i % 5 === c).concat(wall.filter((_, i) => (i + 2) % 5 === c)));
@@ -468,7 +475,7 @@ export default async function Home() {
               </p>
               <ul className="mt-8 grid gap-3 text-ink/85">
                 {l.pricing.basic.features.map((x) => (
-                  <li key={x} className="flex gap-3"><span className="text-bayo" aria-hidden>✓</span>{x}</li>
+                  <li key={x} className="flex gap-3"><span className="text-bayo" aria-hidden>✓</span>{f(x, planVars)}</li>
                 ))}
               </ul>
               <Link href={primaryHref} className="btn bg-paper text-ink hover:bg-ink hover:text-paper mt-10 w-full min-h-[54px]">
@@ -490,7 +497,7 @@ export default async function Home() {
               </p>
               <ul className="mt-8 grid gap-3 text-white/90">
                 {l.pricing.pro.features.map((x) => (
-                  <li key={x} className="flex gap-3"><span className="text-tag" aria-hidden>✓</span>{x}</li>
+                  <li key={x} className="flex gap-3"><span className="text-tag" aria-hidden>✓</span>{f(x, planVars)}</li>
                 ))}
               </ul>
               <Link href={primaryHref} className="btn btn-primary btn-sheen mt-10 w-full min-h-[54px]">

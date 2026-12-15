@@ -49,14 +49,14 @@ export default async function Overview() {
     daily("stores"),
     daily("orders"),
     sql<Row[]>`
-      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id
+      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id and u.role = 'owner'
       where s.status = 'active' and (
         (s.plan = 'trial' and s.trial_ends_at between now() - interval '3 days' and now() + interval '3 days') or
         (s.plan <> 'trial' and s.plan_ends_at between now() - interval '3 days' and now() + interval '3 days'))
       order by coalesce(case when s.plan = 'trial' then s.trial_ends_at else s.plan_ends_at end, now())
       limit 12`,
     sql<Row[]>`
-      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id
+      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id and u.role = 'owner'
       order by s.created_at desc limit 6`,
   ]);
 

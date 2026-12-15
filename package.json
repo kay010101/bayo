@@ -14,13 +14,15 @@
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/noto-naskh-arabic": "^5.3.1",
     "bcryptjs": "^3.0.3",
+    "harfbuzzjs": "^1.6.4",
     "jose": "^6.3.1",
     "nanoid": "^6.0.2",
     "next": "16.5.1",
     "postgres": "^4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@netlify/plugin-nextjs": "^5.16.11",
@@ -29,6 +31,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",

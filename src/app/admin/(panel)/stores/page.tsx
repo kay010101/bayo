@@ -40,10 +40,10 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
         (select count(*)::int from products p where p.store_id = s.id) as products,
         (select count(*)::int from orders o where o.store_id = s.id) as orders,
         (select max(created_at) from orders o where o.store_id = s.id) as last_order
-      from stores s left join users u on u.store_id = s.id
+      from stores s left join users u on u.store_id = s.id and u.role = 'owner'
       ${where}
       order by s.created_at desc limit ${PER} offset ${(page - 1) * PER}`,
-    sql<{ total: number }[]>`select count(*)::int as total from stores s left join users u on u.store_id = s.id ${where}`,
+    sql<{ total: number }[]>`select count(*)::int as total from stores s left join users u on u.store_id = s.id and u.role = 'owner' ${where}`,
   ]);
 
   const qs = (over: Record<string, string | number>) => {

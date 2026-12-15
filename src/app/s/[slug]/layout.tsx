@@ -7,7 +7,9 @@ import { DIR, HTML_LANG, type Locale } from "@/i18n/config";
 import { f } from "@/i18n/format";
 import { messagesFor, type Messages } from "@/i18n/messages";
 import { imgUrl } from "@/lib/img";
+import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
 import { storeAccess } from "@/lib/platform";
+import { planFeatures } from "@/lib/plan";
 import { CartLink } from "./CartLink";
 import { Beacon } from "./_ui/Beacon";
 import { Pixels } from "./_ui/Pixels";
@@ -21,10 +23,17 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   const store = await loadStore((await params).slug);
   if (!store) return {};
   const { locale } = await storeI18n(store);
+  // Store share card (logo, name, a few products), see src/app/og. Product pages set their own.
+  const card = {
+    url: ogImageUrl("s", store.slug, [store.name, store.tagline, store.logo_image_id, store.accent, store.default_lang, store.plan, storeAccess(store).state]),
+    ...OG_SIZE,
+    alt: store.name,
+  };
   return {
     title: { default: store.name, template: `%s | ${store.name}` },
     description: store.tagline || undefined,
-    openGraph: { locale: OG_LOCALE[locale], siteName: store.name },
+    openGraph: { locale: OG_LOCALE[locale], siteName: store.name, images: [card] },
+    twitter: { card: "summary_large_image", images: [card.url] },
   };
 }
 
@@ -132,9 +141,12 @@ export default async function StoreLayout({ children, params }: P & { children: 
                 </a>
               )}
             </div>
-            <Link href="/" className="sf-muted hover:underline underline-offset-4">
-              {t.footer.madeWith}
-            </Link>
+            {/* Pro (and trial) stores hide the "made with Bayo" line. */}
+            {!planFeatures(store).hideBranding && (
+              <Link href="/" className="sf-muted hover:underline underline-offset-4">
+                {t.footer.madeWith}
+              </Link>
+            )}
           </div>
         </footer>
       </div>
