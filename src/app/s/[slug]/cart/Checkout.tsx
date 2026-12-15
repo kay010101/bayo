@@ -19,9 +19,12 @@ import {
 import { imgUrl } from "@/lib/img";
 import { normalizeIraqiPhone } from "@/lib/iraq";
 import { couponDiscount } from "@/lib/order-hooks/coupons";
+import { applyOffers, describeOffer, freeDeliveryProgress, type Offer } from "@/lib/order-hooks/offers";
+import { Suggestions, type SuggestItem } from "../p/[id]/Suggestions";
 import { rememberPlaced } from "../_ui/orderMemory";
-import { BagIcon, BankIcon, CardIcon, CashIcon, ChatCheckIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "../_ui/icons";
+import { BagIcon, BankIcon, CardIcon, CashIcon, ChatCheckIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon, TruckIcon } from "../_ui/icons";
 import { TrackOnMount } from "../_ui/pixel";
+import { useCartRestore, useCheckoutCapture } from "./useCheckoutCapture";
 
 type Zone = { governorate: string; fee: number };
 type Props = {
@@ -111,6 +114,7 @@ export function Checkout(props: Props) {
   const hydrated = useHydrated();
   const cart = useCart(props.slug);
   const { replace } = cart;
+  useCartRestore(props.slug);
   const marker = parsePlacedMarker(useSyncExternalStore(subscribeCart, () => readPlacedMarkerRaw(props.slug), () => null));
   const [leaving, setLeaving] = useState(false);
   const [stock, setStock] = useState<StockMap>({});
@@ -456,12 +460,19 @@ function CheckoutForm({
   const [couponBusy, setCouponBusy] = useState(false);
   const alertRef = useRef<HTMLParagraphElement>(null);
   const pendingFocus = useRef<string | null>(null);
+  useCheckoutCapture(slug, v, lines, locale);
 
   const fee = zones.find((z) => z.governorate === v.governorate)?.fee ?? 0;
+  // Automatic offers (Pro): the same applyOffers the order API runs. Offers first, then the coupon on what is left.
+  const offerData = useStoreOffers(slug);
+  const offers = applyOffers({ autoOffers: true }, lines, subtotal, v.governorate ? fee : 0, offerData.offers);
+  const afterOffers = subtotal - offers.discount;
+  const freeDelivery = freeDeliveryProgress({ autoOffers: true }, subtotal, offerData.offers);
+  const deliveryWaived = offers.applied.some((o) => o.kind === "free_delivery_over");
   // The applied code follows the cart: below its minimum it gives nothing (and says why).
-  const belowMin = !!applied && subtotal < applied.min;
-  const discount = applied && !belowMin ? couponDiscount(applied.kind, applied.value, subtotal) : 0;
-  const total = subtotal - discount + (v.governorate ? fee : 0);
+  const belowMin = !!applied && afterOffers < applied.min;
+  const discount = applied && !belowMin ? couponDiscount(applied.kind, applied.value, afterOffers) : 0;
+  const total = afterOffers - discount + (v.governorate ? offers.deliveryFee : 0);
   const couponErr =
     serverErr?.field === "coupon" ? serverErr.message : belowMin && applied ? f(api.couponMin, { min: money(applied.min, locale) }) : "";
 
@@ -521,12 +532,13 @@ function CheckoutForm({
       const res = await fetch(`/api/s/${slug}/coupon`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, subtotal, locale }),
+        // The coupon counts on what is left after automatic offers (same as the order API).
+        body: JSON.stringify({ code, subtotal: afterOffers, locale }),
       });
       const body = await res.json().catch(() => ({}));
       if (body.ok) {
         setApplied({ code: body.code, kind: body.kind, value: body.value, min: body.min });
-        announce(f(tc.applied, { amount: money(couponDiscount(body.kind, body.value, subtotal), locale) }));
+        announce(f(tc.applied, { amount: money(couponDiscount(body.kind, body.value, afterOffers), locale) }));
       } else {
         setApplied(null);
         setServerErr({ field: "coupon", message: body.error ?? api.couponInvalid });
@@ -747,6 +759,7 @@ function CheckoutForm({
             onBlur={blur("phone")}
           />
           {errText("phone")}
+          <span className="text-xs text-muted">{tc.captureNote}</span>
         </label>
 
         <label className="grid gap-1.5">
@@ -996,14 +1009,33 @@ function CheckoutForm({
             <SummaryLine key={l.key} line={l} max={maxFor(l)} tracked={stock[l.productId] != null} onQty={changeQty} />
           ))}
         </ul>
+        {freeDelivery && <FreeDeliveryNudge progress={freeDelivery} subtotal={subtotal} />}
         <dl className="sf-rows mt-5 pt-4 border-t sf-line grid gap-2 text-[0.95rem]">
           <div className="flex justify-between gap-3">
             <dt className="sf-muted">{t.subtotal}</dt>
             <dd className="whitespace-nowrap">{money(subtotal, locale)}</dd>
           </div>
+          {offers.applied
+            .filter((o) => o.kind !== "free_delivery_over")
+            .map((o) => (
+              <div key={o.id} className="flex justify-between gap-3">
+                <dt className="sf-muted">{f(m.store.offers.line, { label: describeOffer(m.store.offers.labels, o, locale) })}</dt>
+                <dd className="whitespace-nowrap">−{money(o.amount, locale)}</dd>
+              </div>
+            ))}
           <div className="flex justify-between gap-3">
             <dt className="sf-muted">{t.deliveryFee}</dt>
-            <dd className={v.governorate ? "whitespace-nowrap" : "sf-muted text-end"}>{v.governorate ? money(fee, locale) : t.pickGov}</dd>
+            {v.governorate && deliveryWaived ? (
+              <dd className="whitespace-nowrap flex items-baseline gap-2">
+                <s className="sf-was text-sm">
+                  <span className="sr-only">{m.store.home.oldPrice}: </span>
+                  {money(fee, locale)}
+                </s>
+                <span className="font-semibold">{m.store.offers.free}</span>
+              </dd>
+            ) : (
+              <dd className={v.governorate ? "whitespace-nowrap" : "sf-muted text-end"}>{v.governorate ? money(fee, locale) : t.pickGov}</dd>
+            )}
           </div>
           {discount > 0 && applied && (
             <div className="flex justify-between gap-3">
@@ -1016,9 +1048,67 @@ function CheckoutForm({
             <dd className="sf-price text-xl">{money(total, locale)}</dd>
           </div>
         </dl>
+        {/* "يكمّل طلبك" (Pro, when the store keeps suggestions on): one tap adds. */}
+        <Suggestions slug={slug} items={offerData.suggestions} title={m.store.offers.suggestTitle} inCard className="mt-6 pt-5 border-t sf-line" />
       </aside>
     </div>
     </>
+  );
+}
+
+/* ---------- Automatic offers (Pro) ---------- */
+
+type StoreOffers = { offers: Offer[]; suggestions: SuggestItem[] };
+const NO_OFFERS: StoreOffers = { offers: [], suggestions: [] };
+
+/**
+ * The store's live offers and "يكمّل طلبك" suggestions, fetched once when the form opens (with the cart's product ids).
+ * The API answers empty lists for Basic stores; if the request fails the checkout simply shows no offers (the order API
+ * still applies them, and the order page shows what was applied).
+ */
+function useStoreOffers(slug: string): StoreOffers {
+  const [data, setData] = useState<StoreOffers>(NO_OFFERS);
+  useEffect(() => {
+    const ids = [...new Set(readCart(slug).map((l) => l.productId))].slice(0, 30);
+    const ctrl = new AbortController();
+    fetch(`/api/s/${slug}/offers?ids=${encodeURIComponent(ids.join(","))}`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: Partial<StoreOffers> | null) => {
+        if (b && Array.isArray(b.offers)) setData({ offers: b.offers, suggestions: Array.isArray(b.suggestions) ? b.suggestions : [] });
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [slug]);
+  return data;
+}
+
+/** "ضيف 8,000 د.ع وصير التوصيل مجاني" with a thin progress bar; "توصيل طلبك صار مجاني" once reached. */
+function FreeDeliveryNudge({ progress, subtotal }: { progress: { min: number; missing: number; ratio: number }; subtotal: number }) {
+  const { m, locale } = useI18n();
+  const t = m.store.offers;
+  const done = progress.missing <= 0;
+  return (
+    <div className="mt-5 grid gap-2" aria-live="polite">
+      <p className="text-sm font-medium flex items-start gap-2 text-pretty">
+        {done ? <CheckIcon className="sf-tick w-4 h-4 mt-[0.2em]" /> : <TruckIcon className="w-4 h-4 mt-[0.2em] shrink-0" />}
+        <span>{done ? t.nudgeDone : f(t.nudge, { amount: money(progress.missing, locale) })}</span>
+      </p>
+      <div
+        role="progressbar"
+        aria-label={t.nudgeLabel}
+        aria-valuemin={0}
+        aria-valuemax={progress.min}
+        aria-valuenow={Math.min(subtotal, progress.min)}
+        aria-valuetext={done ? t.nudgeDone : f(t.nudge, { amount: money(progress.missing, locale) })}
+        className="h-1.5 rounded-full overflow-hidden"
+        style={{ background: "var(--sf-line)" }}
+      >
+        <span
+          className="block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500"
+          style={{ width: `${Math.round(progress.ratio * 100)}%`, background: "var(--accent)" }}
+        />
+      </div>
+    </div>
   );
 }
 

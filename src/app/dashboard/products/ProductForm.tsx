@@ -18,6 +18,7 @@ type Values = {
   name: string;
   price: string;
   compare_price: string;
+  cost_price: string;
   category: string;
   description: string;
   images: string[];
@@ -26,6 +27,12 @@ type Values = {
   stock: string;
   is_visible: boolean;
 };
+
+/** The saved cost price as text ("" when none). Read loosely: the column came with the profit report. */
+function costOf(product?: Product): string {
+  const v = (product as { cost_price?: number | null } | undefined)?.cost_price;
+  return v != null ? String(v) : "";
+}
 
 /** New-product form only: survives an Android tab reload (sessionStorage, this tab only). */
 const DRAFT_KEY = "bayo:new-product";
@@ -40,6 +47,7 @@ function readDraft(): Values | null {
       name: str(d.name),
       price: str(d.price),
       compare_price: str(d.compare_price),
+      cost_price: str(d.cost_price),
       category: str(d.category),
       description: str(d.description),
       images: Array.isArray(d.images) ? d.images.filter((x): x is string => typeof x === "string").slice(0, 10) : [],
@@ -70,6 +78,7 @@ function valuesOf(fd: FormData): Values {
     name: g("name"),
     price: g("price"),
     compare_price: g("compare_price"),
+    cost_price: g("cost_price"),
     category: g("category"),
     description: g("description"),
     images: g("images").split(",").filter(Boolean),
@@ -138,6 +147,8 @@ function ProductFormInner({
     name: product?.name ?? "",
     price: product ? String(product.price) : "",
     compare_price: product?.compare_price != null ? String(product.compare_price) : "",
+    // Not in the shared Product type yet (column added with the profit report).
+    cost_price: costOf(product),
     category: product?.category ?? "",
     description: product?.description ?? "",
     images: product?.images ?? [],
@@ -227,6 +238,13 @@ function ProductFormInner({
             <small>{t.compareHelp}</small>
           </label>
         </div>
+
+        {/* Cost price: private to the merchant, feeds the profit report (orders keep the cost they were placed at). */}
+        <label className="field sm:max-w-[calc(50%-0.625rem)]">
+          <span>{m.dashboard.reports.costField.label}</span>
+          <PriceInput name="cost_price" className="input" defaultValue={init.cost_price} placeholder="18000" allowZero aria-invalid={err("cost_price") || undefined} />
+          <small>{m.dashboard.reports.costField.help}</small>
+        </label>
 
         <label className="field">
           <span>{t.category}</span>

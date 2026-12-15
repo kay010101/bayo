@@ -78,6 +78,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       p.hideBranding ? t.features.hideBranding : t.features.showBranding,
       p.staffSeats > 0 ? f(p.staffSeats === 1 ? t.features.staff.one : t.features.staff.other, { n: num(p.staffSeats, locale) }) : t.features.noStaff,
       f(t.features.ai, { n: num(p.aiPerMonth, locale) }),
+      ...(p.abandonedCarts ? [t.features.abandonedCarts] : []),
+      ...(p.autoOffers ? [t.features.autoOffers] : []),
+      ...(p.customers ? [t.features.customers] : []),
+      ...(p.profitReport ? [t.features.profitReport] : []),
+      ...(p.customDomain ? [t.features.customDomain] : []),
     ];
   };
   const currentPlan = !isTrial && (store.plan === "basic" || store.plan === "pro") ? store.plan : null;

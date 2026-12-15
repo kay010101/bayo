@@ -402,3 +402,119 @@ begin
     insert into schema_marks (k) values ('coupon_recount_v1');
   end if;
 end $$;
+
+-- Pro features wave: automatic offers (Pro / trial only; checked through planFeatures().autoOffers in the app).
+-- kind + params (jsonb, validated by the dashboard action):
+--   free_delivery_over {min_subtotal}                      delivery is free when the cart subtotal >= min_subtotal
+--   qty_discount       {product_ids|null, min_qty, percent|fixed}  N pieces or more of those products (null = any) get money off
+--   bundle             {product_ids[2..4], price|percent}  buying all of them together gets the bundle price
+-- starts_at / ends_at are optional; a Basic store keeps its offers here but they stop applying.
+create table if not exists offers (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  kind text not null check (kind in ('free_delivery_over', 'qty_discount', 'bundle')),
+  active boolean not null default true,
+  starts_at timestamptz,
+  ends_at timestamptz,
+  params jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists offers_store_idx on offers (store_id, active);
+-- The offers an order got, as applied at checkout: [{id, kind, params, label, amount}] (amount in IQD; for free
+-- delivery it is the fee that was waived, so orders.delivery_fee is then 0). orders.discount = offers + coupon.
+alter table orders add column if not exists offers jsonb not null default '[]';
+-- "You may also like" suggestions on the cart and product pages (Pro).
+alter table stores add column if not exists upsell_enabled boolean not null default true;
+
+-- Pro features wave: abandoned checkouts (WhatsApp recovery on /dashboard/carts; Pro / trial only in the dashboard,
+-- Basic stores see their count and value as a teaser). The checkout posts the phone (once valid), name, governorate
+-- and cart lines to /api/s/<slug>/checkout-draft: one open draft per (store, phone), upserted. `token` is the
+-- unguessable id in the "refill my cart" link (/s/<slug>/cart?restore=<token>). Drafts are deleted after 30 days.
+create table if not exists checkout_drafts (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  phone text not null,
+  name text not null default '',
+  governorate text not null default '',
+  -- [{productId, name, price, qty, choices}] as the store sold them when captured (names/prices from the database).
+  items jsonb not null default '[]',
+  subtotal int not null default 0,
+  locale text not null default 'ar',
+  token text not null default replace(gen_random_uuid()::text, '-', ''),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  -- Cascade (not set null): a deleted order must not turn a recovered draft back into a second open one.
+  recovered_order_id uuid references orders(id) on delete cascade,
+  contacted_at timestamptz
+);
+create unique index if not exists checkout_drafts_open_key on checkout_drafts (store_id, phone) where recovered_order_id is null;
+create unique index if not exists checkout_drafts_token_key on checkout_drafts (token);
+create index if not exists checkout_drafts_store_idx on checkout_drafts (store_id, updated_at desc);
+create index if not exists checkout_drafts_age_idx on checkout_drafts (updated_at);
+
+-- An order with that phone on that store settles its open draft: if the draft started 30+ minutes before the order
+-- (it was abandoned) or the merchant had messaged the customer, it is marked recovered; otherwise it was just the same
+-- visit's checkout going through, so it is deleted. Runs in the order's own insert; the order API needs no change.
+create or replace function orders_settle_checkout_draft() returns trigger language plpgsql as $$
+begin
+  update checkout_drafts set recovered_order_id = new.id
+   where store_id = new.store_id and phone = new.phone and recovered_order_id is null
+     and (contacted_at is not null or created_at < new.created_at - interval '30 minutes');
+  delete from checkout_drafts
+   where store_id = new.store_id and phone = new.phone and recovered_order_id is null;
+  return null;
+end $$;
+drop trigger if exists orders_settle_checkout_draft on orders;
+create trigger orders_settle_checkout_draft after insert on orders
+  for each row execute function orders_settle_checkout_draft();
+
+-- Pro: the merchant's own domain (e.g. www.mystore.com). Stored lowercased, without scheme/path; the merchant picks the
+-- www host or the apex. domain_status: pending_dns (saved, DNS not pointing to us yet) → verifying (DNS is right, waiting
+-- for the Netlify domain alias: an admin adds it by hand when NETLIFY_API_TOKEN/NETLIFY_SITE_ID are missing) → active
+-- (served by src/proxy.ts) | error (domain_error says why). domain_checked_at also rate-limits the "check" button.
+alter table stores add column if not exists custom_domain text;
+alter table stores add column if not exists domain_status text;
+alter table stores add column if not exists domain_checked_at timestamptz;
+alter table stores add column if not exists domain_error text;
+create unique index if not exists stores_custom_domain_key on stores (custom_domain) where custom_domain is not null;
+do $$ begin
+  alter table stores add constraint stores_domain_status_check
+    check (domain_status is null or domain_status in ('pending_dns', 'verifying', 'active', 'error'));
+exception when duplicate_object then null;
+end $$;
+
+-- ---------------------------------------------------------------------------------
+-- Pro wave: profit report (cost prices) + traffic sources
+-- ---------------------------------------------------------------------------------
+-- What the merchant paid for one unit (IQD). Never shown to customers; null = not entered.
+alter table products add column if not exists cost_price int check (cost_price is null or cost_price >= 0);
+-- Unit costs at order time, {"<productId>": cost}, filled by orders_snapshot_costs() so later cost edits don't rewrite
+-- history. Kept out of items: the items JSON is compared for duplicate orders and read by customer-facing pages.
+-- null = order placed before cost tracking.
+alter table orders add column if not exists costs jsonb;
+-- First-touch traffic source of the visit that placed the order: "<bucket>" or "<bucket>:<ref tag>"
+-- (bucket: instagram|tiktok|facebook|whatsapp|google|direct|other). Set by /api/s/[slug]/hit; null = unknown.
+alter table orders add column if not exists source text;
+
+create or replace function orders_snapshot_costs() returns trigger language plpgsql as $$
+begin
+  if new.costs is not null or jsonb_typeof(new.items) is distinct from 'array' then
+    return new;
+  end if;
+  select coalesce(jsonb_object_agg(p.id::text, p.cost_price), '{}'::jsonb) into new.costs
+  from products p
+  where p.store_id = new.store_id and p.cost_price is not null
+    and p.id::text in (select i->>'productId' from jsonb_array_elements(new.items) i);
+  return new;
+end $$;
+drop trigger if exists orders_snapshot_costs on orders;
+create trigger orders_snapshot_costs before insert on orders for each row execute function orders_snapshot_costs();
+
+-- Daily store visits per traffic source (same visits as store_stats product_id null, split by where they came from).
+create table if not exists store_sources (
+  store_id uuid not null references stores(id) on delete cascade,
+  day date not null,
+  source text not null,
+  visits int not null default 0,
+  primary key (store_id, day, source)
+);

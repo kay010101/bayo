@@ -15,6 +15,7 @@ import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
 import { SectionNav, type NavGroup } from "./SectionNav";
 import AccountSecurity from "./AccountSecurity";
+import DomainSection from "./DomainSection";
 import { H2, Icon, PageHeader } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,6 +64,7 @@ export default async function Settings() {
         { id: "set-info", label: nav.items.info },
         { id: "set-look", label: nav.items.look },
         { id: "set-lang", label: nav.items.languages },
+        { id: "set-domain", label: m.merchant.domain.navLabel },
       ],
     },
     {
@@ -101,6 +103,7 @@ export default async function Settings() {
           <StoreInfoForm s={s} />
           <AppearanceCard s={s} />
           <LanguagesForm s={s} />
+          <DomainSection store={store} />
 
           {groupTitle(nav.groups.selling)}
           <DeliveryForm zones={zones} />

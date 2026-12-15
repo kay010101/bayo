@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
+import { describeOffer, storedOffers } from "@/lib/order-hooks/offers";
 import { loadStore, storeI18n } from "../../store";
 import { ClockIcon, TruckIcon, WhatsAppIcon } from "../../_ui/icons";
 import { TrackPurchase } from "../../_ui/pixel";
@@ -44,6 +45,14 @@ export default async function OrderPage({ params }: P) {
   const gov = m.common.governorates[order.governorate] ?? order.governorate;
   const cur = (n: number) => money(n, locale);
   const choicesOf = (c: Record<string, string>) => Object.values(c).join(sep);
+  // Automatic offers the order got. orders.discount = item offers + coupon; free delivery is stored as delivery_fee 0
+  // with the waived fee in the offer, so the delivery line shows the real fee and the offer line takes it off.
+  const offers = storedOffers((order as Order & { offers?: unknown }).offers);
+  const offerLabel = (o: (typeof offers)[number]) =>
+    f(m.store.offers.line, { label: describeOffer(m.store.offers.labels, o, locale, true) || o.label });
+  const waived = offers.reduce((a, o) => a + (o.kind === "free_delivery_over" ? o.amount : 0), 0);
+  const couponOff = Math.max(0, order.discount - offers.reduce((a, o) => a + (o.kind === "free_delivery_over" ? 0 : o.amount), 0));
+  const deliveryShown = order.delivery_fee + waived;
 
   // The WhatsApp message, in the language this page shows. Customer details are NOT put in the page:
   // anyone who guesses a ref would see them. <SendOrder> adds them only in the browser that placed the order.
@@ -57,9 +66,10 @@ export default async function OrderPage({ params }: P) {
     lines,
     "",
     f(w.subtotal, { v: cur(order.subtotal) }),
-    f(w.delivery, { gov, v: cur(order.delivery_fee) }),
-    ...(order.discount > 0
-      ? [order.coupon_code ? f(tr.waDiscountCode, { code: order.coupon_code, v: cur(order.discount) }) : f(tr.waDiscount, { v: cur(order.discount) })]
+    f(w.delivery, { gov, v: cur(deliveryShown) }),
+    ...offers.map((o) => `${offerLabel(o)}: -${cur(o.amount)}`),
+    ...(couponOff > 0
+      ? [order.coupon_code ? f(tr.waDiscountCode, { code: order.coupon_code, v: cur(couponOff) }) : f(tr.waDiscount, { v: cur(couponOff) })]
       : []),
     f(w.total, { v: cur(order.total) }),
     order.payment_method === "wayl" ? w.payOnline : order.payment_method === "transfer" ? m.store.transfer.waPay : w.payCod,
@@ -251,9 +261,15 @@ export default async function OrderPage({ params }: P) {
           ))}
           <li className="flex justify-between gap-3 sf-muted">
             <span>{f(t.deliveryTo, { gov })}</span>
-            <span className="whitespace-nowrap">{cur(order.delivery_fee)}</span>
+            <span className="whitespace-nowrap">{cur(deliveryShown)}</span>
           </li>
-          {order.discount > 0 && (
+          {offers.map((o, k) => (
+            <li key={`${o.id}-${k}`} className="flex justify-between gap-3">
+              <span>{offerLabel(o)}</span>
+              <span className="whitespace-nowrap">−{cur(o.amount)}</span>
+            </li>
+          ))}
+          {couponOff > 0 && (
             <li className="flex justify-between gap-3">
               <span>
                 {order.coupon_code ? (
@@ -267,7 +283,7 @@ export default async function OrderPage({ params }: P) {
                   tr.discount
                 )}
               </span>
-              <span className="whitespace-nowrap">−{cur(order.discount)}</span>
+              <span className="whitespace-nowrap">−{cur(couponOff)}</span>
             </li>
           )}
           <li className="flex items-baseline justify-between gap-3 border-t sf-line pt-3 mt-1">
