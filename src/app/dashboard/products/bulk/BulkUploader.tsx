@@ -315,7 +315,7 @@ export function BulkUploader() {
               {creating && <Spinner />}
               {creating
                 ? t.creating
-                : f(ready.length === 1 ? t.create.one : t.create.other, { n: num(ready.length, locale) })}
+                : count(ready.length, t.create, locale)}
             </button>
             {busy && <p className="text-center text-xs text-muted">{t.waitUploads}</p>}
           </div>

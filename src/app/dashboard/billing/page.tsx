@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SubmitButton } from "@/components/FormBits";
-import { dateFmt, f, money, num } from "@/i18n/format";
+import { count, dateFmt, f, money, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
@@ -124,7 +124,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
               {endsAt ? fmtDate.format(new Date(endsAt)) : t.current.noEnd}
               {daysLeft != null && (
                 <span className="tag tag-flat text-xs ms-2">
-                  {f(daysLeft === 1 ? t.current.daysLeft.one : t.current.daysLeft.other, { n: num(daysLeft, locale) })}
+                  {count(daysLeft, t.current.daysLeft, locale)}
                 </span>
               )}
             </dd>

@@ -165,7 +165,7 @@ const ckb: typeof ar = {
   /** أقرب نقطة دالة, under the address. */
   landmark: {
     label: "نزیکترین شوێنی ناسراو (ئارەزوومەندانە)",
-    placeholder: "بۆ نموونە: نزیک مزگەوتی ڕەحمان / بەرامبەر دەرمانخانەی شیفا",
+    placeholder: "بۆ نموونە: نزیک مزگەوتی ڕەحمان",
     addressPlaceholder: "ناوچە و شەقام",
   },
   api: {
@@ -348,6 +348,7 @@ const ckb: typeof ar = {
     applying: "دەپشکنین…",
     applied: "کۆدەکە کاری کرد، داشکاندنی {amount}",
     placedTitle: "داواکارییەکەت تۆمار کرا: ژمارە {ref}",
+    placedAgain: "داواکاریی ژمارە {ref} پێشتر تۆمار کرا. دەتەوێت دووبارە داوا بکەیتەوە؟",
     placedHint: "پێویست ناکات دووبارە داوا بکەیتەوە.",
     placedOpen: "پەڕەی داواکارییەکە بکەرەوە",
     transferOption: "گواستنەوە ({kinds})",

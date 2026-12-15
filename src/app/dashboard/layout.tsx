@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Preferences } from "@/components/Preferences";
-import { f, num } from "@/i18n/format";
+import { count as countForms, f, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql } from "@/lib/db";
@@ -47,7 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const renewHref = support
     ? `https://wa.me/${support}?text=${encodeURIComponent(f(t.renewMessage, { name: store.name, slug: store.slug }))}`
     : null;
-  const count1 = (forms: { one: string; other: string }, n: number) => f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+  const count1 = (forms: CountForms, n: number) => countForms(n, forms, locale);
 
   let banner: { tone: keyof typeof BANNER_TONE; text: string; cta?: string } | null = null;
   if (access.state === "suspended")

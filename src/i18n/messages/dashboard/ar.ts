@@ -1,5 +1,6 @@
 // Arabic (Iraqi) is the source of truth: every other language file must have exactly these keys.
-// Counted strings have { one, other }: pick with n === 1.
+// Counted strings have { one, other } (+ Arabic two/few, typed as N so other locales need only one/other): render with count().
+type N = { one?: string; two?: string; few?: string; other: string };
 const ar = {
   couponEdit: {
     edit: "عدّل",
@@ -42,7 +43,7 @@ const ar = {
     preferences: "اللغة والمظهر",
     trialLeft: "باقي من التجربة",
     planLeft: "باقي من الاشتراك",
-    days: { one: "{n} يوم", other: "{n} يوم" },
+    days: { one: "يوم واحد", two: "يومين", few: "{n} أيام", other: "{n} يوم" } as N,
     announcementBadge: "جديد",
     renewMessage: "هلا بايو، أريد أجدد اشتراك متجري «{name}» ({slug})",
     banner: {
@@ -55,10 +56,12 @@ const ar = {
       planExpired: "خلص اشتراكك ومتجرك متوقف عن الزباين. جدّد حتى يرجع يشتغل.",
       planExpiredCta: "جدّد الاشتراك",
       trialEnding: {
-        one: "باقي {n} يوم من التجربة. اشترك حتى ما يتوقف متجرك.",
+        one: "باقي يوم واحد من التجربة. اشترك حتى ما يتوقف متجرك.",
+        two: "باقي يومين من التجربة. اشترك حتى ما يتوقف متجرك.",
+        few: "باقي {n} أيام من التجربة. اشترك حتى ما يتوقف متجرك.",
         other: "باقي {n} يوم من التجربة. اشترك حتى ما يتوقف متجرك.",
-      },
-      planEnding: { one: "اشتراكك ينتهي بعد {n} يوم.", other: "اشتراكك ينتهي بعد {n} يوم." },
+      } as N,
+      planEnding: { one: "اشتراكك ينتهي بعد يوم واحد.", two: "اشتراكك ينتهي بعد يومين.", few: "اشتراكك ينتهي بعد {n} أيام.", other: "اشتراكك ينتهي بعد {n} يوم." } as N,
       subscribe: "اشترك",
       renew: "جدّد",
     },
@@ -132,7 +135,7 @@ const ar = {
       title: "آخر الطلبات",
       all: "كل الطلبات",
       empty: "ما وصلك طلب بعد. أول ما زبون يطلب من متجرك، الطلب يطلع هنا ويوصلك على الواتساب.",
-      items: { one: "{n} قطعة", other: "{n} قطعة" },
+      items: { one: "قطعة وحدة", two: "قطعتين", few: "{n} قطع", other: "{n} قطعة" } as N,
       line: "{place}، {items}",
     },
   },
@@ -172,7 +175,7 @@ const ar = {
     remove: "شيل الصورة",
     retry: "جرّب مرة ثانية",
     progress: "انرفعت {done} من {total}",
-    create: { one: "سوّي مسودة وحدة", other: "سوّي {n} مسودة" },
+    create: { one: "سوّي مسودة وحدة", two: "سوّي مسودتين", few: "سوّي {n} مسودات", other: "سوّي {n} مسودة" } as N,
     creating: "نسوي المسودات…",
     createFailed: "ما قدرنا نسوي المسودات. جرّب مرة ثانية",
     waitUploads: "انتظر لحد ما تكمل الصور",
@@ -184,7 +187,7 @@ const ar = {
     drafts: {
       title: "مسودات ({n})",
       help: "اكتب الاسم والسعر واضغط انشر. المسودات مخفية عن زبائنك لحد ما تنشرها.",
-      created: { one: "صارت مسودة وحدة. كمّلها بالاسم والسعر.", other: "صارت {n} مسودة. كمّلها بالاسم والسعر." },
+      created: { one: "صارت مسودة وحدة. كمّلها بالاسم والسعر.", two: "صارت مسودتين. كمّلهن بالاسم والسعر.", few: "صارت {n} مسودات. كمّلها بالاسم والسعر.", other: "صارت {n} مسودة. كمّلها بالاسم والسعر." } as N,
       name: "اسم المنتج",
       price: "السعر (د.ع)",
       publish: "انشر",
@@ -363,7 +366,7 @@ const ar = {
     trackHelp: "نوقف الطلب تلقائياً لمن تخلص القطع",
     qty: "كم قطعة عندك؟",
     qtyHelp: "من 0 إلى {max}. كل طلب ينقّص منها تلقائياً",
-    left: "{n} قطعة",
+    left: "المخزون: {n}",
     low: "قليل",
     soldOut: "نفد",
     less: "نقّص قطعة من {name}",
@@ -390,7 +393,7 @@ const ar = {
       table: "اعرضها كجدول",
       day: "اليوم",
       value: "العدد",
-      ordersN: { one: "{n} طلب", other: "{n} طلب" },
+      ordersN: { one: "طلب واحد", two: "طلبين", few: "{n} طلبات", other: "{n} طلب" } as N,
       visitsN: { one: "{n} زيارة", other: "{n} زيارة" },
     },
     products: { title: "أكثر المنتجات طلباً", name: "المنتج", units: "القطع", views: "المشاهدات" },
@@ -479,7 +482,7 @@ const ar = {
       ends: "ينتهي",
       noEnd: "بدون تاريخ انتهاء",
       states: { trial: "تجربة مجانية", active: "شغّال", trialExpired: "خلصت التجربة", planExpired: "خلص الاشتراك", suspended: "موقوف" },
-      daysLeft: { one: "باقي {n} يوم", other: "باقي {n} يوم" },
+      daysLeft: { one: "باقي يوم واحد", two: "باقي يومين", few: "باقي {n} أيام", other: "باقي {n} يوم" } as N,
       extendNote: "إذا تدفع قبل ما يخلص اشتراكك، الأشهر تنضاف على تاريخ الانتهاء وما يضيع منها يوم.",
       trialNote: "إذا تدفع وانت بالتجربة، اشتراكك المدفوع يبدي من يخلص يوم التجربة الأخير، فما يضيع منها يوم.",
     },

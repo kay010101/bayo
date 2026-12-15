@@ -4,7 +4,7 @@ import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { displayPhone, GOVERNORATES } from "@/lib/iraq";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
-import { f, num } from "@/i18n/format";
+import { count, f } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
@@ -163,7 +163,7 @@ export default async function Settings() {
               <p className="text-sm text-muted">
                 {access.kind === "trial" ? shell.trialLeft : shell.planLeft}{" "}
                 <span className="tag tag-flat text-xs tabular-nums">
-                  {f(access.daysLeft === 1 ? shell.days.one : shell.days.other, { n: num(access.daysLeft, locale) })}
+                  {count(access.daysLeft, shell.days, locale)}
                 </span>
               </p>
             ) : (

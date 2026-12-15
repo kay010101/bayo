@@ -540,6 +540,9 @@ function CheckoutForm({
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    // The "we received your order" banner is up: a second tap would place a duplicate, so ask first.
+    const placed = parsePlacedMarker(readPlacedMarkerRaw(slug));
+    if (placed && !window.confirm(tc.placedAgain.replace("{ref}", placed.ref))) return;
     setServerErr(null);
     setSubmitted(true);
     const first = FIELDS.find((k) => problems[k]);

@@ -44,6 +44,19 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   const qty = Math.max(1, Math.min(qtyWanted, room));
   const capped = stock !== null && room > 0 && room < MAX_QTY && qty >= room;
   const [missing, setMissing] = useState("");
+  // Slow phones: a size tapped before hydration is checked in the DOM but not in state, and React would clear it.
+  // Read those choices once on mount so the tap is kept.
+  useEffect(() => {
+    const early: Record<string, string> = {};
+    product.options.forEach((o, oi) => {
+      const el = document.querySelector<HTMLInputElement>(`input[name="opt-${oi}"]:checked`);
+      if (el && o.values.includes(el.value)) early[o.name] = el.value;
+    });
+    if (!Object.keys(early).length) return;
+    const id = requestAnimationFrame(() => setChoices((c) => ({ ...early, ...c })));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [added, setAdded] = useState(false);
   const [barVisible, setBarVisible] = useState(false);
   const actions = useRef<HTMLDivElement>(null);

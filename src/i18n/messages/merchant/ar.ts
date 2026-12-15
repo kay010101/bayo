@@ -387,7 +387,7 @@ const ar = {
       delivered: "وصّل",
       collected: "استلم كاش",
       left: "باقي عنده",
-      leftValue: "{n} طلب ({amount})",
+      leftValue: "الطلبات: {n} ({amount})",
       total: "المجموع",
     },
     assign: {

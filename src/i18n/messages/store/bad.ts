@@ -165,7 +165,7 @@ const bad: typeof ar = {
   /** أقرب نقطة دالة, under the address. */
   landmark: {
     label: "نێزیکترین جهێ ناسیار (نە پێدڤییە)",
-    placeholder: "بۆ نموونە: نێزیک مزگەفتا ڕەحمان / بەرامبەر دەرمانخانا شیفا",
+    placeholder: "بۆ نموونە: نێزیک مزگەفتا ڕەحمان",
     addressPlaceholder: "دەڤەر و جادە",
   },
   api: {
@@ -348,6 +348,7 @@ const bad: typeof ar = {
     applying: "دپشکنین…",
     applied: "کۆد کار کر، داشکاندنا {amount}",
     placedTitle: "داخوازیا تە هاتە تۆمارکرن: ژمارە {ref}",
+    placedAgain: "داخوازیا ژمارە {ref} بەری نوکە هاتە تۆمارکرن. تە دڤێت دیسا داخواز بکەی؟",
     placedHint: "پێدڤی ناکەت جارەکا دی داخواز بکەی.",
     placedOpen: "پەڕا داخوازیێ ڤەکە",
     transferOption: "ڤەگوهاستن ({kinds})",

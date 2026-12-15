@@ -35,7 +35,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
   const createdN = Number(sp.drafts);
   const created =
     Number.isInteger(createdN) && createdN > 0 && drafts.length > 0
-      ? f(createdN === 1 ? m.dashboard.bulk.drafts.created.one : m.dashboard.bulk.drafts.created.other, { n: num(createdN, locale) })
+      ? count(createdN, m.dashboard.bulk.drafts.created, locale)
       : undefined;
   const base = process.env.APP_URL ?? "";
   // The "How much?" reply goes to the store's customers, so it is written in the store's language, not the merchant's UI language.
