@@ -16,6 +16,7 @@ const ckb: typeof ar = {
     home: "سەرەکی",
     products: "بەرهەم",
     orders: "داواکاری",
+    design: "دیزاینی فرۆشگا",
     settings: "ڕێکخستن",
     app: "ئەپ",
     appLong: "ئەپ و ئاگادارکردنەوە",

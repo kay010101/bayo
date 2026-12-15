@@ -16,6 +16,7 @@ const bad: typeof ar = {
     home: "سەرەکی",
     products: "بەرهەم",
     orders: "داخوازی",
+    design: "دیزاینا فرۆشگەهێ",
     settings: "ڕێکخستن",
     app: "ئەپ",
     appLong: "ئەپ و ئاگەهداری",

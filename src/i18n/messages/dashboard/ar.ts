@@ -16,6 +16,7 @@ const ar = {
     home: "الرئيسية",
     products: "المنتجات",
     orders: "الطلبات",
+    design: "تصميم المتجر",
     settings: "الإعدادات",
     app: "التطبيق",
     appLong: "التطبيق والإشعارات",

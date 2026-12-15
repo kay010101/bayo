@@ -8,6 +8,7 @@ import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
 import { f, latinDigits, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import { isTheme } from "@/lib/store-design";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
 
@@ -188,7 +189,7 @@ export async function saveAppearance(_: ActionState, form: FormData): Promise<Ac
   const { m } = await getI18n();
   const theme = String(form.get("theme") ?? "");
   const accent = String(form.get("accent") ?? "");
-  if (!["soft", "boutique", "night"].includes(theme)) return { error: m.merchant.errors.theme };
+  if (!isTheme(theme)) return { error: m.merchant.errors.theme };
   if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: m.merchant.errors.accent };
   await sql`update stores set theme = ${theme}, accent = ${accent} where id = ${store.id}`;
   revalidatePath(`/s/${store.slug}`, "layout");

@@ -16,6 +16,7 @@ const en: typeof ar = {
     home: "Home",
     products: "Products",
     orders: "Orders",
+    design: "Store design",
     settings: "Settings",
     app: "App",
     appLong: "App & notifications",

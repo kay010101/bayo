@@ -6,12 +6,12 @@ import { requireOwner, requireStore } from "@/lib/auth";
 import { INT_MAX, isUuid, sql } from "@/lib/db";
 import { latinDigits } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import { isTheme } from "@/lib/store-design";
 
 export type WelcomeState = { ok?: boolean; error?: string; field?: string; name?: string } | undefined;
 
 // Same limits and parsing as saveProduct / saveAppearance in ../actions.ts (kept local: that file is shared).
 const MAX_PRICE = 100_000_000;
-const THEMES = ["soft", "boutique", "night"];
 
 /** Digits only, Arabic/Kurdish digits allowed, inside Postgres int4. */
 const toInt = (v: FormDataEntryValue | null) => {
@@ -47,7 +47,7 @@ export async function saveLook(_: WelcomeState, form: FormData): Promise<Welcome
   const logo = firstId(form.get("logo"));
   const theme = String(form.get("theme") ?? "");
   const accent = String(form.get("accent") ?? "");
-  if (!THEMES.includes(theme)) return { error: e.theme, field: "theme" };
+  if (!isTheme(theme)) return { error: e.theme, field: "theme" };
   if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: e.accent, field: "accent" };
   if (logo && !(await ownsImage(store.id, logo))) return { error: e.imageNotYours, field: "logo" };
   await sql`update stores set logo_image_id = ${logo}, theme = ${theme}, accent = ${accent} where id = ${store.id}`;
