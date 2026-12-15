@@ -67,6 +67,7 @@ export type Product = {
   is_visible: boolean;
   sort: number;
   stock: number | null;
+  is_draft: boolean;
   created_at: Date;
 };
 
@@ -101,6 +102,8 @@ export type Order = {
   flagged: boolean;
   landmark: string;
   receipt_image_id: string | null;
+  courier_id: string | null;
+  cash_collected: boolean;
   created_at: Date;
 };
 

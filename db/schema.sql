@@ -255,3 +255,70 @@ create table if not exists store_stats (
 );
 create unique index if not exists store_stats_key on store_stats(store_id, day, coalesce(product_id, '00000000-0000-0000-0000-000000000000'::uuid));
 create index if not exists orders_receipt_idx on orders(receipt_image_id) where receipt_image_id is not null;
+
+-- ---------------------------------------------------------------------------------
+-- Wave 5: self-serve subscriptions, Pro perks (staff), reviews, couriers, push, AI, drafts
+-- ---------------------------------------------------------------------------------
+alter table users add column if not exists role text not null default 'owner';            -- owner | staff
+alter table products add column if not exists is_draft boolean not null default false;      -- bulk-upload drafts (hidden until completed)
+
+-- A merchant paying Bayo for their subscription (Wayl online, or transfer + receipt confirmed by an admin)
+create table if not exists subscription_requests (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  plan text not null check (plan in ('basic', 'pro')),
+  months int not null check (months between 1 and 12),
+  amount int not null check (amount >= 0),
+  method text not null check (method in ('wayl', 'transfer')),
+  status text not null default 'pending' check (status in ('pending', 'paid', 'failed', 'rejected', 'cancelled')),
+  wayl_ref text unique,
+  wayl_url text,
+  receipt_image_id uuid references images(id) on delete set null,
+  created_at timestamptz not null default now(),
+  decided_at timestamptz
+);
+create index if not exists sub_requests_idx on subscription_requests(status, created_at desc);
+
+create table if not exists reviews (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  product_id uuid not null references products(id) on delete cascade,
+  order_id uuid not null references orders(id) on delete cascade,
+  rating int not null check (rating between 1 and 5),
+  body text not null default '',
+  image_id uuid references images(id) on delete set null,
+  author text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'published', 'hidden')),
+  created_at timestamptz not null default now(),
+  unique (order_id, product_id)
+);
+create index if not exists reviews_product_idx on reviews(product_id, status, created_at desc);
+
+create table if not exists couriers (
+  id uuid primary key default gen_random_uuid(),
+  store_id uuid not null references stores(id) on delete cascade,
+  name text not null,
+  phone text not null default '',
+  token text unique not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table orders add column if not exists courier_id uuid references couriers(id) on delete set null;
+alter table orders add column if not exists cash_collected boolean not null default false;
+
+create table if not exists push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  store_id uuid not null references stores(id) on delete cascade,
+  endpoint text unique not null,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists ai_usage (
+  store_id uuid not null references stores(id) on delete cascade,
+  month text not null,                -- 'YYYY-MM'
+  count int not null default 0,
+  primary key (store_id, month)
+);
