@@ -68,13 +68,13 @@
   }
 
   /* The struck-through question in languages longer than «بكم؟»: as big as fits on one line in its column
-     (one column on phones; 1.3fr of the max-w-6xl two-column grid from md). */
+     (one column on phones; two columns flanking the speech bubble from md). */
   .bakam-fit {
     font-size: min(var(--max), calc((100vw - 48px) / var(--em)));
   }
   @media (width >= 48rem) {
     .bakam-fit {
-      font-size: min(var(--max), calc((min(100vw, 72rem) - 64px) * 0.565 / var(--em)));
+      font-size: min(var(--max), calc((min(100vw, 76rem) - 250px) / 2 / var(--em)));
     }
   }
 
@@ -140,15 +140,6 @@
     }
   }
 
-  /* Phones: the three theme mockups sit in one swipeable row instead of three screens of scrolling. */
-  .lp-snap {
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  .lp-snap::-webkit-scrollbar {
-    display: none;
-  }
-
   /* Prices and counters line up. */
   .lp-num {
     font-variant-numeric: tabular-nums;
@@ -163,5 +154,186 @@
     .lp-faq[open] > .lp-pop {
       animation: none;
     }
+  }
+}
+
+@layer components {
+  .store-intro {
+    padding-block: 7.5rem 3.5rem;
+    gap: 3rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .store-headline {
+    font-size: clamp(2rem, 11.8vw, 4rem);
+    line-height: 1.2;
+  }
+  .store-headline:dir(ltr) { font-size: clamp(1.875rem, 10.5vw, 4rem); }
+  .store-actions .btn {
+    min-height: 3.25rem;
+    padding: 0.75rem 1rem;
+    line-height: 1.4;
+    text-wrap: balance;
+    transition: color var(--dur-base) var(--ease-soft), background var(--dur-base) var(--ease-soft);
+  }
+  .store-actions .btn-primary:hover { background: var(--color-ink); color: var(--color-paper); }
+  .store-actions .btn-primary:focus-visible { outline-offset: 4px; }
+  .product-deck {
+    container-type: inline-size;
+    width: min(100%, 36rem);
+    justify-self: center;
+    user-select: none;
+  }
+  .deck-stage {
+    position: relative;
+    isolation: isolate;
+    margin-inline: auto;
+    width: 60%;
+    aspect-ratio: 4 / 5;
+    --frame: clamp(6px, 1.7cqi, 10px);
+    --caption: clamp(3.5rem, 13cqi, 4.5rem);
+    --flow: 1;
+    touch-action: pan-y pinch-zoom;
+  }
+  .deck-stage:dir(rtl) { --flow: -1; }
+  .deck-photo {
+    position: absolute;
+    inset: 0;
+    padding: var(--frame);
+    padding-bottom: var(--caption);
+    background: var(--color-surface);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-float);
+    transform-origin: 50% 70%;
+    transition: transform var(--dur-slow) var(--ease-soft);
+  }
+  .deck-photo img {
+    width: 100%;
+    height: 100%;
+    border-radius: calc(var(--radius-panel) - var(--frame));
+    object-fit: cover;
+  }
+  .deck-photo[data-side="0"] { z-index: 1; }
+  .deck-photo[data-side="-1"] { --sign: -1; }
+  .deck-photo[data-side="1"] { --sign: 1; }
+  .deck-photo:not([data-side="0"]) {
+    --wing: calc(var(--flow) * var(--sign));
+    padding-bottom: var(--frame);
+    transform: translate(calc(var(--wing) * 26%), 2%) rotate(calc(var(--wing) * 15deg)) scale(0.84);
+  }
+  .deck-rays {
+    position: absolute;
+    color: var(--color-bayo);
+    width: 22%;
+    inset-inline-start: -24%;
+    inset-block-start: -6%;
+    transform: scaleX(var(--flow));
+  }
+  .bayo-home .deck-price {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 9%;
+    inset-inline-end: -15%;
+    font-size: clamp(1rem, 4.2cqi, 1.5rem);
+    padding: 0.25em 0.8em;
+    gap: 0.5em;
+    border-radius: 999px 12px 12px 999px;
+    transform: rotate(calc(9deg * var(--flow)));
+    pointer-events: none;
+  }
+  .bayo-home .deck-price:dir(rtl) { border-radius: 12px 999px 999px 12px; }
+  .deck-price::before { width: 0.5em; height: 0.5em; }
+  .deck-caption {
+    position: absolute;
+    z-index: 2;
+    inset-inline: var(--frame);
+    inset-block-end: 0;
+    height: var(--caption);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem;
+    text-align: center;
+    font-size: clamp(0.9rem, 3.8cqi, 1.25rem);
+    line-height: 1.25;
+  }
+  .deck-step {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    background: var(--color-paper);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-soft), color var(--dur-fast) var(--ease-soft);
+  }
+  .deck-step:is(:hover, :focus-visible) {
+    background: var(--color-bayo-solid);
+    color: white;
+  }
+  @media (hover: hover) {
+    .deck-photo:not([data-side="0"]):hover {
+      transform: translate(calc(var(--wing) * 30%), -1%) rotate(calc(var(--wing) * 17deg)) scale(0.84);
+    }
+  }
+  @media (width < 40rem) {
+    .store-actions .btn { flex: 1 1 8rem; padding-inline: 0.625rem; font-size: 0.95rem; }
+    .store-actions .btn svg { display: none; }
+    .deck-stage { width: 61%; aspect-ratio: 4 / 5.4; }
+  }
+  @media (width >= 64rem) {
+    .store-intro { min-height: clamp(42rem, 82svh, 51rem); padding-block: 9rem 5rem; gap: 2rem; }
+    .store-headline { font-size: clamp(3.5rem, 6.2vw, 5.25rem); }
+    .store-actions .btn { min-height: 3.625rem; padding-inline: 1.5rem; font-size: 1.0625rem; }
+    .store-headline:dir(ltr) { font-size: clamp(3rem, 5.3vw, 4.375rem); }
+    .deck-stage { width: 57%; }
+  }
+
+  /* Native radio buttons keep previews usable with keyboard or without JS. */
+  .theme-choice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 1rem 1.25rem;
+    cursor: pointer;
+    border: 1px solid var(--color-line);
+    border-radius: 20px;
+    transition: background var(--dur-base) var(--ease-soft);
+  }
+  .theme-choice:has(:checked) {
+    border-color: var(--color-bayo);
+    background: var(--color-chip);
+  }
+  .theme-choice:has(:focus-visible) { outline: 3px solid var(--color-bayo); outline-offset: 3px; }
+  .theme-dot {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--color-field);
+    border-radius: 50%;
+  }
+  .theme-choice:has(:checked) .theme-dot { border: 6px solid var(--color-bayo); }
+  @media (width < 48rem) {
+    .theme-dot { display: none; }
+    .theme-choice { justify-content: center; padding: 0.75rem 0.25rem; border-radius: 999px; }
+    .theme-choice:has(:checked) { color: white; background: var(--color-bayo-solid); }
+  }
+  .theme-studio [data-preview] { display: none; }
+  .theme-studio:has([value="soft"]:checked) [data-preview="soft"],
+  .theme-studio:has([value="boutique"]:checked) [data-preview="boutique"],
+  .theme-studio:has([value="night"]:checked) [data-preview="night"] { display: block; }
+
+  [data-mode] .bayo-home .card { box-shadow: var(--shadow-soft); }
+  [data-mode] .bayo-home .lp-faq:is(:hover, [open]) { box-shadow: var(--shadow-lift); }
+  .bayo-home .strike::after { background-color: var(--color-bayo); transition: transform var(--dur-slow) var(--ease-soft); }
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-studio [data-preview] { animation: bayo-select var(--dur-slow) var(--ease-soft); }
+    @keyframes bayo-select {
+      from { opacity: 0.65; transform: translateY(8px) rotate(-2deg); }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bayo-home :is(.btn, .deck-photo, .deck-step, .theme-choice) { transition: none; }
   }
 }
