@@ -284,6 +284,22 @@ const en: typeof ar = {
   polish: {
     trustWa: "After ordering, you send it to the store on WhatsApp and they confirm it with you",
   },
+  /** Wave 7: home-page sections (store intro links, reviews strip, trust row). */
+  sections: {
+    social: "Store accounts",
+    instagram: "Instagram",
+    whatsapp: "WhatsApp",
+    reviewsTitle: "What customers say",
+    reviewOf: "on {product}",
+    trustTitle: "Before you order",
+    transfer: "Money transfer",
+    deliveryAll: "Delivery to every governorate",
+    deliverySome: "Delivery to {count}",
+    deliveryOne: "Delivery within {gov}",
+    govCount: { one: "1 governorate", two: "2 governorates", few: "{n} governorates", other: "{n} governorates" },
+    deliveryHint: "Pick your governorate and see the delivery price before you confirm",
+    waLabel: "Confirmed on WhatsApp",
+  },
   courier: {
     title: "Courier orders",
     hello: "Hi {name}",

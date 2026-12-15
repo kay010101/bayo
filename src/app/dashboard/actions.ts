@@ -8,7 +8,6 @@ import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
 import { f, latinDigits, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
-import { isTheme } from "@/lib/store-design";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
 
@@ -182,19 +181,6 @@ export async function saveStoreInfo(_: ActionState, form: FormData): Promise<Act
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/s/${store.slug}`, "layout");
   return { ok: m.merchant.saved.storeInfo };
-}
-
-export async function saveAppearance(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireOwner();
-  const { m } = await getI18n();
-  const theme = String(form.get("theme") ?? "");
-  const accent = String(form.get("accent") ?? "");
-  if (!isTheme(theme)) return { error: m.merchant.errors.theme };
-  if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: m.merchant.errors.accent };
-  await sql`update stores set theme = ${theme}, accent = ${accent} where id = ${store.id}`;
-  revalidatePath(`/s/${store.slug}`, "layout");
-  revalidatePath("/dashboard/settings");
-  return { ok: m.merchant.saved.appearance };
 }
 
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {

@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { inDesignPreview } from "./designPreview";
 
 /** One count per browser tab per store (or per product) every 30 minutes: reloads and back/forward don't inflate it. */
 const WINDOW_MS = 30 * 60_000;
@@ -16,7 +17,8 @@ export function Beacon({ slug, productId }: { slug: string; productId?: string }
 
   useEffect(() => {
     try {
-      if (navigator.webdriver || BOT.test(navigator.userAgent)) return;
+      // The design editor's live preview is the merchant, not a visitor.
+      if (inDesignPreview() || navigator.webdriver || BOT.test(navigator.userAgent)) return;
       const key = `bayo:hit:${slug}:${productId ?? "store"}`;
       const now = Date.now();
       const last = Number(sessionStorage.getItem(key) ?? 0);

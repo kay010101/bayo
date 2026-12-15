@@ -3,6 +3,7 @@
 import Script from "next/script";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
+import { inDesignPreview } from "./designPreview";
 import { setPixelIds, track } from "./pixel";
 
 // Same rules as the settings form. Checked again here because the IDs go inside an inline script.
@@ -19,13 +20,15 @@ export function Pixels({ meta, tiktok }: { meta: string; tiktok: string }) {
   const pathname = usePathname();
 
   // Runs after the <Script> children's effects, which inject (and so run) the inline snippets.
+  // In the design editor's live preview no event is sent (without IDs, track() drops everything).
   useEffect(() => {
+    if (inDesignPreview()) return;
     setPixelIds({ meta: metaId, tiktok: tiktokId });
     return () => setPixelIds(null);
   }, [metaId, tiktokId]);
 
   useEffect(() => {
-    if (metaId || tiktokId) track("PageView", { ids: [pathname] });
+    if ((metaId || tiktokId) && !inDesignPreview()) track("PageView", { ids: [pathname] });
   }, [pathname, metaId, tiktokId]);
 
   return (

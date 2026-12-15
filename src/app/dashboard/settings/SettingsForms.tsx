@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { SubmitButton, keepFormValues } from "@/components/FormBits";
@@ -8,7 +9,9 @@ import { useI18n } from "@/i18n/client";
 import { HTML_LANG, LOCALE_NAME, LOCALES, type Locale } from "@/i18n/config";
 import { f } from "@/i18n/format";
 import type { TransferAccount } from "@/lib/db";
-import { saveAppearance, saveDelivery, saveLanguages, savePayments, saveStoreInfo, type ActionState } from "../actions";
+import { isTheme } from "@/lib/store-design";
+import { saveDelivery, saveLanguages, savePayments, saveStoreInfo, type ActionState } from "../actions";
+import { ThemeSwatch } from "../design/ThemeSwatch";
 import { H2, Icon } from "../_ui/kit";
 
 function Result({ state }: { state: ActionState }) {
@@ -107,69 +110,39 @@ export function StoreInfoForm({ s }: { s: StoreView }) {
   );
 }
 
-const THEMES = [
-  { key: "soft", bg: "#fff", fg: "#17141f", card: "#f5f4f8", r: 10 },
-  { key: "boutique", bg: "#fbf6f4", fg: "#2a1a1f", card: "#f3e9e6", r: 2 },
-  { key: "night", bg: "#121016", fg: "#f3f1f7", card: "#1d1a24", r: 14 },
-];
-const SWATCHES = ["#111111", "#4F2BF5", "#C2185B", "#8C2F45", "#0F766E", "#B45309", "#FFD43B", "#1D4ED8"];
-
-export function AppearanceForm({ s }: { s: StoreView }) {
-  const [state, action] = useActionState<ActionState, FormData>(saveAppearance, undefined);
-  const [theme, setTheme] = useState(s.theme);
-  const [accent, setAccent] = useState(s.accent);
+/**
+ * The store's look lives in the design editor (/dashboard/design, with a live preview). Settings keeps a compact
+ * card: the current theme and button colour at a glance, and the way in.
+ */
+export function AppearanceCard({ s }: { s: StoreView }) {
   const { m } = useI18n();
   const t = m.merchant.settings.appearance;
+  const theme = isTheme(s.theme) ? s.theme : "soft";
   return (
-    <Section id="set-look" title={t.title} note={t.note}>
-      <form action={action} onReset={keepFormValues} className="grid gap-6">
-        <fieldset>
-          <legend className="font-medium mb-3">{t.theme}</legend>
-          <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-            {THEMES.map((th) => (
-              <label key={th.key} className="cursor-pointer">
-                <input type="radio" name="theme" value={th.key} checked={theme === th.key} onChange={() => setTheme(th.key)} className="sr-only peer" />
-                <div
-                  className="rounded-[20px] p-2.5 ring-1 ring-line transition-shadow duration-(--dur-fast) peer-checked:ring-2 peer-checked:ring-bayo peer-focus-visible:ring-2 peer-focus-visible:ring-bayo"
-                  style={{ background: th.bg }}
-                  aria-hidden
-                >
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {[0, 1, 2, 3].map((i) => (
-                      <div key={i} className="aspect-square" style={{ background: th.card, borderRadius: th.r }} />
-                    ))}
-                  </div>
-                  <div className="mt-2 h-5" style={{ background: accent, borderRadius: th.r + 4 }} />
-                </div>
-                <span className="block mt-2 text-center font-medium leading-snug text-sm sm:text-base">{t.themes[th.key]}</span>
-              </label>
-            ))}
+    <section id="set-look" aria-labelledby="set-look-title" className={`${SETTINGS_CARD} flex flex-wrap items-center gap-x-6 gap-y-5`}>
+      <ThemeSwatch theme={theme} accent={s.accent} className="w-24 shrink-0 rounded-[16px]" />
+      <div className="min-w-0 flex-1 basis-56">
+        <h2 id="set-look-title" className={H2}>{t.title}</h2>
+        <p className="mt-1 text-sm text-muted leading-relaxed">{t.note}</p>
+        <dl className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+          <div className="flex items-center gap-1.5">
+            <dt className="text-muted">{t.theme}:</dt>
+            <dd className="font-semibold">{m.merchant.design.themes[theme].name}</dd>
           </div>
-        </fieldset>
-        <fieldset>
-          <legend className="font-medium mb-3">{t.accent}</legend>
-          <input type="hidden" name="accent" value={accent} />
-          <div className="flex flex-wrap items-center gap-2">
-            {SWATCHES.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setAccent(c)}
-                aria-label={f(t.pickColor, { color: c })}
-                aria-pressed={accent.toLowerCase() === c.toLowerCase()}
-                className="w-11 h-11 rounded-full ring-1 ring-line transition-transform duration-(--dur-fast) motion-reduce:transition-none active:scale-95 aria-pressed:ring-[3px] aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
-                style={{ background: c }}
-              />
-            ))}
-            <label className="flex items-center gap-2 ms-1 text-sm text-muted cursor-pointer">
-              {t.customColor}
-              <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-11 h-11 rounded-full cursor-pointer" />
-            </label>
+          <div className="flex items-center gap-1.5">
+            <dt className="text-muted">{t.accent}:</dt>
+            <dd className="inline-flex items-center gap-1.5 font-semibold">
+              <span aria-hidden className="w-4 h-4 rounded-full ring-1 ring-black/10 dark:ring-white/15" style={{ background: s.accent }} />
+              <span dir="ltr" className="font-mono text-[0.8rem] tabular-nums">{s.accent.toUpperCase()}</span>
+            </dd>
           </div>
-        </fieldset>
-        <SaveRow label={t.save} state={state} />
-      </form>
-    </Section>
+        </dl>
+      </div>
+      <Link href="/dashboard/design" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 max-sm:w-full">
+        <Icon name="sparkle" />
+        {t.open}
+      </Link>
+    </section>
   );
 }
 

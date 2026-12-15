@@ -1,162 +1,120 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import type { Locale } from "@/i18n/config";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
-import { sql, type Store } from "@/lib/db";
-import { displayPhone } from "@/lib/iraq";
+import { requireAdmin } from "@/lib/admin";
 import { getSettings } from "@/lib/platform";
-import { iconProps, rowLink } from "../tones";
-import { DailyBars, Empty, PageHeader, SectionHead, Stat, StoreBadge } from "../ui";
+import { FilterTabs, PageHeader, plural } from "../ui";
+import { DayChart, type ChartSeries } from "./_home/DayChart";
+import { compact } from "./_home/fmt";
+import { attentionCounts, attentionStores, daily, feed, kpis, parsePeriod, PERIODS, topStores } from "./_home/queries";
+import { Attention, Feed, KpiGrid, TopStores } from "./_home/sections";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
   return { title: m.admin.nav.overview };
 }
 
-type Row = Store & { phone: string; owner: string };
-
-async function daily(table: "stores" | "orders") {
-  const rows = await sql<{ day: string; n: number }[]>`
-    select to_char(d, 'YYYY-MM-DD') as day,
-           (select count(*)::int from ${sql(table)} t
-             where (t.created_at at time zone 'Asia/Baghdad')::date = d) as n
-    from generate_series((now() at time zone 'Asia/Baghdad')::date - 29, (now() at time zone 'Asia/Baghdad')::date, interval '1 day') d`;
-  return rows;
+/** Top of a clean scale for the gridlines at 0, top/2, top (steps of 1, 2, 2.5 or 5 × 10ⁿ; whole steps for counts). */
+function niceTop(max: number, whole: boolean) {
+  if (max <= 0) return 0;
+  const raw = max / 2;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  let step = [1, 2, 2.5, 5, 10].map((s) => s * mag).find((s) => s >= raw) ?? 10 * mag;
+  if (whole) step = Math.max(1, Math.ceil(step));
+  return step * 2;
 }
 
-export default async function Overview() {
-  const [settings, { m, locale }] = await Promise.all([getSettings(), getI18n()]);
-  const t = m.admin.overview;
-  const n = (v: number) => num(v, locale);
-  const fmtDate = dateFmt(locale);
-  const [[c], [o], [rev], signups, orders, followUp, recent] = await Promise.all([
-    sql<{ total: number; trial: number; paid_basic: number; paid_pro: number; expired: number; suspended: number; new7: number }[]>`
-      select count(*)::int as total,
-        count(*) filter (where status = 'active' and plan = 'trial' and trial_ends_at > now())::int as trial,
-        count(*) filter (where status = 'active' and plan = 'basic' and (plan_ends_at is null or plan_ends_at > now()))::int as paid_basic,
-        count(*) filter (where status = 'active' and plan = 'pro' and (plan_ends_at is null or plan_ends_at > now()))::int as paid_pro,
-        count(*) filter (where status = 'active' and ((plan = 'trial' and trial_ends_at <= now()) or (plan <> 'trial' and plan_ends_at <= now())))::int as expired,
-        count(*) filter (where status = 'suspended')::int as suspended,
-        count(*) filter (where created_at > now() - interval '7 days')::int as new7
-      from stores`,
-    sql<{ today: number; d30: number; gmv30: number }[]>`
-      select count(*) filter (where (created_at at time zone 'Asia/Baghdad')::date = (now() at time zone 'Asia/Baghdad')::date)::int as today,
-        count(*) filter (where created_at > now() - interval '30 days')::int as d30,
-        coalesce(sum(total) filter (where created_at > now() - interval '30 days' and status <> 'cancelled'), 0)::bigint as gmv30
-      from orders`,
-    sql<{ month: number }[]>`
-      select coalesce(sum(amount), 0)::bigint as month from subscription_payments
-      where date_trunc('month', paid_at at time zone 'Asia/Baghdad') = date_trunc('month', now() at time zone 'Asia/Baghdad')`,
-    daily("stores"),
-    daily("orders"),
-    sql<Row[]>`
-      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id and u.role = 'owner'
-      where s.status = 'active' and (
-        (s.plan = 'trial' and s.trial_ends_at between now() - interval '3 days' and now() + interval '3 days') or
-        (s.plan <> 'trial' and s.plan_ends_at between now() - interval '3 days' and now() + interval '3 days'))
-      order by coalesce(case when s.plan = 'trial' then s.trial_ends_at else s.plan_ends_at end, now())
-      limit 12`,
-    sql<Row[]>`
-      select s.*, u.phone, u.name as owner from stores s left join users u on u.store_id = s.id and u.role = 'owner'
-      order by s.created_at desc limit 6`,
-  ]);
+function series(
+  key: string,
+  label: string,
+  values: number[],
+  opts: { whole: boolean; show: (v: number) => string; tick: (v: number) => string; total: string; empty: string },
+): ChartSeries {
+  const top = niceTop(Math.max(0, ...values), opts.whole);
+  return {
+    key,
+    label,
+    values,
+    total: opts.total,
+    shown: values.map(opts.show),
+    top,
+    ticks: [opts.tick(0), opts.tick(top / 2), opts.tick(top)],
+    empty: opts.empty,
+  };
+}
 
-  const mrr = c.paid_basic * settings.price_basic + c.paid_pro * settings.price_pro;
+export default async function Overview({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
+  const [, sp, settings, { m, locale }] = await Promise.all([requireAdmin(), searchParams, getSettings(), getI18n()]);
+  const p = parsePeriod(sp.p);
+  const [k, days, counts, attn, top, events] = await Promise.all([kpis(p), daily(p), attentionCounts(), attentionStores(), topStores(p), feed()]);
+  // Relative times ("5 min ago") are worked out once per render; the Live pill re-renders every 30 s.
+  const ctx = { m, locale, now: renderTime() };
+  const t = m.admin.home;
+  const periodLong = t.period.long[String(p)];
+  const mrr = k.basic * settings.price_basic + k.pro * settings.price_pro;
 
-  const waIcon = (
-    <svg {...iconProps} className="w-[18px] h-[18px]">
-      <path d="M4 20l1.3-4A8 8 0 1 1 8.2 19z" />
-      <path d="M9.5 9.5c0 2.5 2.5 5 5 5" />
-    </svg>
-  );
+  // Days arrive as "YYYY-MM-DD" (already Baghdad days): format them in UTC to keep the date.
+  const short = dateFmt(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  const long = dateFmt(locale, { weekday: "short", day: "numeric", month: "long", timeZone: "UTC" });
+  const dayShort = days.map((d) => short.format(new Date(d.day)));
+  const dayLong = days.map((d) => long.format(new Date(d.day)));
+  const c = m.admin.count;
+  const count = (forms: { one: string; other: string }, l: Locale) => (v: number) => plural(v, forms, l);
+  const sum = (key: "orders" | "sales" | "signups") => days.reduce((s, d) => s + d[key], 0);
+
+  const ordersSales = [
+    series("orders", t.chart.orders, days.map((d) => d.orders), {
+      whole: true, show: count(c.orders, locale), tick: (v) => num(v, locale),
+      total: plural(sum("orders"), c.orders, locale), empty: t.chart.emptyOrders,
+    }),
+    series("sales", t.chart.sales, days.map((d) => d.sales), {
+      whole: true, show: (v) => money(v, locale), tick: (v) => compact(v, locale),
+      total: money(sum("sales"), locale), empty: t.chart.emptyOrders,
+    }),
+  ];
+  const signups = [
+    series("signups", t.chart.signups, days.map((d) => d.signups), {
+      whole: true, show: count(c.stores, locale), tick: (v) => num(v, locale),
+      total: plural(sum("signups"), c.stores, locale), empty: t.chart.emptySignups,
+    }),
+  ];
 
   return (
     <div className="grid gap-10">
-      <PageHeader title={t.title} sub={t.sub} />
+      <PageHeader title={m.admin.nav.overview} sub={t.sub} />
 
-      {/* Money is the headline (dark tile), platform counts follow; two rows of four columns with nothing left over. */}
-      <section aria-label={t.statsLabel} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Stat featured wide label={t.mrr} value={money(mrr, locale)} sub={f(t.received, { amount: money(Number(rev.month), locale) })} />
-        <Stat label={t.subscribers} value={n(c.paid_basic + c.paid_pro)} sub={`${n(c.paid_basic)} ${m.common.plans.basic} · ${n(c.paid_pro)} ${m.common.plans.pro}`} />
-        <Stat label={t.inTrial} value={n(c.trial)} sub={f(t.trialSub, { expired: n(c.expired), suspended: n(c.suspended) })} />
-        <Stat label={t.allStores} value={n(c.total)} sub={f(t.newThisWeek, { n: n(c.new7) })} />
-        <Stat label={t.ordersToday} value={n(o.today)} sub={f(t.orders30, { n: n(o.d30) })} />
-        <Stat wide label={t.gmv} value={money(Number(o.gmv30), locale)} sub={t.gmvSub} />
-      </section>
+      <Attention counts={counts} stores={attn} ctx={ctx} />
 
-      <section aria-label={`${t.chartSignups} · ${t.chartOrders}`} className="grid lg:grid-cols-2 gap-3 sm:gap-4">
-        <DailyBars title={t.chartSignups} data={signups} unit={m.admin.count.stores} />
-        <DailyBars title={t.chartOrders} data={orders} unit={m.admin.count.orders} />
-      </section>
-
-      <section aria-labelledby="follow">
-        <SectionHead id="follow" title={t.followTitle}>
-          <span className="text-sm text-muted">{t.followSub}</span>
-        </SectionHead>
-        <div className="mt-4">
-          {followUp.length === 0 ? (
-            <Empty icon="check">{t.followEmpty}</Empty>
-          ) : (
-            <ul className="panel divide-y divide-line">
-              {followUp.map((s) => {
-                // Written in the admin's current language (Iraqi Arabic by default).
-                const msg = f(s.plan === "trial" ? t.waTrial : t.waPlan, { owner: s.owner ?? "", store: s.name });
-                return (
-                  <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 sm:px-5 py-3">
-                    <div className="min-w-0 flex-1 basis-56">
-                      <div className="flex flex-wrap items-center gap-x-3">
-                        <Link href={`/admin/stores/${s.id}`} className={`inline-flex items-center min-h-11 min-w-0 truncate ${rowLink}`}>
-                          {s.name}
-                        </Link>
-                        <StoreBadge store={s} />
-                      </div>
-                      {(s.owner || s.phone) && (
-                        <p className="-mt-1 pb-1 text-sm text-muted">
-                          {s.owner}
-                          {s.owner && s.phone && " · "}
-                          {s.phone && <span dir="ltr" className="tabular-nums">{displayPhone(s.phone)}</span>}
-                        </p>
-                      )}
-                    </div>
-                    {s.phone && (
-                      <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-quiet min-h-11 ms-auto active:scale-[0.98] motion-reduce:active:scale-100">
-                        {waIcon}
-                        {t.whatsapp}
-                        <span className="sr-only"> {m.admin.newTab}</span>
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+      {/* Everything in this section follows the period switch above it. */}
+      <section aria-labelledby="numbers" className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 id="numbers" className="text-xl font-bold">
+            {t.numbersTitle}
+            <span className="sr-only"> · {periodLong}</span>
+          </h2>
+          <FilterTabs
+            label={t.period.label}
+            items={PERIODS.map((n) => ({ key: String(n), href: `/admin?p=${n}`, label: t.period.short[String(n)], current: n === p }))}
+          />
+        </div>
+        <KpiGrid k={k} mrr={mrr} ctx={ctx} label={f("{a} · {b}", { a: t.numbersTitle, b: periodLong })} />
+        <div className="grid lg:grid-cols-3 gap-3 sm:gap-4 items-start">
+          <div className="lg:col-span-2 min-w-0">
+            <DayChart title={t.chart.title} caption={periodLong} dayShort={dayShort} dayLong={dayLong} series={ordersSales} />
+          </div>
+          <DayChart title={t.chart.signups} caption={periodLong} dayShort={dayShort} dayLong={dayLong} series={signups} size="sm" />
         </div>
       </section>
 
-      <section aria-labelledby="recent">
-        <SectionHead id="recent" title={t.recentTitle}>
-          <Link href="/admin/stores" className="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-bayo underline decoration-transparent hover:decoration-current underline-offset-4 transition-[text-decoration-color] duration-(--dur-fast)">
-            {t.allStoresLink}
-            <svg {...iconProps} className="w-4 h-4 rtl:-scale-x-100">
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </Link>
-        </SectionHead>
-        <ul className="mt-4 panel divide-y divide-line overflow-hidden">
-          {recent.map((s) => (
-            <li key={s.id}>
-              <Link href={`/admin/stores/${s.id}`} className="grid grid-cols-[1fr_auto] sm:flex sm:flex-wrap items-center gap-x-4 gap-y-1 px-4 sm:px-5 py-3.5 transition-colors duration-(--dur-fast) hover:bg-chip/50 focus-visible:-outline-offset-2 motion-reduce:transition-none">
-                <span className="min-w-0">
-                  <span className="block font-semibold truncate">{s.name}</span>
-                  <span className="block text-xs text-muted truncate"><bdi dir="ltr">/s/{s.slug}</bdi></span>
-                </span>
-                <span className="justify-self-end"><StoreBadge store={s} /></span>
-                <span className="sm:ms-auto text-xs sm:text-sm text-muted tabular-nums col-span-2">{fmtDate.format(new Date(s.created_at))}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid lg:grid-cols-2 gap-10 lg:gap-6 items-start">
+        <TopStores rows={top} platformSales={k.sales} period={periodLong} ctx={ctx} />
+        <Feed rows={events} ctx={ctx} />
+      </div>
     </div>
   );
+}
+
+function renderTime() {
+  return Date.now();
 }

@@ -17,9 +17,9 @@ export type ThemeKey = (typeof THEME_KEYS)[number];
 
 /** Swatch data for pickers and mockups. Keep in step with `.sf[data-theme=…]` in the CSS. */
 export const THEMES: { key: ThemeKey; bg: string; fg: string; card: string; r: number; dark: boolean }[] = [
-  { key: "soft", bg: "#ffffff", fg: "#17141f", card: "#f5f4f8", r: 10, dark: false },
+  { key: "soft", bg: "#ffffff", fg: "#17141f", card: "#f5f4f8", r: 14, dark: false },
   { key: "boutique", bg: "#fbf6f4", fg: "#2a1a1f", card: "#f3e9e6", r: 2, dark: false },
-  { key: "night", bg: "#121016", fg: "#f3f1f7", card: "#1d1a24", r: 14, dark: true },
+  { key: "night", bg: "#121016", fg: "#f3f1f7", card: "#1d1a24", r: 22, dark: true },
   { key: "souq", bg: "#f6efe3", fg: "#3a2414", card: "#ecdfca", r: 12, dark: false },
   { key: "noir", bg: "#14110d", fg: "#f2eadb", card: "#1f1a14", r: 0, dark: true },
   { key: "pulse", bg: "#f4f6f8", fg: "#0c0f14", card: "#ffffff", r: 18, dark: false },
@@ -112,14 +112,16 @@ export function isHex(v: unknown): v is string {
   return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 }
 
-/** Text colour that reads on `hex` (WCAG relative luminance). */
+/** Text colour that reads on `hex`: whichever of near-black / white has the higher WCAG contrast (crossover ≈ L 0.18). */
 export function readableOn(hex: string): "#111111" | "#ffffff" {
   const n = parseInt(hex.slice(1), 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111111" : "#ffffff";
+  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // contrast vs white = 1.05/(L+.05); vs #111111 (L≈0.0056) = (L+.05)/0.0556
+  return (L + 0.05) / 0.0556 >= 1.05 / (L + 0.05) ? "#111111" : "#ffffff";
 }
 
 /* ----------------------------------------------------- applying to the page */

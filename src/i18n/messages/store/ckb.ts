@@ -284,6 +284,22 @@ const ckb: typeof ar = {
   polish: {
     trustWa: "دوای داواکردن، لە واتسئاپ بۆ فرۆشگاکەی دەنێریت و لەگەڵت پشتڕاستی دەکاتەوە",
   },
+  /** Wave 7: home-page sections (store intro links, reviews strip, trust row). */
+  sections: {
+    social: "هەژمارەکانی فرۆشگا",
+    instagram: "ئینستاگرام",
+    whatsapp: "واتسئاپ",
+    reviewsTitle: "کڕیاران چی دەڵێن",
+    reviewOf: "لەسەر {product}",
+    trustTitle: "پێش ئەوەی داوا بکەیت",
+    transfer: "گواستنەوەی پارە",
+    deliveryAll: "گەیاندن بۆ هەموو پارێزگاکان",
+    deliverySome: "گەیاندن بۆ {count}",
+    deliveryOne: "گەیاندن لەناو {gov}",
+    govCount: { one: "یەک پارێزگا", two: "دوو پارێزگا", few: "{n} پارێزگا", other: "{n} پارێزگا" },
+    deliveryHint: "پارێزگاکەت هەڵدەبژێریت و نرخی گەیاندن دەبینیت پێش پشتڕاستکردنەوە",
+    waLabel: "پشتڕاستکردنەوە لە واتسئاپ",
+  },
   courier: {
     title: "داواکارییەکانی گەیەنەر",
     hello: "سڵاو {name}",

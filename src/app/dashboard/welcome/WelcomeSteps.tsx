@@ -7,37 +7,22 @@ import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { ImageUploader } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
+import { readableOn, THEMES, type ThemeKey } from "@/lib/store-design";
 import { finishWelcome, saveFirstProduct, saveLook, type WelcomeState } from "./actions";
+import { ACCENT_PRESETS, themeOf } from "../design/presets";
 import { CARD, H2, Icon, Notice, PageHeader } from "../_ui/kit";
 
 export type WelcomeStore = {
   name: string;
   slug: string;
   logo: string | null;
-  theme: "soft" | "boutique" | "night";
+  theme: ThemeKey;
   accent: string;
 };
 
 const STEPS = ["look", "product", "share"] as const;
 
-/** Same previews and swatches as the appearance card in settings. */
-const THEMES = [
-  { key: "soft", bg: "#ffffff", fg: "#17141f", card: "#f5f4f8", r: 10 },
-  { key: "boutique", bg: "#fbf6f4", fg: "#2a1a1f", card: "#f3e9e6", r: 2 },
-  { key: "night", bg: "#121016", fg: "#f3f1f7", card: "#1d1a24", r: 14 },
-] as const;
-const SWATCHES = ["#111111", "#4F2BF5", "#C2185B", "#8C2F45", "#0F766E", "#B45309", "#FFD43B", "#1D4ED8"];
-
-/** White or near-black text, whichever reads better on the chosen button colour. */
-function onAccent(hex: string) {
-  const c = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  return lum > 0.4 ? "#17141f" : "#ffffff";
-}
-
+/** Theme previews: all store themes, drawn like the design editor's. Colour presets are the editor's too. */
 const noop = () => () => {};
 
 function ErrorLine({ state }: { state: WelcomeState }) {
@@ -75,7 +60,7 @@ function Actions({ primary, onBack, onSkip }: { primary: React.ReactNode; onBack
 function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () => void; onSkip: () => void }) {
   const { m } = useI18n();
   const t = m.dashboard.welcome;
-  const a = m.merchant.settings.appearance;
+  const d = m.merchant.design;
   const [theme, setTheme] = useState<WelcomeStore["theme"]>(store.theme);
   const [accent, setAccent] = useState(store.accent);
   const [state, action] = useActionState<WelcomeState, FormData>(async (prev, fd) => {
@@ -83,7 +68,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
     if (r?.ok) onDone();
     return r;
   }, undefined);
-  const th = THEMES.find((x) => x.key === theme) ?? THEMES[0];
+  const th = themeOf(theme);
 
   return (
     <form action={action} onReset={keepFormValues} className="grid gap-6">
@@ -114,7 +99,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
                 </div>
                 <div className="mt-2 h-5" style={{ background: accent, borderRadius: x.r + 4 }} />
               </div>
-              <span className="block mt-2 text-center font-medium leading-snug text-sm sm:text-base">{a.themes[x.key]}</span>
+              <span className="block mt-2 text-center font-medium leading-snug text-sm sm:text-base">{d.themes[x.key].name}</span>
             </label>
           ))}
         </div>
@@ -124,19 +109,20 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
         <legend className="font-medium mb-3">{t.look.accent}</legend>
         <input type="hidden" name="accent" value={accent} />
         <div className="flex flex-wrap items-center gap-2">
-          {SWATCHES.map((c) => (
+          {ACCENT_PRESETS.map(({ key, hex: c }) => (
             <button
               key={c}
               type="button"
               onClick={() => setAccent(c)}
-              aria-label={f(a.pickColor, { color: c })}
+              aria-label={d.accent.colors[key]}
+              title={d.accent.colors[key]}
               aria-pressed={accent.toLowerCase() === c.toLowerCase()}
               className="w-11 h-11 rounded-full ring-1 ring-line transition-transform duration-(--dur-fast) motion-reduce:transition-none active:scale-95 aria-pressed:ring-[3px] aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
               style={{ background: c }}
             />
           ))}
           <label className="flex items-center gap-2 ms-1 text-sm text-muted cursor-pointer">
-            {a.customColor}
+            {d.accent.custom}
             <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-11 h-11 rounded-full cursor-pointer" />
           </label>
         </div>
@@ -149,7 +135,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
           <div className="flex items-center gap-2">
             <span
               className="w-8 h-8 rounded-full grid place-items-center text-sm font-bold overflow-hidden shrink-0"
-              style={{ background: accent, color: onAccent(accent) }}
+              style={{ background: accent, color: readableOn(accent) }}
             >
               {store.logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +153,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
           </div>
           <div
             className="mt-3 h-10 grid place-items-center text-sm font-semibold"
-            style={{ background: accent, color: onAccent(accent), borderRadius: th.r + 8 }}
+            style={{ background: accent, color: readableOn(accent), borderRadius: th.r + 8 }}
           >
             {t.look.order}
           </div>

@@ -289,6 +289,22 @@ const ar = {
   polish: {
     trustWa: "بعد الطلب تبعثه للمتجر على الواتساب ويأكّده وياك",
   },
+  /** Wave 7: home-page sections (store intro links, reviews strip, trust row). */
+  sections: {
+    social: "حسابات المتجر",
+    instagram: "إنستغرام",
+    whatsapp: "واتساب",
+    reviewsTitle: "شنو يگولون الزبائن",
+    reviewOf: "على {product}",
+    trustTitle: "قبل ما تطلب",
+    transfer: "تحويل",
+    deliveryAll: "توصيل لكل المحافظات",
+    deliverySome: "توصيل لـ {count}",
+    deliveryOne: "توصيل داخل {gov}",
+    govCount: { one: "محافظة وحدة", two: "محافظتين", few: "{n} محافظات", other: "{n} محافظة" },
+    deliveryHint: "تختار محافظتك وتشوف سعر التوصيل قبل ما تأكّد",
+    waLabel: "تأكيد على الواتساب",
+  },
   courier: {
     title: "طلبات المندوب",
     hello: "هلا {name}",

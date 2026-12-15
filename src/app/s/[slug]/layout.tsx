@@ -1,4 +1,6 @@
+import "@fontsource-variable/noto-kufi-arabic/wght.css";
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LangSwitcher, ModeToggle } from "@/components/Preferences";
@@ -10,8 +12,10 @@ import { imgUrl } from "@/lib/img";
 import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
 import { storeAccess } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
+import { designAttrs, designStyle, parseDesign } from "@/lib/store-design";
 import { CartLink } from "./CartLink";
 import { Beacon } from "./_ui/Beacon";
+import { DesignPreview } from "./_ui/DesignPreview";
 import { InstagramIcon, PauseIcon, PinIcon, WhatsAppIcon } from "./_ui/icons";
 import { Pixels } from "./_ui/Pixels";
 import { loadStore, storeI18n, storeLanguages } from "./store";
@@ -38,15 +42,6 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
   };
 }
 
-function readableOn(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111111" : "#ffffff";
-}
-
 /**
  * Client components under /s/* (cart, checkout, product buy box, language and mode switchers) only read
  * m.common and m.store. Sending just those keeps the dashboard/admin/landing copy out of the page payload
@@ -67,20 +62,24 @@ export default async function StoreLayout({ children, params }: P & { children: 
   const access = storeAccess(store);
   const paused = access.state !== "open";
   const logo = imgUrl(store.logo_image_id, 160);
-  const style = { "--accent": store.accent, "--accent-fg": readableOn(store.accent) } as React.CSSProperties;
+  // Theme, accent and design options all become data attributes / CSS variables on the root (see store-design.ts),
+  // so the design editor's live preview can restyle the page without a reload.
+  const design = parseDesign(store.design);
 
   return (
     <I18nProvider locale={locale} messages={storeMessages(locale)}>
       <div
         className="sf flex flex-col"
-        data-theme={store.theme}
-        data-accent={readableOn(store.accent) === "#111111" ? "light" : undefined}
+        {...designAttrs(store.theme, store.accent, design)}
         data-mode={store.allow_dark ? undefined : "light"}
         data-locale={locale}
         lang={HTML_LANG[locale]}
         dir={DIR[locale]}
-        style={style}
+        style={designStyle(store.accent) as React.CSSProperties}
       >
+        <Suspense fallback={null}>
+          <DesignPreview slug={slug} />
+        </Suspense>
         <header className="sf-header sf-line border-b">
           <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
             <Link href={`/s/${slug}`} className="flex items-center gap-3 min-w-0 rounded-full" aria-label={f(t.header.home, { store: store.name })}>
