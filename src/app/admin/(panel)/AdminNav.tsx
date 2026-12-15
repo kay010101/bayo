@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
-import { f } from "@/i18n/format";
+import { count } from "@/i18n/format";
 
 const items = [
   { href: "/admin", key: "overview", icon: "M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z" },
@@ -15,13 +15,19 @@ const items = [
   { href: "/admin/settings", key: "settings", icon: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4" },
 ] as const;
 
+/** Count pill: on a phone tile it sits on the tile's top end corner; in the sidebar, at the end of the row. */
+const badge =
+  "absolute top-1 end-1 md:static md:ms-auto shrink-0 grid place-items-center min-w-5 h-5 rounded-full bg-tag text-on-tag text-xs font-bold px-1.5 tabular-nums";
+
 /** `requests`: transfer receipts waiting for an admin to confirm or reject (/admin/requests). */
 export function AdminNav({ alerts, requests = 0 }: { alerts: number; requests?: number }) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const path = usePathname();
   const active = (href: string) => (href === "/admin" ? path === href : path.startsWith(href));
   return (
-    <nav aria-label={m.admin.nav.label} className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 py-1.5 md:m-0 md:p-0 [scrollbar-width:none]">
+    // Phones: every section visible at once, a 4-column grid of icon-over-label tiles (two rows), nothing hidden
+    // behind a sideways scroll. From md up: the vertical sidebar list.
+    <nav aria-label={m.admin.nav.label} className="grid grid-cols-4 gap-1 pb-1.5 md:flex md:flex-col md:pb-0">
       {items.map((it) => (
         <Link
           key={it.href}
@@ -29,7 +35,7 @@ export function AdminNav({ alerts, requests = 0 }: { alerts: number; requests?: 
           aria-current={active(it.href) ? "page" : undefined}
           // The sidebar stays dark in both modes, so the active pill is light in both:
           // paper/ink in light mode, ink/paper (light pill, dark text) in dark mode.
-          className={`shrink-0 flex items-center gap-3 rounded-full ps-3.5 pe-4 min-h-11 py-2 text-[0.925rem] leading-snug font-medium whitespace-nowrap md:whitespace-normal transition-[background-color,color,scale] duration-(--dur-fast) ease-(--ease-soft) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${
+          className={`relative min-w-0 flex flex-col items-center justify-center gap-1 rounded-[16px] px-1 py-2 min-h-14 text-xs leading-tight text-center text-balance font-medium md:flex-row md:justify-start md:gap-3 md:rounded-full md:ps-3.5 md:pe-4 md:min-h-11 md:text-[0.925rem] md:leading-snug md:text-start transition-[background-color,color,scale] duration-(--dur-fast) ease-(--ease-soft) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 ${
             active(it.href)
               ? "bg-paper text-ink dark:bg-ink dark:text-paper"
               : "text-paper/80 hover:text-paper dark:text-ink/80 dark:hover:text-ink hover:bg-white/10 dark:hover:bg-chip"
@@ -38,18 +44,18 @@ export function AdminNav({ alerts, requests = 0 }: { alerts: number; requests?: 
           <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={it.icon} />
           </svg>
-          <span className="min-w-0">{it.key === "requests" ? m.admin.requests.nav : m.admin.nav[it.key]}</span>
+          <span className="min-w-0 max-w-full break-words">{it.key === "requests" ? m.admin.requests.nav : m.admin.nav[it.key]}</span>
           {it.key === "requests" && requests > 0 && (
-            <span className="ms-auto shrink-0 grid place-items-center min-w-5 h-5 rounded-full bg-tag text-on-tag text-xs font-bold px-1.5 tabular-nums">
+            <span className={badge}>
               <span aria-hidden>{requests}</span>
-              <span className="sr-only">{f(m.admin.requests.navPending, { n: requests })}</span>
+              <span className="sr-only">{count(requests, m.admin.requests.navPending, locale)}</span>
             </span>
           )}
           {it.href === "/admin/stores" && alerts > 0 && (
             // aria-label is ignored on a plain span, so the count is hidden and the sentence is sr-only.
-            <span className="ms-auto shrink-0 grid place-items-center min-w-5 h-5 rounded-full bg-tag text-on-tag text-xs font-bold px-1.5 tabular-nums">
+            <span className={badge}>
               <span aria-hidden>{alerts}</span>
-              <span className="sr-only">{f(m.admin.nav.alerts, { n: alerts })}</span>
+              <span className="sr-only">{count(alerts, m.admin.nav.alerts, locale)}</span>
             </span>
           )}
         </Link>

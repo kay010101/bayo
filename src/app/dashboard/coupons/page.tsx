@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { CopyButton } from "@/components/CopyButton";
 import { SubmitButton } from "@/components/FormBits";
-import { requireStore } from "@/lib/auth";
+import { requireOwner } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { setCouponActive } from "./actions";
-import { CreateCouponForm, DeleteCouponButton } from "./CouponParts";
+import { CreateCouponForm, DeleteCouponButton, EditCoupon } from "./CouponParts";
 import { Badge, EmptyState, H2, PageHeader, toneOf } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,10 +25,13 @@ type CouponRow = {
   expires_at: Date | null;
   active: boolean;
   expired: boolean;
+  /** The end date as YYYY-MM-DD in Baghdad, for the edit form ("" = none). */
+  expires_day: string;
 };
 
 export default async function CouponsPage() {
-  const { store } = await requireStore();
+  // Owner only (staff are sent to products with the "owner only" notice): coupons are money off every order.
+  const { store } = await requireOwner();
   const { m, locale } = await getI18n();
   const t = m.dashboard.coupons;
   const fmt = dateFmt(locale, { dateStyle: "medium" });
@@ -37,7 +40,8 @@ export default async function CouponsPage() {
 
   const coupons = await sql<CouponRow[]>`
     select id, code, kind, value, min_subtotal, max_uses, used, expires_at, active,
-           (expires_at is not null and expires_at <= now()) as expired
+           (expires_at is not null and expires_at <= now()) as expired,
+           coalesce(to_char(expires_at at time zone 'Asia/Baghdad', 'YYYY-MM-DD'), '') as expires_day
     from coupons where store_id = ${store.id}
     order by active desc, created_at desc
     limit 200`;
@@ -117,6 +121,7 @@ export default async function CouponsPage() {
                     </form>
                     <DeleteCouponButton id={c.id} code={c.code} />
                   </div>
+                  <EditCoupon id={c.id} code={c.code} maxUses={c.max_uses} expires={c.expires_day} />
                 </li>
               );
             })}

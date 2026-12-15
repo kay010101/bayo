@@ -14,10 +14,12 @@ import { storeAccess } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
 import { designAttrs, designStyle, parseDesign } from "@/lib/store-design";
 import { CartLink } from "./CartLink";
+import { isDarkAccent } from "./_ui/accent";
 import { Beacon } from "./_ui/Beacon";
 import { DesignPreview } from "./_ui/DesignPreview";
 import { InstagramIcon, PauseIcon, PinIcon, WhatsAppIcon } from "./_ui/icons";
 import { Pixels } from "./_ui/Pixels";
+import { SkipLink } from "./_ui/SkipLink";
 import { loadStore, storeI18n, storeLanguages } from "./store";
 
 type P = { params: Promise<{ slug: string }> };
@@ -71,6 +73,8 @@ export default async function StoreLayout({ children, params }: P & { children: 
       <div
         className="sf flex flex-col"
         {...designAttrs(store.theme, store.accent, design)}
+        // Near-black accent: storefront.css lightens accent fills on dark pages (see _ui/accent.ts).
+        data-accent-dark={isDarkAccent(store.accent) ? "" : undefined}
         data-mode={store.allow_dark ? undefined : "light"}
         data-locale={locale}
         lang={HTML_LANG[locale]}
@@ -80,6 +84,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
         <Suspense fallback={null}>
           <DesignPreview slug={slug} />
         </Suspense>
+        {!paused && <SkipLink slug={slug} toProducts={m.common.skip.products} toContent={m.common.skip.content} />}
         <header className="sf-header sf-line border-b">
           <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
             <Link href={`/s/${slug}`} className="flex items-center gap-3 min-w-0 rounded-full" aria-label={f(t.header.home, { store: store.name })}>
@@ -116,7 +121,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
         {/* Before <main>, so the pixel snippets run before the page's own events (those wait otherwise). */}
         {!paused && <Pixels meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />}
 
-        <main className="flex-1">
+        <main id="sf-main" tabIndex={-1} className="sf-skip-target flex-1">
           {paused ? (
             <div className="mx-auto max-w-md px-4 py-16 md:py-24">
               <div className="sf-card px-6 py-12 text-center grid justify-items-center">

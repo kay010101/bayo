@@ -4,6 +4,7 @@ const ar = {
     brand: "بايو",
     login: "تسجيل الدخول",
     signup: "افتح متجرك",
+    forgot: "نسيت كلمة السر",
   },
   /** The dark panel beside the forms. */
   side: {
@@ -20,6 +21,7 @@ const ar = {
     pending: "ندخّلك…",
     noStore: "ما عندك متجر؟",
     openFree: "افتح متجرك ببلاش",
+    forgot: "نسيت كلمة السر؟",
   },
   signup: {
     title: "افتح متجرك",
@@ -28,6 +30,8 @@ const ar = {
     namePlaceholder: "مثلاً: لمسة ستور",
     slug: "رابط متجرك",
     slugHelp: "حروف إنكليزية وأرقام. هذا الرابط اللي تحطه بالبايو.",
+    slugLatin: "اكتب الرابط بالإنكليزي، مثلاً umhussein",
+    slugSuggest: "استخدم {slug}",
     phoneHelp: "الطلبات توصلك على هذا الرقم، وبيه تسجّل دخولك.",
     passwordHelp: "6 أحرف أو أكثر.",
     submit: "افتح متجري",
@@ -36,6 +40,24 @@ const ar = {
     login: "سجّل دخول",
     closedTitle: "التسجيل متوقف مؤقتاً",
     closedText: "نرجع نفتحه قريب. إذا عندك متجر من قبل، تگدر تسجّل دخول.",
+  },
+  /** /login/forgot: Bayo sends no SMS or email, so a lost password is recovered by people. */
+  forgot: {
+    title: "نسيت كلمة السر؟",
+    sub: "بايو ما يدز رسائل SMS أو إيميل، فنرجّعلك حسابك بهاي الطريقة:",
+    ownerTitle: "إذا انت صاحب المتجر",
+    ownerText: "راسل دعم بايو بالواتساب من رقم متجرك. نتأكد إنك صاحب المتجر وندزلك كلمة سر مؤقتة، وبعد ما تدخل غيّرها من الإعدادات.",
+    phone: "رقمك اللي تسجّل بيه",
+    slug: "رابط متجرك",
+    optional: "اختياري، بس يسرّع الشغل",
+    send: "راسل الدعم بالواتساب",
+    messageIntro: "هلا بايو، نسيت كلمة سر متجري.",
+    messageLink: "رابط المتجر: {link}",
+    messagePhone: "رقم الحساب: {phone}",
+    noSupport: "رقم الدعم مو متوفر هسه. جرّب بعد شوية.",
+    staffTitle: "إذا انت موظف بمتجر",
+    staffText: "اطلب من صاحب المتجر يسويلك كلمة سر جديدة من صفحة «الفريق». القديمة تبطل أول ما تنسوّى الجديدة.",
+    back: "ارجع لتسجيل الدخول",
   },
   errors: {
     signupsClosed: "التسجيل متوقف مؤقتاً. جرّب بعدين",

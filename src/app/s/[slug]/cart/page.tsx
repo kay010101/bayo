@@ -34,10 +34,21 @@ export default async function CartPage({ params }: P) {
         and (max_uses is null or used < max_uses)
     ) as "hasCoupons"`;
 
+  // The transfer option names the store's own accounts ("Transfer (ZainCash / FIB)"), not a fixed list.
+  const transferKinds = [...new Set((store.transfer_accounts ?? []).map((a) => a.kind))];
+
   return (
     <div className="mx-auto max-w-5xl px-4 pt-8 pb-10 md:pt-12">
       <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight">{m.store.cart.title}</h1>
-      <Checkout slug={slug} zones={zones} cod={store.cod_enabled} online={canPayOnline} coupons={hasCoupons} transfer={store.transfer_enabled && store.transfer_accounts.length > 0} />
+      <Checkout
+        slug={slug}
+        zones={zones}
+        cod={store.cod_enabled}
+        online={canPayOnline}
+        coupons={hasCoupons}
+        transfer={store.transfer_enabled && store.transfer_accounts.length > 0}
+        transferKinds={transferKinds}
+      />
     </div>
   );
 }

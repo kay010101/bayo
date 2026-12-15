@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { Preferences } from "@/components/Preferences";
-import { f, num } from "@/i18n/format";
+import { count as countForms, f, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { getSettings, storeAccess } from "@/lib/platform";
-import { logout } from "../(auth)/actions";
+import { endImpersonation, logout } from "../(auth)/actions";
 import { Nav } from "./Nav";
 import { PwaRegister } from "./PwaRegister";
 import { Icon, TONE } from "./_ui/kit";
@@ -36,7 +36,7 @@ export const viewport: Viewport = {
 const BANNER_TONE = { bad: TONE.bad, warn: TONE.warn, info: TONE.info } as const;
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const { store, role } = await requireStore();
+  const { store, role, impersonatedBy } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.shell;
   const [{ count }] = await sql<{ count: number }[]>`
@@ -47,7 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const renewHref = support
     ? `https://wa.me/${support}?text=${encodeURIComponent(f(t.renewMessage, { name: store.name, slug: store.slug }))}`
     : null;
-  const count1 = (forms: { one: string; other: string }, n: number) => f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+  const count1 = (forms: CountForms, n: number) => countForms(n, forms, locale);
 
   let banner: { tone: keyof typeof BANNER_TONE; text: string; cta?: string } | null = null;
   if (access.state === "suspended")
@@ -107,6 +107,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
       {/* Phones: leave room for the fixed bottom nav (h-16) and the home-indicator inset under it. */}
       <div className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
+        {/* A Bayo admin opened this dashboard from /admin: say so on every page, with the way back.
+            "Back" ends this short (2 h) session only; the admin's own session is a separate cookie. */}
+        {impersonatedBy && (
+          <div role="status" className={`${TONE.warn} border-b border-line px-4 md:px-10 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm`}>
+            <p className="flex-1 min-w-[12rem] leading-snug">
+              <span className="font-semibold">{f(m.dashboard.impersonation.banner, { name: store.name })}</span>{" "}
+              <span className="opacity-80">{m.dashboard.impersonation.note}</span>
+            </p>
+            <form action={endImpersonation}>
+              <button className="btn btn-sm btn-primary min-h-11 sm:min-h-9 active:scale-[0.98] motion-reduce:active:scale-100">
+                <Icon name="back" flip />
+                {m.dashboard.impersonation.back}
+              </button>
+            </form>
+          </div>
+        )}
         <header className="flex items-center justify-between gap-2 px-4 md:px-10 h-16 md:h-[72px] border-b border-line bg-paper/90 backdrop-blur sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             {/* On narrow phones keep just the tag mark so language, theme and store link still fit. */}

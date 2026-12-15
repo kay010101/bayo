@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
-import { SubmitButton, keepFormValues } from "@/components/FormBits";
+import { useEffect, useRef, useState } from "react";
 import { ImageUploader } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
 import { f, latinDigits, num } from "@/i18n/format";
@@ -21,7 +20,6 @@ import {
   type ThemeKey,
 } from "@/lib/store-design";
 import { H2, Icon, TONE } from "../_ui/kit";
-import { saveCover, type DesignResult } from "./actions";
 import { ACCENT_PRESETS, accentChecks, themeOf } from "./presets";
 import { ThemeSwatch } from "./ThemeSwatch";
 
@@ -527,14 +525,15 @@ export function SectionsList({ sections, onChange, announce }: { sections: Secti
 
 /* ----------------------------------------------------------- logo & cover */
 
-export function MediaControls({ logo, cover, onCoverSaved }: { logo: string | null; cover: string | null; onCoverSaved: () => void }) {
+/**
+ * Logo (changed in settings) and cover photo. The cover is part of the editor's state: uploading marks the page
+ * unsaved and the main Save stores it with the rest (the editor reads the uploader's hidden "cover" input).
+ * `coverKey` re-mounts the uploader when the editor resets to the saved cover.
+ */
+export function MediaControls({ logo, cover, coverKey }: { logo: string | null; cover: string | null; coverKey: number }) {
   const { m } = useI18n();
   const t = m.merchant.design.media;
-  const [state, action] = useActionState<DesignResult, FormData>(async (prev, fd) => {
-    const r = await saveCover(prev, fd);
-    if (r?.ok) onCoverSaved();
-    return r;
-  }, undefined);
+  const c = m.merchant.designCover;
   return (
     <div className="grid gap-6 @lg:grid-cols-[minmax(0,13rem)_1fr] @lg:gap-8">
       <div className="grid gap-3 content-start justify-items-start">
@@ -555,21 +554,12 @@ export function MediaControls({ logo, cover, onCoverSaved }: { logo: string | nu
           {t.logoOpen}
         </Link>
       </div>
-      <form action={action} onReset={keepFormValues} className="grid gap-3 content-start @max-lg:border-t @max-lg:border-line @max-lg:pt-6 @lg:border-s @lg:border-line @lg:ps-8">
-        <ImageUploader name="cover" kind="photo" max={1} initial={cover ? [cover] : []} label={t.cover} />
-        <p className="text-sm text-muted leading-relaxed">{t.coverNote}</p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <SubmitButton className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 max-sm:w-full" pending={m.common.loading}>
-            {t.coverSave}
-          </SubmitButton>
-          {state && (
-            <p role={state.error ? "alert" : "status"} className={`inline-flex items-center gap-1.5 text-sm font-medium ${state.error ? "text-bad" : "text-ok"}`}>
-              {!state.error && <Icon name="check" className="w-4 h-4" />}
-              {state.error ?? state.ok}
-            </p>
-          )}
-        </div>
-      </form>
+      <div className="grid gap-3 content-start @max-lg:border-t @max-lg:border-line @max-lg:pt-6 @lg:border-s @lg:border-line @lg:ps-8">
+        <ImageUploader key={coverKey} name="cover" kind="photo" max={1} initial={cover ? [cover] : []} label={t.cover} />
+        <p className="text-sm text-muted leading-relaxed">
+          {t.coverNote} {c.note} {c.preview}
+        </p>
+      </div>
     </div>
   );
 }

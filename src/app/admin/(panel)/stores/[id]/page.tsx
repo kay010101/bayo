@@ -9,7 +9,7 @@ import { getSettings, storeAccess } from "@/lib/platform";
 import { extendTrial, impersonate } from "../../../actions";
 import { DeleteStoreForm, NoteForm, PaymentForm, ResetPasswordForm, SlugForm, SuspendForm } from "../../../forms";
 import { iconProps, TONES } from "../../../tones";
-import { OrderBadge, plural, StoreBadge } from "../../../ui";
+import { auditDetail, OrderBadge, paymentNote, plural, StoreBadge } from "../../../ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const [{ id }, { m }] = await Promise.all([params, getI18n()]);
@@ -72,6 +72,19 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
   const fmtDateTime = dateFmt(locale, { dateStyle: "medium", timeStyle: "short" });
   const plan = (p: string) => m.common.plans[p] ?? p;
   const method = (k: string) => m.admin.methods[k] ?? k;
+  const x = m.admin.fixes;
+  const paid = store.plan !== "trial";
+  const dayButtons = (label: (d: number) => string) => (
+    <div className="flex flex-wrap gap-2">
+      {[3, 7, 14, 30].map((d) => (
+        <form key={d} action={extendTrial}>
+          <input type="hidden" name="storeId" value={store.id} />
+          <input type="hidden" name="days" value={d} />
+          <button className="btn btn-sm btn-quiet min-h-11 tabular-nums active:scale-[0.98] motion-reduce:active:scale-100"><bdi>{label(d)}</bdi></button>
+        </form>
+      ))}
+    </div>
+  );
 
   const external = (
     <svg {...iconProps} className="w-4 h-4 rtl:-scale-x-100">
@@ -163,17 +176,16 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
             <PaymentForm storeId={store.id} plan={store.plan} prices={{ basic: settings.price_basic, pro: settings.price_pro }} />
           </Section>
 
-          <Section title={t.trialTitle} id="trial" help={t.trialHelp}>
-            <div className="flex flex-wrap gap-2">
-              {[3, 7, 14, 30].map((d) => (
-                <form key={d} action={extendTrial}>
-                  <input type="hidden" name="storeId" value={store.id} />
-                  <input type="hidden" name="days" value={d} />
-                  <button className="btn btn-sm btn-quiet min-h-11 tabular-nums active:scale-[0.98] motion-reduce:active:scale-100"><bdi>+{plural(d, c.days, locale)}</bdi></button>
-                </form>
-              ))}
-            </div>
-          </Section>
+          {/* Trial stores get more trial days; paid stores get free days on the paid period (the plan never goes back to trial). */}
+          {paid ? (
+            <Section title={x.freeTitle} id="trial" help={store.plan_ends_at ? f(x.freeHelp, { plan: plan(store.plan) }) : x.freeNoEnd}>
+              {store.plan_ends_at && dayButtons((d) => f(x.freeButton, { days: plural(d, c.days, locale) }))}
+            </Section>
+          ) : (
+            <Section title={t.trialTitle} id="trial" help={t.trialHelp}>
+              {dayButtons((d) => `+${plural(d, c.days, locale)}`)}
+            </Section>
+          )}
 
           <Section title={t.paymentsTitle} id="payments">
             {payments.length === 0 ? (
@@ -185,7 +197,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
                     <span className="font-semibold tabular-nums">{money(p.amount, locale)}</span>
                     <span className="text-muted">{plan(p.plan)} · {plural(p.months, c.months, locale)} · {method(p.method)}</span>
                     <span className="ms-auto text-xs text-muted tabular-nums">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</span>
-                    {p.note && <span className="w-full text-xs text-muted">{p.note}</span>}
+                    {paymentNote(p.note, p.method, x.noteCodes) && <span className="w-full text-xs text-muted">{paymentNote(p.note, p.method, x.noteCodes)}</span>}
                   </li>
                 ))}
               </ul>
@@ -236,6 +248,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
                     <span className="font-medium">{l.admin ?? "—"}</span>
                     <span className="text-muted">{m.admin.audit[l.action] ?? l.action}</span>
                     <span className="ms-auto text-xs text-muted tabular-nums">{fmtDateTime.format(new Date(l.created_at))}</span>
+                    {auditDetail(l.action, l.detail, m, locale) && <span className="w-full text-xs text-muted tabular-nums">{auditDetail(l.action, l.detail, m, locale)}</span>}
                   </li>
                 ))}
               </ul>

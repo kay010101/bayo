@@ -109,8 +109,9 @@ export function Gallery({ name, images }: Props) {
             </span>
             <button
               type="button"
-              onClick={() => go(active - 1)}
-              disabled={active === 0}
+              onClick={() => active > 0 && go(active - 1)}
+              // aria-disabled keeps keyboard focus at the first/last photo (disabled would drop it to <body>).
+              aria-disabled={active === 0}
               aria-label={t.prev}
               className="sf-gal-btn absolute top-1/2 -translate-y-1/2 start-3"
             >
@@ -120,8 +121,8 @@ export function Gallery({ name, images }: Props) {
             </button>
             <button
               type="button"
-              onClick={() => go(active + 1)}
-              disabled={active === total - 1}
+              onClick={() => active < total - 1 && go(active + 1)}
+              aria-disabled={active === total - 1}
               aria-label={t.next}
               className="sf-gal-btn absolute top-1/2 -translate-y-1/2 end-3"
             >

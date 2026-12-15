@@ -3,7 +3,14 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { DESIGN_MESSAGE, applyDesign, isHex, isTheme, parseDesign, type StoreDesign, type ThemeKey } from "@/lib/store-design";
+import { isDarkAccent } from "./accent";
 import { inDesignPreview } from "./designPreview";
+
+/** applyDesign plus the storefront's own data-accent-dark flag (not part of the store-design contract). */
+function apply(root: HTMLElement, theme: ThemeKey, accent: string, design: StoreDesign) {
+  applyDesign(root, theme, accent, design);
+  root.toggleAttribute("data-accent-dark", isDarkAccent(accent));
+}
 
 type State = { theme: ThemeKey; accent: string; design: StoreDesign };
 
@@ -38,7 +45,7 @@ export function DesignPreview({ slug }: { slug: string }) {
       const accent = isHex(data.accent) ? data.accent : isHex(saved) ? saved : null;
       if (!accent) return;
       last.current = { theme, accent, design: parseDesign(data.design) };
-      applyDesign(root!, theme, accent, last.current.design);
+      apply(root!, theme, accent, last.current.design);
     }
 
     // Only links that stay inside this store navigate.
@@ -78,7 +85,7 @@ export function DesignPreview({ slug }: { slug: string }) {
     const s = last.current;
     if (!s) return;
     const root = document.querySelector<HTMLElement>(".sf");
-    if (root) applyDesign(root, s.theme, s.accent, s.design);
+    if (root) apply(root, s.theme, s.accent, s.design);
   }, [pathname, search]);
 
   return null;

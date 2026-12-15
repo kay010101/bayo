@@ -4,7 +4,7 @@ import { dateFmt, money } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { sql } from "@/lib/db";
 import { rowLink, tableCls, tableWrap, tdCls, thCls, trCls } from "../../tones";
-import { Empty, PageHeader, plural, Stat } from "../../ui";
+import { Empty, PageHeader, paymentNote, plural, Stat } from "../../ui";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -31,6 +31,8 @@ export default async function Payments() {
   // Months arrive as "YYYY-MM" (already Baghdad months), so format them in UTC.
   const monthFmt = dateFmt(locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const fmtDate = dateFmt(locale);
+
+  const note = (p: { note: string; method: string }) => paymentNote(p.note, p.method, m.admin.fixes.noteCodes);
 
   const maxMonth = Math.max(1, ...months.map((r) => Number(r.total)));
 
@@ -86,7 +88,7 @@ export default async function Payments() {
                     <dd className="tabular-nums">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</dd>
                   </div>
                 </dl>
-                {p.note && <p className="mt-3 rounded-[12px] bg-chip px-3 py-2 text-xs text-muted">{p.note}</p>}
+                {note(p) && <p className="mt-3 rounded-[12px] bg-chip px-3 py-2 text-xs text-muted">{note(p)}</p>}
               </li>
             ))}
           </ul>
@@ -106,7 +108,7 @@ export default async function Payments() {
               <tbody>
                 {rows.map((p) => (
                   <tr key={p.id} className={trCls}>
-                    <th scope="row" className={`${tdCls} text-start font-normal`}><Link href={`/admin/stores/${p.store_id}`} className={rowLink}>{p.store}</Link>{p.note && <div className="text-xs text-muted">{p.note}</div>}</th>
+                    <th scope="row" className={`${tdCls} text-start font-normal`}><Link href={`/admin/stores/${p.store_id}`} className={rowLink}>{p.store}</Link>{note(p) && <div className="text-xs text-muted">{note(p)}</div>}</th>
                     <td className={`${tdCls} text-end whitespace-nowrap font-semibold tabular-nums`}>{money(p.amount, locale)}</td>
                     <td className={`${tdCls} whitespace-nowrap`}>{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</td>
                     <td className={`${tdCls} whitespace-nowrap`}>{m.admin.methods[p.method] ?? p.method}</td>

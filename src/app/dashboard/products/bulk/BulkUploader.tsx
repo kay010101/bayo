@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { prepareImage } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
-import { f, num } from "@/i18n/format";
+import { count, f, num } from "@/i18n/format";
 import { createDrafts } from "./actions";
 import { BULK_MAX } from "./limits";
 import { Spinner } from "@/components/FormBits";
@@ -102,11 +102,24 @@ export function BulkUploader() {
     if (!list?.length) return;
     setError("");
     // Server sniffs the real format; here we only skip things that are clearly not photos (videos, PDFs).
-    const picked = Array.from(list).filter((file) => !file.type || file.type.startsWith("image/"));
+    const all = Array.from(list);
+    const picked = all.filter((file) => !file.type || file.type.startsWith("image/"));
+    const skipped = all.length - picked.length;
     const room = BULK_MAX - files.current.size;
     const take = picked.slice(0, Math.max(0, room));
-    setNotice(picked.length > take.length ? f(t.limit, { max: num(BULK_MAX, locale) }) : "");
-    if (!take.length) return;
+    // Say what was left out and why: files that aren't photos, and photos over the batch limit.
+    setNotice(
+      [
+        skipped > 0 ? count(skipped, m.dashboard.productsExtra.skipped, locale) : "",
+        picked.length > take.length ? f(t.limit, { max: num(BULK_MAX, locale) }) : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+    if (!take.length) {
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     const fresh: Item[] = take.map((file) => {
       const key = `p${++seq.current}`;
       const preview = URL.createObjectURL(file);
@@ -302,7 +315,7 @@ export function BulkUploader() {
               {creating && <Spinner />}
               {creating
                 ? t.creating
-                : f(ready.length === 1 ? t.create.one : t.create.other, { n: num(ready.length, locale) })}
+                : count(ready.length, t.create, locale)}
             </button>
             {busy && <p className="text-center text-xs text-muted">{t.waitUploads}</p>}
           </div>

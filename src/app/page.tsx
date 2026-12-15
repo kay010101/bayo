@@ -117,6 +117,9 @@ function PhoneStore({ theme, l, locale }: { theme: ThemeKey; l: L; locale: Local
   );
 }
 
+/** One-time done-for-you setup (first 30 products, store handed over in 24 hours), IQD. */
+const SETUP_PRICE = 20000;
+
 export default async function Home() {
   const [session, settings, { m, locale }] = await Promise.all([getSession(), getSettings(), getI18n()]);
   const l = m.landing;
@@ -524,7 +527,29 @@ export default async function Home() {
               </Link>
             </div>
           </div>
-          <p className="mt-6 text-[0.95rem] text-muted max-w-3xl">{f(l.pricing.setup, { price: money(20000, locale) })}</p>
+          {/* Done-for-you setup: says what it is and gives one way to ask for it (WhatsApp to Bayo support, or signing up
+              when no support number is set in the admin settings). */}
+          <div data-reveal className="mt-6 card rounded-[20px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+            <p className="text-[0.95rem] text-ink/80 text-pretty flex-1">
+              {f(l.pricing.setup, { price: money(SETUP_PRICE, locale) })}
+              {!support && <span className="block mt-1 text-sm text-muted">{l.pricing.setupLater}</span>}
+            </p>
+            {support ? (
+              <a
+                href={`https://wa.me/${support}?text=${encodeURIComponent(f(l.pricing.setupMessage, { price: money(SETUP_PRICE, locale) }))}`}
+                target="_blank"
+                rel="noopener"
+                className="btn btn-quiet bg-paper shrink-0 min-h-12 hover:bg-ink hover:text-paper"
+              >
+                <WhatsAppIcon className="w-5 h-5 shrink-0 text-ok" />
+                {l.pricing.setupCta}
+              </a>
+            ) : (
+              <Link href={primaryHref} className="btn btn-quiet bg-paper shrink-0 min-h-12 hover:bg-ink hover:text-paper">
+                {l.pricing.start}
+              </Link>
+            )}
+          </div>
         </section>
 
         {/* ============ FAQ ============ */}

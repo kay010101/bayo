@@ -7,9 +7,12 @@ import { SubmitButton, keepFormValues } from "@/components/FormBits";
 import { ImageUploader } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
+import { GOVERNORATES } from "@/lib/iraq";
 import { readableOn, THEMES, type ThemeKey } from "@/lib/store-design";
 import { finishWelcome, saveFirstProduct, saveLook, type WelcomeState } from "./actions";
-import { ACCENT_PRESETS, themeOf } from "../design/presets";
+import { ACCENT_PRESETS, accentChecks, contrast, themeOf } from "../design/presets";
+import { firstOf, useHiddenValue } from "../design/useHiddenValue";
+import { PriceInput } from "../products/PriceInput";
 import { CARD, H2, Icon, Notice, PageHeader } from "../_ui/kit";
 
 export type WelcomeStore = {
@@ -18,6 +21,8 @@ export type WelcomeStore = {
   logo: string | null;
   theme: ThemeKey;
   accent: string;
+  /** The governorate picked before (Arabic key), or "". */
+  city: string;
 };
 
 const STEPS = ["look", "product", "share"] as const;
@@ -60,6 +65,7 @@ function Actions({ primary, onBack, onSkip }: { primary: React.ReactNode; onBack
 function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () => void; onSkip: () => void }) {
   const { m } = useI18n();
   const t = m.dashboard.welcome;
+  const x = m.dashboard.welcomeExtra;
   const d = m.merchant.design;
   const [theme, setTheme] = useState<WelcomeStore["theme"]>(store.theme);
   const [accent, setAccent] = useState(store.accent);
@@ -69,9 +75,37 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
     return r;
   }, undefined);
   const th = themeOf(theme);
+  // The preview follows the uploader: a logo uploaded a second ago shows right away.
+  const formRef = useRef<HTMLFormElement>(null);
+  const logo = firstOf(useHiddenValue(formRef, "logo", store.logo ?? ""));
+  // Same readability checks as the design editor (e.g. black buttons on the dark themes), plus lighter presets to try.
+  const checks = accentChecks(accent, theme);
+  const hints = [checks.weakText && d.accent.weakText, checks.blend && d.accent.blend].filter((h): h is string => !!h);
+  const better = checks.blend
+    ? ACCENT_PRESETS.filter((p) => {
+        const c = accentChecks(p.hex, theme);
+        return !c.blend && !c.weakText && contrast(p.hex, th.bg) >= 3;
+      })
+        .sort((a, b) => contrast(b.hex, th.bg) - contrast(a.hex, th.bg))
+        .slice(0, 3)
+    : [];
 
   return (
-    <form action={action} onReset={keepFormValues} className="grid gap-6">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-6">
+      {/* Where the store is: its own governorate gets the cheapest delivery fee (only while fees are untouched). */}
+      <label className="field">
+        <span>{x.city}</span>
+        <select name="city" defaultValue={store.city} className="input">
+          <option value="">{x.cityNone}</option>
+          {GOVERNORATES.map((g) => (
+            <option key={g} value={g}>
+              {m.common.governorates[g] ?? g}
+            </option>
+          ))}
+        </select>
+        <small>{x.cityHelp}</small>
+      </label>
+
       <ImageUploader name="logo" kind="logo" max={1} initial={store.logo ? [store.logo] : []} label={t.look.logo} />
 
       <fieldset>
@@ -126,6 +160,31 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
             <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="w-11 h-11 rounded-full cursor-pointer" />
           </label>
         </div>
+        {hints.length > 0 && (
+          <div className="mt-3 grid gap-2">
+            {hints.map((h) => (
+              <Notice key={h} tone="warn">
+                {h}
+              </Notice>
+            ))}
+            {better.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted">{x.lighter}</span>
+                {better.map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setAccent(p.hex)}
+                    className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 gap-2"
+                  >
+                    <span aria-hidden className="w-4 h-4 rounded-full ring-1 ring-line" style={{ background: p.hex }} />
+                    {d.accent.colors[p.key]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </fieldset>
 
       {/* Live preview in the store's own fixed colours (it shows the store, not the dashboard, so it does not follow dark mode). */}
@@ -137,9 +196,9 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
               className="w-8 h-8 rounded-full grid place-items-center text-sm font-bold overflow-hidden shrink-0"
               style={{ background: accent, color: readableOn(accent) }}
             >
-              {store.logo ? (
+              {logo ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={`/img/${store.logo}`} alt="" className="w-full h-full object-contain bg-white" />
+                <img src={`/img/${logo}`} alt="" className="w-full h-full object-contain bg-white" />
               ) : (
                 store.name.trim().charAt(0)
               )}
@@ -210,15 +269,7 @@ function ProductStep({
       </label>
       <label className="field">
         <span>{t.product.price}</span>
-        <input
-          name="price"
-          inputMode="numeric"
-          autoComplete="off"
-          className="input"
-          placeholder="25000"
-          required
-          aria-invalid={bad("price")}
-        />
+        <PriceInput name="price" className="input" placeholder="25000" required aria-invalid={bad("price")} />
       </label>
       <ImageUploader name="images" max={1} label={t.product.photo} />
       <ErrorLine state={state} />

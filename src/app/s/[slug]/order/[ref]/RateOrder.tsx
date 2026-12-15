@@ -15,6 +15,20 @@ const STAR = "M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45
 
 type Item = { id: string; name: string; image: string | null };
 
+const IMAGE_TYPE = /^image\/(jpeg|png|webp|gif|heic|heif)$/i;
+const IMAGE_NAME = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
+/** By type, or by name when the browser gives no type (some Android pickers). */
+const looksLikeImage = (file: File) => IMAGE_TYPE.test(file.type) || (!file.type && IMAGE_NAME.test(file.name));
+/** The browser can actually draw it (catches a renamed file or a HEIC photo on a browser without HEIC). */
+function canShow(url: string) {
+  return new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+
 /**
  * "Rate your order", shown on delivered orders: one small form per product (stars first, then optional text and photo).
  * Ownership is proven like the transfer receipt: the browser that placed the order sends the phone from its own
@@ -167,11 +181,23 @@ function ProductReview({
   async function onPhoto(file: File | undefined) {
     if (!file) return;
     setError("");
+    // A PDF or any other non-image is refused at once, with a clear message (no broken preview, no failed submit).
+    if (!looksLikeImage(file)) {
+      setError(m.store.orderPage.notImage);
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
     setPhase("preparing");
     try {
       const ready = await prepareImage(file);
-      setPhoto(ready);
-      setPreview(URL.createObjectURL(ready));
+      const url = URL.createObjectURL(ready);
+      if (!(await canShow(url))) {
+        URL.revokeObjectURL(url);
+        setError(t.errors.unreadable);
+      } else {
+        setPhoto(ready);
+        setPreview(url);
+      }
     } catch {
       setError(t.errors.unreadable);
     }

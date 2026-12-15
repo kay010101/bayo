@@ -16,6 +16,8 @@ type Props = {
   gov: string;
   maskedPhone: string;
   label: string;
+  /** "outline" when another step (the transfer receipt) is the main action on the page. */
+  variant?: "primary" | "outline";
 };
 
 const noop = () => () => {};
@@ -26,7 +28,7 @@ const noop = () => () => {};
  * and a masked phone only (the store already has the full details in its dashboard). The nearest landmark follows
  * the same rule.
  */
-export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, label }: Props) {
+export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, label, variant = "primary" }: Props) {
   const { m } = useI18n();
   const w = m.store.wa;
   const raw = useSyncExternalStore(noop, readPlacedRaw, () => null);
@@ -46,7 +48,7 @@ export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, la
 
   return (
     // WhatsApp green, dark enough for white text (5:1).
-    <a href={href} target="_blank" rel="noopener" className="sf-btn sf-wa w-full text-lg min-h-14">
+    <a href={href} target="_blank" rel="noopener" className={variant === "outline" ? "sf-btn sf-btn-outline w-full" : "sf-btn sf-wa w-full text-lg min-h-14"}>
       <WhatsAppIcon />
       {label}
     </a>

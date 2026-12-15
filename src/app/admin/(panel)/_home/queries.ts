@@ -167,38 +167,57 @@ export type FeedRow = {
   b: string;
   /** request/payment: months */
   months: number;
-  /** audit: target id (the email of a failed sign-in) */
+  /** audit: target id (the email of a failed sign-in; for a group of failed sign-ins, up to 3 of them) */
   target: string;
+  /** How many events the row stands for: failed sign-ins close together are one row. 1 for everything else. */
+  n: number;
 };
 
 /**
  * The newest 15 things that happened, from five tables, newest first.
  * Admin sign-ins are left out (one per visit, noise), and so are "recorded/confirmed a payment":
  * the payment itself is already in the feed.
+ * Failed sign-ins (admin or merchant) come as one row per burst: attempts of the same kind with less than
+ * 30 minutes between them are counted together ("7 failed sign-ins"), so a guessing run can't flood the feed.
  */
 export async function feed() {
   return sql<FeedRow[]>`
     select * from (
       (select 'signup' as kind, s.id::text as id, s.created_at as ts, s.id::text as store_id, s.name as store,
-              null::float8 as amount, '' as a, '' as b, 0 as months, '' as target
+              null::float8 as amount, '' as a, '' as b, 0 as months, '' as target, 1 as n
        from stores s order by s.created_at desc limit 15)
       union all
-      (select 'order', o.id::text, o.created_at, o.store_id::text, st.name, o.total::float8, o.ref, o.status, 0, ''
+      (select 'order', o.id::text, o.created_at, o.store_id::text, st.name, o.total::float8, o.ref, o.status, 0, '', 1
        from orders o join stores st on st.id = o.store_id order by o.created_at desc limit 15)
       union all
-      (select 'request', r.id::text, r.created_at, r.store_id::text, st.name, r.amount::float8, r.plan, r.status, r.months, ''
+      (select 'request', r.id::text, r.created_at, r.store_id::text, st.name, r.amount::float8, r.plan, r.status, r.months, '', 1
        from subscription_requests r join stores st on st.id = r.store_id
        where r.method = 'transfer' order by r.created_at desc limit 15)
       union all
-      (select 'payment', p.id::text, p.paid_at, p.store_id::text, st.name, p.amount::float8, p.plan, p.method, p.months, ''
+      (select 'payment', p.id::text, p.paid_at, p.store_id::text, st.name, p.amount::float8, p.plan, p.method, p.months, '', 1
        from subscription_payments p join stores st on st.id = p.store_id order by p.paid_at desc limit 15)
       union all
       (select 'audit', l.id::text, l.created_at, s.id::text, coalesce(s.name, l.detail->>'name', ''), null, l.action,
-              coalesce(a.name, ''), 0, l.target_id
+              coalesce(a.name, ''), 0, l.target_id, 1
        from admin_audit l
        left join admins a on a.id = l.admin_id
        left join stores s on l.target_type = 'store' and s.id::text = l.target_id
-       where l.action not in ('login', 'record_payment', 'confirm_subscription')
+       where l.action not in ('login', 'record_payment', 'confirm_subscription', 'login_failed', 'merchant_login_failed')
        order by l.created_at desc limit 15)
+      union all
+      (select 'audit', min(g.id)::text, max(g.created_at), null, '', null, g.action, '', 0,
+              array_to_string((array_agg(distinct g.target_id))[1:3], ' · '), count(*)::int
+       from (
+         select b.*, sum(b.gap) over (partition by b.action order by b.created_at) as burst
+         from (
+           select l.id, l.action, l.target_id, l.created_at,
+                  case when l.created_at - lag(l.created_at) over (partition by l.action order by l.created_at) < interval '30 minutes'
+                       then 0 else 1 end as gap
+           from admin_audit l
+           where l.action in ('login_failed', 'merchant_login_failed') and l.created_at > now() - interval '30 days'
+         ) b
+       ) g
+       group by g.action, g.burst
+       order by max(g.created_at) desc limit 15)
     ) x order by ts desc limit 15`;
 }

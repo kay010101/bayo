@@ -79,3 +79,31 @@ export function PasswordField({ id, name, autoComplete, invalid, describedBy, mi
     </div>
   );
 }
+
+/** Arabic-Indic (٠-٩) and Persian/Kurdish (۰-۹) digits → 0-9. One character for one, so the caret stays put. */
+const toLatin = (v: string) =>
+  v.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+
+/**
+ * Phone inputs (dir="ltr"): Arabic-keyboard digits become 0-9 as they are typed. Mixed with spaces they would
+ * otherwise show their groups in reverse order inside the left-to-right field. The user's own spaces are kept.
+ */
+export function phoneInput(e: React.FormEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  const next = toLatin(el.value);
+  if (next === el.value) return;
+  const { selectionStart, selectionEnd } = el;
+  el.value = next;
+  if (selectionStart != null && selectionEnd != null) el.setSelectionRange(selectionStart, selectionEnd);
+}
+
+/** On leaving the field, a complete Iraqi number is shown in the usual groups: 0770 123 4567 / +964 770 123 4567. */
+export function phoneBlur(e: React.FocusEvent<HTMLInputElement>) {
+  const el = e.currentTarget;
+  const raw = toLatin(el.value).trim();
+  const digits = raw.replace(/\D/g, "");
+  let out: string | null = null;
+  if (/^07\d{9}$/.test(digits)) out = digits.replace(/^(\d{4})(\d{3})(\d{4})$/, "$1 $2 $3");
+  else if (/^(00)?9647\d{9}$/.test(digits)) out = "+964 " + digits.replace(/^(00)?964/, "").replace(/^(\d{3})(\d{3})(\d{4})$/, "$1 $2 $3");
+  if (out && out !== el.value) el.value = out;
+}

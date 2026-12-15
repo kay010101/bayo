@@ -1,16 +1,79 @@
 import type { Locale } from "@/i18n/config";
-import { dateFmt, f, num } from "@/i18n/format";
+import { count, dateFmt, f, money, num, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import type { Messages } from "@/i18n/messages";
 import { storeAccess } from "@/lib/platform";
 import type { Store } from "@/lib/db";
 import Link from "next/link";
 import { badgeCls, iconProps, TONES, type Tone } from "./tones";
 
-type Forms = { one: string; other: string };
+/** "{n} يوم" / "1 day" / "3 days": picks the form for n (Arabic dual/few aware, see count()) and fills it in. */
+export function plural(n: number, forms: CountForms, locale: Locale) {
+  return count(n, forms, locale);
+}
 
-/** "{n} يوم" / "1 day" / "3 days": picks the form for n and fills it with a formatted number. */
-export function plural(n: number, forms: Forms, locale: Locale) {
-  return f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+/**
+ * Payment notes are the admin's own words, except the codes the system writes for self-serve payments
+ * ("self-serve", "self-serve:transfer", …): those are shown in the admin's language, named by how the merchant paid.
+ */
+export function paymentNote(note: string | null | undefined, method: string, codes: Messages["admin"]["fixes"]["noteCodes"]) {
+  const n = (note ?? "").trim();
+  if (!/^(self[-_ ]?serve|selfserve|auto|system)\b/i.test(n)) return n;
+  return method === "transfer" ? codes.selfServeTransfer : method === "wayl" ? codes.selfServeWayl : codes.selfServe;
+}
+
+/**
+ * What an admin_audit row stored, as one short line: the suspend or rejection reason, the payment, the days added,
+ * the slug change, the prices saved, the address of a sign-in. Empty when the row stored nothing worth showing.
+ */
+export function auditDetail(action: string, detail: Record<string, unknown> | null | undefined, m: Messages, locale: Locale) {
+  const d = detail ?? {};
+  const x = m.admin.fixes.detail;
+  const s = (k: string) => (typeof d[k] === "string" ? (d[k] as string).trim() : "");
+  const n = (k: string) => (typeof d[k] === "number" && Number.isFinite(d[k]) ? (d[k] as number) : null);
+  const plan = (p: string) => m.common.plans[p] ?? p;
+  switch (action) {
+    case "suspend":
+    case "reject_subscription":
+      return s("reason") ? f(x.reason, { reason: s("reason") }) : "";
+    case "record_payment":
+    case "confirm_subscription": {
+      const months = n("months");
+      const amount = n("amount");
+      return [
+        s("plan") && plan(s("plan")),
+        months != null && count(months, m.admin.count.months, locale),
+        amount != null && money(amount, locale),
+        s("method") && (m.admin.methods[s("method")] ?? s("method")),
+      ].filter(Boolean).join(" · ");
+    }
+    case "extend_trial":
+    case "free_days": {
+      const days = n("days");
+      return days != null ? `+${count(days, m.admin.count.days, locale)}${s("plan") ? ` · ${plan(s("plan"))}` : ""}` : "";
+    }
+    case "change_slug":
+      return s("from") && s("to") ? f(x.slug, { from: s("from"), to: s("to") }) : "";
+    case "delete_store":
+      return s("slug") ? `/s/${s("slug")}` : "";
+    case "settings": {
+      const b = n("price_basic");
+      const p = n("price_pro");
+      const t = n("trial_days");
+      if (b == null || p == null || t == null) return "";
+      return f(x.settings, {
+        basic: `${plan("basic")} ${money(b, locale)}`,
+        pro: `${plan("pro")} ${money(p, locale)}`,
+        trial: count(t, m.admin.count.days, locale),
+      });
+    }
+    case "login":
+    case "login_failed":
+    case "merchant_login_failed":
+      return s("ip") && s("ip") !== "unknown" ? f(x.ip, { ip: s("ip") }) : "";
+    default:
+      return s("reason") ? f(x.reason, { reason: s("reason") }) : "";
+  }
 }
 
 type AccessFields = Pick<Store, "status" | "suspended_reason" | "plan" | "trial_ends_at" | "plan_ends_at">;
@@ -169,7 +232,7 @@ export function Stat({ label, value, sub, featured, wide }: { label: string; val
  * The bars are a picture for the mouse; the same numbers are in a real table under "show the numbers", which
  * keyboard and screen-reader users reach in one stop instead of tabbing through 30 bars.
  */
-export async function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: Forms }) {
+export async function DailyBars({ title, data, unit }: { title: string; data: { day: string; n: number }[]; unit: CountForms }) {
   const { m, locale, dir } = await getI18n();
   const max = Math.max(1, ...data.map((d) => d.n));
   const total = data.reduce((s, d) => s + d.n, 0);

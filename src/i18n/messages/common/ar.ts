@@ -6,11 +6,13 @@ const ar = {
   chooseLanguage: "اختار اللغة",
   mode: {
     label: "المظهر",
-    system: "تلقائي حسب الجهاز",
+    system: "تلقائي (حسب الجهاز)",
     light: "فاتح",
-    dark: "ليلي",
-    switchTo: "غيّر المظهر، هسه: {mode}",
+    dark: "داكن",
+    switchTo: "المظهر هسه: {mode}. دوس حتى يصير: {next}",
   },
+  /** Store pages: first link for keyboard users. */
+  skip: { products: "تخطَّ إلى المنتجات", content: "تخطَّ إلى المحتوى" },
   currency: "د.ع",
   loading: "لحظة…",
   madeWith: "مسوّى بـ بايو",

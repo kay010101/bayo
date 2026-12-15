@@ -8,7 +8,8 @@ import {
 } from "./actions";
 import type { PlatformSettings } from "@/lib/platform";
 import { useI18n } from "@/i18n/client";
-import { f, num } from "@/i18n/format";
+import { f, money, num } from "@/i18n/format";
+import { parseIqd } from "@/lib/money";
 import { FieldMsg, PasswordField, invalidCls, labelCls } from "../(auth)/fields";
 import { iconProps, okText } from "./tones";
 import { errProps, useFormFeedback } from "../(auth)/useFormFeedback";
@@ -19,6 +20,21 @@ const dangerBtn = "btn btn-sm bg-bad text-white dark:text-paper hover:opacity-90
 const quietBtn = "btn btn-sm btn-quiet min-h-11 justify-self-start active:scale-[0.98] motion-reduce:active:scale-100";
 /** Things that appear after an action (results, the confirm question): fade in and rise 8px, unless motion is reduced. */
 const appear = "transition-[opacity,translate] duration-(--dur-base) ease-(--ease-soft) starting:opacity-0 starting:translate-y-2 motion-reduce:transition-none";
+
+/**
+ * Live reading of a money field, with the same parser the server uses: "15 الف" → "= 15,000 د.ع".
+ * Says nothing while the field is empty or not a clean amount (the server answers that on submit).
+ */
+function IqdHint({ value }: { value: string }) {
+  const { m, locale } = useI18n();
+  const v = parseIqd(value);
+  // Not a live region: it changes on every key press; the server's answer is what gets announced.
+  return (
+    <small className="min-h-5 tabular-nums">
+      {v !== null && value.trim() ? f(m.admin.fixes.money.preview, { amount: money(v, locale) }) : ""}
+    </small>
+  );
+}
 
 /**
  * One admin form's state: the action, focus/announcement handling, and `fp(name)` to give an input its id
@@ -108,10 +124,12 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
   const monthsRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLInputElement>(null);
   const startPlan = plan === "pro" ? "pro" : "basic";
+  const [amountText, setAmountText] = useState(String(prices[startPlan]));
   const suggest = () => {
     const months = Math.min(24, Math.max(1, Number(monthsRef.current?.value) || 1));
     const price = planRef.current?.value === "pro" ? prices.pro : prices.basic;
     if (amountRef.current) amountRef.current.value = String(price * months);
+    setAmountText(String(price * months));
   };
   return (
     <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-4">
@@ -131,7 +149,8 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
         </label>
         <label className="field">
           <span>{f(t.amount, { currency: m.common.currency })}</span>
-          <input {...fp("amount")} ref={amountRef} inputMode="numeric" dir="ltr" className={`input tabular-nums font-semibold ${invalidCls}`} defaultValue={prices[startPlan]} required />
+          <input {...fp("amount")} ref={amountRef} onInput={(e) => setAmountText(e.currentTarget.value)} inputMode="numeric" dir="ltr" className={`input tabular-nums font-semibold ${invalidCls}`} defaultValue={prices[startPlan]} required />
+          <IqdHint value={amountText} />
         </label>
         <label className="field">
           <span>{t.method}</span>
@@ -371,6 +390,8 @@ export function DeleteStoreForm({ storeId, slug }: { storeId: string; slug: stri
 
 export function SettingsForm({ s }: { s: PlatformSettings }) {
   const { state, action, formRef, live, msgId, fp, id } = useAdminForm(saveSettings);
+  const [basicText, setBasicText] = useState(String(s.price_basic));
+  const [proText, setProText] = useState(String(s.price_pro));
   const { m } = useI18n();
   const t = m.admin.forms.settings;
   const wa = s.support_whatsapp ? "0" + s.support_whatsapp.slice(3) : "";
@@ -397,11 +418,13 @@ export function SettingsForm({ s }: { s: PlatformSettings }) {
         </label>
         <label className="field">
           <span>{f(t.price, { plan: m.common.plans.basic })}</span>
-          <input {...fp("price_basic")} inputMode="numeric" dir="ltr" defaultValue={s.price_basic} className={`input tabular-nums ${invalidCls}`} />
+          <input {...fp("price_basic")} onInput={(e) => setBasicText(e.currentTarget.value)} inputMode="numeric" dir="ltr" defaultValue={s.price_basic} className={`input tabular-nums ${invalidCls}`} />
+          <IqdHint value={basicText} />
         </label>
         <label className="field">
           <span>{f(t.price, { plan: m.common.plans.pro })}</span>
-          <input {...fp("price_pro")} inputMode="numeric" dir="ltr" defaultValue={s.price_pro} className={`input tabular-nums ${invalidCls}`} />
+          <input {...fp("price_pro")} onInput={(e) => setProText(e.currentTarget.value)} inputMode="numeric" dir="ltr" defaultValue={s.price_pro} className={`input tabular-nums ${invalidCls}`} />
+          <IqdHint value={proText} />
         </label>
       </div>
       <label className="field">

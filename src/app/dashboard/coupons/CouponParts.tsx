@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { SubmitButton } from "@/components/FormBits";
+import { keepFormValues, SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
-import { f } from "@/i18n/format";
-import { createCoupon, deleteCoupon, type CouponState } from "./actions";
+import { f, money } from "@/i18n/format";
+import { parseIqd } from "@/lib/money";
+import { createCoupon, deleteCoupon, updateCoupon, type CouponState } from "./actions";
 import { CARD, H2 } from "../_ui/kit";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I, easy to read off a story
@@ -50,6 +51,18 @@ export function CreateCouponForm() {
         </div>
       </form>
     </section>
+  );
+}
+
+/** "= 15,000 د.ع" under a dinar field once what was typed reads as a different-looking amount ("15 الف", "15k"). */
+function MoneyPreview({ raw }: { raw: string }) {
+  const { m, locale } = useI18n();
+  const v = parseIqd(raw);
+  if (v == null || !raw.trim() || String(v) === raw.trim()) return null;
+  return (
+    <small className="tabular-nums text-ink" aria-live="polite">
+      {f(m.dashboard.couponEdit.preview, { amount: money(v, locale) })}
+    </small>
   );
 }
 
@@ -131,15 +144,16 @@ function Fields({ state }: { state: CouponState }) {
             name="value"
             className="input rtl:text-right"
             dir="ltr"
-            inputMode="numeric"
+            inputMode={v.kind === "percent" ? "numeric" : "text"}
             autoComplete="off"
-            maxLength={12}
+            maxLength={20}
             placeholder={v.kind === "percent" ? "10" : "5000"}
             value={v.value}
             onChange={set("value")}
             {...a11y("value")}
           />
           {errLine("value") ?? <small>{v.kind === "percent" ? t.valuePercentHelp : t.valueFixedHelp}</small>}
+          {v.kind === "fixed" && <MoneyPreview raw={v.value} />}
         </label>
         <label className="field">
           <span>{t.min}</span>
@@ -147,15 +161,15 @@ function Fields({ state }: { state: CouponState }) {
             name="min_subtotal"
             className="input rtl:text-right"
             dir="ltr"
-            inputMode="numeric"
             autoComplete="off"
-            maxLength={12}
+            maxLength={20}
             placeholder="25000"
             value={v.min}
             onChange={set("min")}
             {...a11y("min_subtotal")}
           />
           {errLine("min_subtotal") ?? <small>{t.minHelp}</small>}
+          <MoneyPreview raw={v.min} />
         </label>
       </div>
 
@@ -211,5 +225,89 @@ export function DeleteCouponButton({ id, code }: { id: string; code: string }) {
         <span className="sr-only">{f(t.removeLabel, { code })}</span>
       </SubmitButton>
     </form>
+  );
+}
+
+/**
+ * Inline edit of the usage limit and end date (owner only, like the whole page). Code, kind and value stay as
+ * published, since customers may already have them. Closes itself after a successful save.
+ */
+export function EditCoupon({ id, code, maxUses, expires }: { id: string; code: string; maxUses: number | null; expires: string }) {
+  const { m } = useI18n();
+  const t = m.dashboard.coupons;
+  const te = m.dashboard.couponEdit;
+  const [open, setOpen] = useState(false);
+  const [state, action] = useActionState<CouponState, FormData>(async (prev, fd) => {
+    const r = await updateCoupon(prev, fd);
+    if (r?.ok) setOpen(false);
+    return r;
+  }, undefined);
+  const err = (field: string) => (state?.error && state.field === field ? state.error : "");
+  const a11y = (field: string) => (err(field) ? { "aria-invalid": true as const, "aria-describedby": `ce-${id}-${field}` } : {});
+
+  return (
+    <div className="mt-2">
+      {state?.ok && !open && (
+        <p key={state.at} role="status" className="text-sm font-medium text-ok">
+          {state.ok}
+        </p>
+      )}
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-expanded={false}
+          aria-label={f(te.editLabel, { code })}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-bayo hover:underline underline-offset-4"
+        >
+          {te.edit}
+        </button>
+      ) : (
+        <form action={action} onReset={keepFormValues} className="mt-1 grid gap-4 rounded-[20px] bg-paper/70 p-4" noValidate>
+          <input type="hidden" name="id" value={id} />
+          <div className="grid sm:grid-cols-2 gap-4 items-start">
+            <label className="field">
+              <span>{t.maxUses}</span>
+              <input
+                name="max_uses"
+                className="input rtl:text-right"
+                dir="ltr"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                placeholder="50"
+                defaultValue={maxUses ?? ""}
+                {...a11y("max_uses")}
+              />
+              {err("max_uses") ? (
+                <p id={`ce-${id}-max_uses`} role="alert" className="text-sm font-medium text-bad">{err("max_uses")}</p>
+              ) : (
+                <small>{t.maxUsesHelp}</small>
+              )}
+            </label>
+            <label className="field">
+              <span>{t.expiry}</span>
+              <input name="expires" type="date" className="input" min={baghdadToday()} defaultValue={expires} {...a11y("expires")} />
+              {err("expires") ? (
+                <p id={`ce-${id}-expires`} role="alert" className="text-sm font-medium text-bad">{err("expires")}</p>
+              ) : (
+                <small>{te.expiryHelp}</small>
+              )}
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SubmitButton className="btn btn-sm btn-primary max-sm:min-h-11" pending={m.common.loading}>
+              {te.save}
+            </SubmitButton>
+            <button type="button" className="btn btn-sm btn-quiet max-sm:min-h-11" onClick={() => setOpen(false)}>
+              {te.cancel}
+            </button>
+            {state?.error && !state.field && (
+              <p role="alert" className="text-sm font-medium text-bad">{state.error}</p>
+            )}
+          </div>
+        </form>
+      )}
+    </div>
   );
 }

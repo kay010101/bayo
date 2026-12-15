@@ -326,3 +326,79 @@ create index if not exists reviews_store_idx on reviews(store_id, status);
 
 -- Wave 7: store design options + home-page section order (shape: src/lib/store-design.ts, parsed with parseDesign)
 alter table stores add column if not exists design jsonb not null default '{}';
+
+-- Fix wave: per-user session epoch. Bumping it signs the user out everywhere ("sign out other devices"); carried in the JWT as ep.
+alter table users add column if not exists session_epoch int not null default 0;
+
+-- ---------------------------------------------------------------------------------
+-- Fix wave (orders): un-cancelling never oversells; cancelled/fake orders give their coupon use back
+-- ---------------------------------------------------------------------------------
+-- Cancelling puts stock back. Un-cancelling takes it out again, but only if every tracked product still has enough:
+-- otherwise the whole status change is refused with SQLSTATE 'BYSTK' and DETAIL = {"name": "...", "left": n}
+-- (the app turns it into "ما يكفي مخزون حتى ترجّع هذا الطلب"). Rows are locked in id order, like reserveStock().
+create or replace function orders_restock() returns trigger language plpgsql as $$
+declare
+  short record;
+begin
+  if new.status = 'cancelled' and old.status <> 'cancelled' then
+    update products p set stock = least(100000, p.stock + x.qty)
+    from (select (i->>'productId')::uuid as id, sum((i->>'qty')::int) as qty
+          from jsonb_array_elements(new.items) i group by 1) x
+    where p.id = x.id and p.store_id = new.store_id and p.stock is not null;
+  elsif old.status = 'cancelled' and new.status <> 'cancelled' then
+    perform 1 from products p
+    where p.store_id = new.store_id and p.stock is not null
+      and p.id in (select (i->>'productId')::uuid from jsonb_array_elements(new.items) i)
+    order by p.id
+    for update;
+    select p.name, p.stock into short
+    from products p
+    join (select (i->>'productId')::uuid as id, sum((i->>'qty')::int) as qty
+          from jsonb_array_elements(new.items) i group by 1) x on x.id = p.id
+    where p.store_id = new.store_id and p.stock is not null and p.stock < x.qty
+    order by p.id
+    limit 1;
+    if found then
+      raise exception 'bayo: not enough stock to restore order %', new.ref
+        using errcode = 'BYSTK',
+              detail = json_build_object('name', short.name, 'left', greatest(0, short.stock))::text;
+    end if;
+    update products p set stock = p.stock - x.qty
+    from (select (i->>'productId')::uuid as id, sum((i->>'qty')::int) as qty
+          from jsonb_array_elements(new.items) i group by 1) x
+    where p.id = x.id and p.store_id = new.store_id and p.stock is not null;
+  end if;
+  return new;
+end $$;
+
+-- A cancelled (or fake) order gives its coupon use back; un-cancelling takes it again, even past max_uses
+-- (the merchant chose to restore that order). Covers every path that changes orders.status.
+create or replace function orders_coupon_uses() returns trigger language plpgsql as $$
+begin
+  if new.coupon_code is null or new.coupon_code = '' then
+    return new;
+  end if;
+  if new.status = 'cancelled' and old.status <> 'cancelled' then
+    update coupons set used = greatest(0, used - 1) where store_id = new.store_id and code = new.coupon_code;
+  elsif old.status = 'cancelled' and new.status <> 'cancelled' then
+    update coupons set used = used + 1 where store_id = new.store_id and code = new.coupon_code;
+  end if;
+  return new;
+end $$;
+drop trigger if exists orders_coupon_uses on orders;
+create trigger orders_coupon_uses after update of status on orders
+  for each row when (old.status is distinct from new.status) execute function orders_coupon_uses();
+
+-- Fix wave: one-time recount of coupon uses so orders cancelled before the coupon-return trigger give their use back.
+-- Guarded by a marker row so it runs once per database (later changes are kept right by orders_coupon_uses()).
+create table if not exists schema_marks (k text primary key, at timestamptz not null default now());
+do $$
+begin
+  if not exists (select 1 from schema_marks where k = 'coupon_recount_v1') then
+    update coupons c set used = coalesce((
+      select count(*) from orders o
+      where o.store_id = c.store_id and o.coupon_code = c.code and o.status <> 'cancelled'
+    ), 0);
+    insert into schema_marks (k) values ('coupon_recount_v1');
+  end if;
+end $$;

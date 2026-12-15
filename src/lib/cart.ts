@@ -113,8 +113,63 @@ export function useCart(slug: string) {
     [slug],
   );
   const clear = useCallback(() => write(slug, []), [slug]);
+  /** Swap in a whole new list (the checkout's server price/stock refresh). Goes through the same sanitizer. */
+  const replace = useCallback((next: CartLine[]) => write(slug, sanitize(next)), [slug]);
 
   const count = lines.reduce((a, l) => a + l.qty, 0);
   const subtotal = lines.reduce((a, l) => a + l.qty * l.price, 0);
-  return { lines, add, setQty, clear, count, subtotal };
+  return { lines, add, setQty, clear, replace, count, subtotal };
 }
+
+/* ---------- "Order accepted" marker ----------
+ * The checkout sets it when the order API accepts an order, then navigates to the order page; the order page clears
+ * the cart and the marker. If the connection drops in between, the cart is still there and the cart page shows
+ * "your order arrived: open the order page" instead of letting the customer order twice by mistake. */
+
+export type PlacedMarker = { ref: string; at: number };
+const placedKey = (slug: string) => `bayo:placed:${slug}`;
+const MARKER_TTL = 24 * 60 * 60_000;
+
+export function markPlaced(slug: string, ref: string) {
+  try {
+    localStorage.setItem(placedKey(slug), JSON.stringify({ ref, at: Date.now() }));
+  } catch {
+    /* storage unavailable */
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Raw value, for useSyncExternalStore (a string compares by value, so it doesn't loop). */
+export function readPlacedMarkerRaw(slug: string): string | null {
+  try {
+    return localStorage.getItem(placedKey(slug));
+  } catch {
+    return null;
+  }
+}
+
+export function parsePlacedMarker(raw: string | null): PlacedMarker | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<PlacedMarker>;
+    if (typeof v.ref !== "string" || !/^[A-Z0-9]{6}$/.test(v.ref) || typeof v.at !== "number") return null;
+    if (Date.now() - v.at > MARKER_TTL) return null;
+    return { ref: v.ref, at: v.at };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPlacedMarker(slug: string) {
+  try {
+    localStorage.removeItem(placedKey(slug));
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Subscribe to cart / marker changes (this tab and other tabs). */
+export const subscribeCart = subscribe;
+/** The cart as stored right now (outside React's render, e.g. after an await). */
+export const readCart = read;

@@ -26,7 +26,7 @@ type Key = (typeof items)[number]["key"];
  */
 const SHOWN: Record<"owner" | "staff", Record<"side" | "bottom", Key[]>> = {
   owner: { side: ["home", "products", "orders", "coupons", "design", "settings", "app"], bottom: ["home", "products", "orders", "coupons", "settings"] },
-  staff: { side: ["home", "products", "orders", "coupons", "app"], bottom: ["home", "products", "orders", "coupons", "app"] },
+  staff: { side: ["home", "products", "orders", "app"], bottom: ["home", "products", "orders", "app"] },
 };
 
 export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number; variant: "side" | "bottom"; role?: "owner" | "staff" }) {

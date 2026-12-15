@@ -5,12 +5,14 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
-import { ClockIcon, WhatsAppIcon } from "../../_ui/icons";
+import { ClockIcon, TruckIcon, WhatsAppIcon } from "../../_ui/icons";
 import { TrackPurchase } from "../../_ui/pixel";
 import { LiveStatus } from "./LiveStatus";
 import { MyDetails } from "./MyDetails";
+import { PlacedCleanup } from "./PlacedCleanup";
 import { RateOrder } from "./RateOrder";
 import { SendOrder } from "./SendOrder";
+import { ShareOrder } from "./ShareOrder";
 import { TransferBox, type TransferState } from "./TransferBox";
 import { buildSteps, isFinal, Timeline, type OrderEvent } from "./Timeline";
 
@@ -36,6 +38,7 @@ export default async function OrderPage({ params }: P) {
   const { m, locale } = await storeI18n(store);
   const t = m.store.order;
   const tr = m.store.track;
+  const op = m.store.orderPage;
   const w = m.store.wa;
   const sep = m.store.listSep;
   const gov = m.common.governorates[order.governorate] ?? order.governorate;
@@ -98,19 +101,48 @@ export default async function OrderPage({ params }: P) {
     if (items.length) rate = { items, reviewed: done.map((r) => r.product_id) };
   }
 
+  // One hero per moment: what happened and the single next step for the customer.
+  type Hero = "cancelled" | "pending" | "confirmed" | "shipped" | "delivered" | "transfer" | "new";
+  const hero: Hero =
+    cancelled ? "cancelled"
+    : order.status === "delivered" ? "delivered"
+    : order.status === "shipped" ? "shipped"
+    : order.status === "confirmed" ? "confirmed"
+    : online && !paid ? "pending"
+    : transfer && transferState === "waiting" ? "transfer"
+    : "new";
+  const heroTitle = {
+    cancelled: t.cancelledTitle,
+    pending: t.pendingTitle,
+    confirmed: op.confirmedTitle,
+    shipped: op.shippedTitle,
+    delivered: op.deliveredTitle,
+    transfer: t.doneTitle,
+    new: t.doneTitle,
+  }[hero];
+  const askStore = store.whatsapp ? `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`#${order.ref}`)}` : null;
+  const sendOrder = (variant: "primary" | "outline") => (
+    <SendOrder slug={slug} orderRef={order.ref} whatsapp={store.whatsapp} head={head} gov={gov} maskedPhone={maskedPhone} label={t.sendWa} variant={variant} />
+  );
+
   return (
     <div className="mx-auto max-w-xl px-4 pt-10 pb-12 md:pt-14 text-center">
-      {cancelled ? (
+      <PlacedCleanup slug={slug} orderRef={order.ref} />
+      {hero === "cancelled" ? (
         // Cancelled: no tick and no "received" — a quiet cross.
         <div className="sf-icon-well sf-bad mx-auto !w-16 !h-16" aria-hidden>
           <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M7 7l10 10M17 7 7 17" />
           </svg>
         </div>
-      ) : online && !paid ? (
+      ) : hero === "pending" ? (
         // Not placed yet: a clock, not a tick.
         <div className="sf-icon-well mx-auto !w-16 !h-16" aria-hidden>
           <ClockIcon className="w-8 h-8" />
+        </div>
+      ) : hero === "shipped" ? (
+        <div className="mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
+          <TruckIcon className="w-8 h-8" />
         </div>
       ) : (
         <div className="sf-success mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
@@ -119,17 +151,17 @@ export default async function OrderPage({ params }: P) {
           </svg>
         </div>
       )}
-      <h1 className="sf-display mt-6 text-3xl font-bold leading-tight text-balance">{cancelled ? t.cancelledTitle : online && !paid ? t.pendingTitle : t.doneTitle}</h1>
+      <h1 className="sf-display mt-6 text-3xl font-bold leading-tight text-balance">{heroTitle}</h1>
       <p className="sf-ref sf-muted mt-4">
         {t.ref}
         <b dir="ltr">{order.ref}</b>
       </p>
 
-      {cancelled ? (
+      {hero === "cancelled" ? (
         <div className="mt-8 grid gap-3">
           <p className="text-pretty max-w-md mx-auto">{t.cancelledHint}</p>
-          {store.whatsapp && (
-            <a href={`https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`#${order.ref}`)}`} target="_blank" rel="noopener" className="sf-btn sf-btn-outline w-full">
+          {askStore && (
+            <a href={askStore} target="_blank" rel="noopener" className="sf-btn sf-btn-outline w-full">
               <WhatsAppIcon />
               {t.cancelledAsk}
             </a>
@@ -138,7 +170,7 @@ export default async function OrderPage({ params }: P) {
             {t.cancelledBrowse}
           </Link>
         </div>
-      ) : online && !paid ? (
+      ) : hero === "pending" ? (
         <div className="mt-8 grid gap-3">
           <p className="text-pretty">{t.resumeHint}</p>
           {order.wayl_url && (
@@ -147,12 +179,31 @@ export default async function OrderPage({ params }: P) {
             </a>
           )}
         </div>
+      ) : hero === "confirmed" || hero === "shipped" ? (
+        // The store already has the order: no "send it on WhatsApp" here, just a way to reach them.
+        <div className="mt-6 grid gap-2">
+          <p className="text-pretty max-w-md mx-auto">{hero === "confirmed" ? op.confirmedHint : op.shippedHint}</p>
+          {askStore && (
+            <a href={askStore} target="_blank" rel="noopener" className="sf-link sf-muted inline-flex items-center justify-center gap-2 min-h-11 text-sm">
+              <WhatsAppIcon className="w-4 h-4" />
+              {t.cancelledAsk}
+            </a>
+          )}
+        </div>
+      ) : hero === "delivered" ? (
+        <p className="mt-6 text-pretty max-w-md mx-auto">{rate ? op.deliveredHint : f(op.deliveredHintPlain, { store: store.name })}</p>
+      ) : hero === "transfer" ? (
+        // Transfer without a receipt: the upload below is the one main step.
+        <p className="mt-6 text-pretty max-w-md mx-auto font-medium">{op.transferHint}</p>
       ) : (
         <div className="mt-8 grid gap-3">
           <p className="text-pretty max-w-md mx-auto">{online ? t.paidHint : t.codHint}</p>
-          <SendOrder slug={slug} orderRef={order.ref} whatsapp={store.whatsapp} head={head} gov={gov} maskedPhone={maskedPhone} label={t.sendWa} />
+          {sendOrder("primary")}
         </div>
       )}
+
+      {/* Delivered: the review form sits right under the thanks. */}
+      {rate && <RateOrder slug={slug} orderRef={order.ref} items={rate.items} reviewed={rate.reviewed} />}
 
       {transfer && (
         <TransferBox
@@ -164,8 +215,12 @@ export default async function OrderPage({ params }: P) {
           state={transferState}
         />
       )}
-
-      {rate && <RateOrder slug={slug} orderRef={order.ref} items={rate.items} reviewed={rate.reviewed} />}
+      {hero === "transfer" && (
+        <div className="mt-4 grid gap-2">
+          <p className="sf-muted text-sm text-pretty">{op.waLater}</p>
+          {sendOrder("outline")}
+        </div>
+      )}
 
       <Timeline
         steps={buildSteps(order.status, events, order.created_at)}
@@ -230,6 +285,7 @@ export default async function OrderPage({ params }: P) {
         <Link href={`/s/${slug}/track`} className="sf-muted sf-link inline-flex items-center min-h-11 text-sm">
           {tr.link}
         </Link>
+        <ShareOrder title={f(m.store.meta.order, { ref: order.ref })} text={f(op.shareText, { store: store.name, ref: order.ref })} />
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { Locale } from "@/i18n/config";
-import { dateFmt, f, money, num } from "@/i18n/format";
+import { dateFmt, f, money, num, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireAdmin } from "@/lib/admin";
 import { getSettings } from "@/lib/platform";
@@ -60,7 +60,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const dayShort = days.map((d) => short.format(new Date(d.day)));
   const dayLong = days.map((d) => long.format(new Date(d.day)));
   const c = m.admin.count;
-  const count = (forms: { one: string; other: string }, l: Locale) => (v: number) => plural(v, forms, l);
+  const count = (forms: CountForms, l: Locale) => (v: number) => plural(v, forms, l);
   const sum = (key: "orders" | "sales" | "signups") => days.reduce((s, d) => s + d[key], 0);
 
   const ordersSales = [

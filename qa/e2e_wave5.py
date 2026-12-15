@@ -147,7 +147,7 @@ with sync_playwright() as p:
         assert "Pro" in t and "Active" in t, t[:600]
         assert "Paid" in t, "history should show paid"
         mp.screenshot(path=f"{S}/05-billing-paid.png", full_page=True)
-        row = db(f"select plan, (plan_ends_at - now()) > interval '88 days' and (plan_ends_at - now()) < interval '93 days', "
+        row = db(f"select plan, (plan_ends_at - now()) > interval '88 days' + (trial_ends_at - now()) - interval '1 day' and (plan_ends_at - now()) < interval '93 days' + greatest(trial_ends_at - now(), interval '0'), "
                  f"(select count(*) from subscription_payments p where p.store_id = s.id and p.amount = 90000 and p.months = 3) "
                  f"from stores s where slug = '{st['slug']}'")
         assert row == "pro|t|1", row

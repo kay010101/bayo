@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { encryptSecret, requireOwner, requireStore } from "@/lib/auth";
-import { INT_MAX, isUuid, sql, type ProductOption, type TransferAccount } from "@/lib/db";
+import { isUuid, sql, type ProductOption, type TransferAccount } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { isLocale, LOCALES } from "@/i18n/config";
 import { f, latinDigits, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
+import { readPrice } from "./products/price";
 
 export type ActionState = { ok?: string; error?: string; field?: string } | undefined;
 
@@ -21,12 +22,6 @@ const MAX_IMAGES = 10;
 /** Highest stock count per product. */
 const MAX_STOCK = 100_000;
 
-const toInt = (v: FormDataEntryValue | null) => {
-  const digits = latinDigits(String(v ?? "")).replace(/[^\d]/g, "");
-  if (!digits || digits.length > 10) return NaN;
-  const n = Number(digits);
-  return Number.isSafeInteger(n) && n <= INT_MAX ? n : NaN;
-};
 /** Unique, well-formed UUIDs in order. */
 const idList = (v: FormDataEntryValue | null) => [
   ...new Set(
@@ -76,9 +71,9 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   if (rawId && !isUuid(rawId)) return { error: e.productMissing };
   const id = rawId || null;
   const name = text(form.get("name"), 120);
-  const price = toInt(form.get("price"));
-  const compareRaw = String(form.get("compare_price") ?? "").trim();
-  const compare = compareRaw ? toInt(compareRaw) : null;
+  // Money goes through the shared parser: "15 الف" is 15,000, and a bare "15" is refused with a hint, never saved as 15 IQD.
+  const priceRead = readPrice(form.get("price"), m.dashboard.priceInput, locale, { max: MAX_PRICE });
+  const compareRead = readPrice(form.get("compare_price"), m.dashboard.priceInput, locale, { max: MAX_PRICE });
   const category = text(form.get("category"), 40);
   const description = text(form.get("description"), 4000);
   const images = idList(form.get("images"));
@@ -92,9 +87,12 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   if (!name) return { error: e.productName, field: "name" };
   if (stock !== null && (!Number.isSafeInteger(stock) || stock < 0 || stock > MAX_STOCK))
     return { error: f(m.merchant.stock.invalid, { max: num(MAX_STOCK, locale) }), field: "stock" };
-  if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) return { error: e.productPrice, field: "price" };
-  if (compare !== null && (!Number.isFinite(compare) || compare <= price || compare > MAX_PRICE))
-    return { error: e.comparePrice, field: "compare_price" };
+  if (priceRead.empty) return { error: e.productPrice, field: "price" };
+  if (priceRead.error !== undefined) return { error: priceRead.error, field: "price" };
+  const price = priceRead.value;
+  if (compareRead.error !== undefined) return { error: compareRead.error, field: "compare_price" };
+  const compare = compareRead.value;
+  if (compare !== null && compare <= price) return { error: e.comparePrice, field: "compare_price" };
   if (!images.length) return { error: e.productImages, field: "images" };
   if (images.length > MAX_IMAGES) return { error: e.tooManyImages, field: "images" };
 
@@ -146,8 +144,9 @@ export async function adjustStock(form: FormData) {
   revalidatePath(`/s/${store.slug}`, "layout");
 }
 
+/** Owner only: staff can edit products but not remove them (the form hides the button for them too). */
 export async function deleteProduct(form: FormData) {
-  const { store } = await requireStore();
+  const { store } = await requireOwner();
   const id = String(form.get("id") ?? "");
   if (!isUuid(id)) redirect("/dashboard/products");
   await sql`delete from products where id = ${id} and store_id = ${store.id}`;
@@ -185,14 +184,17 @@ export async function saveStoreInfo(_: ActionState, form: FormData): Promise<Act
 
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireOwner();
-  const { m } = await getI18n();
+  const { m, locale } = await getI18n();
   // Validate every row first, then write them together: no half-saved table.
+  // Fees use the shared money parser ("5 الف" = 5,000; 0 = free delivery; 1–249 is refused as a typo).
   const rows: { g: string; fee: number; enabled: boolean }[] = [];
   for (const g of GOVERNORATES) {
-    const fee = toInt(form.get(`fee:${g}`));
+    const gov = m.common.governorates[g] ?? g;
+    const read = readPrice(form.get(`fee:${g}`), m.dashboard.priceInput, locale, { allowZero: true, max: MAX_FEE });
     const enabled = form.get(`on:${g}`) === "on";
-    if (!Number.isFinite(fee) || fee < 0 || fee > MAX_FEE) return { error: f(m.merchant.errors.deliveryFee, { gov: m.common.governorates[g] ?? g }) };
-    rows.push({ g, fee, enabled });
+    if (read.empty) return { error: f(m.merchant.errors.deliveryFee, { gov }), field: `fee:${g}` };
+    if (read.error !== undefined) return { error: f(m.dashboard.priceInput.field, { label: gov, error: read.error }), field: `fee:${g}` };
+    rows.push({ g, fee: read.value, enabled });
   }
   await sql.begin(async (tx) => {
     for (const r of rows)

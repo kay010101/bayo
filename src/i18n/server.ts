@@ -21,7 +21,9 @@ export async function getI18n(forced?: Locale) {
 
 /** The language a store page shows: the visitor's choice when the store offers it, otherwise the store's default. */
 export async function storeLocale(store: { languages: string[]; default_lang: string }): Promise<Locale> {
-  const want = await getLocale();
-  if (store.languages.includes(want)) return want;
+  // A visitor who never picked a language (no cookie) sees the store's own default, not the platform's Arabic.
+  const v = (await cookies()).get(LOCALE_COOKIE)?.value;
+  const want = isLocale(v) ? v : null;
+  if (want && store.languages.includes(want)) return want;
   return isLocale(store.default_lang) ? store.default_lang : DEFAULT_LOCALE;
 }
