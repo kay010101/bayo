@@ -158,7 +158,7 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
       </label>
 
       {/* Floats above the bottom nav on phones (64px + home-indicator inset); the shadow lifts it off the fields it passes over. */}
-      <div className="sticky z-10 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5">
+      <div className="sticky z-10 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:static">
         <SubmitButton
           pending={t.saving}
           className="btn btn-primary w-full md:w-auto md:min-w-56 min-h-[52px] shadow-lift"

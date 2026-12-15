@@ -64,7 +64,7 @@ export default async function CourierPage({ params, searchParams }: P) {
   const t = m.store.courier;
   const wrap = (children: React.ReactNode) => (
     <div lang={HTML_LANG[lang]} dir={DIR[lang]} className="min-h-dvh bg-paper text-ink">
-      <main className="mx-auto w-full max-w-xl px-4 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))]">{children}</main>
+      <main className="mx-auto w-full max-w-xl px-4 pt-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))]">{children}</main>
     </div>
   );
 
@@ -134,6 +134,15 @@ export default async function CourierPage({ params, searchParams }: P) {
           <h1 className="text-lg font-bold leading-tight truncate">{c.store_name}</h1>
           <p className="text-sm text-muted truncate">{f(t.hello, { name: c.name })}</p>
         </div>
+        {/* Refresh lives in the header so it never sits on top of an order's buttons.
+            A plain link back to this page: re-reads the list without the last notice. */}
+        <a
+          href={`/c/${token}`}
+          className="btn btn-sm shrink-0 min-h-11 px-4 gap-2 bg-surface text-ink ring-1 ring-inset ring-line shadow-soft hover:ring-ink"
+        >
+          <Icon d={IC.refresh} />
+          {t.refresh}
+        </a>
       </header>
 
       {notice && (
@@ -280,15 +289,6 @@ export default async function CourierPage({ params, searchParams }: P) {
         </section>
       )}
 
-      {/* Refresh sits where the thumb rests: bottom corner, above the phone's home bar.
-          A plain link back to this page: re-reads the list without the last notice. */}
-      <a
-        href={`/c/${token}`}
-        className="btn fixed z-20 end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] min-h-14 px-5 gap-2 bg-ink text-paper shadow-float"
-      >
-        <Icon d={IC.refresh} />
-        {t.refresh}
-      </a>
     </>,
   );
 }

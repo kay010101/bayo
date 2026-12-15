@@ -25,7 +25,7 @@ export function SectionNav({ label, groups }: { label: string; groups: NavGroup[
         const first = els.find((el) => seen.get(el.id));
         if (first) setActive(first.id);
       },
-      { rootMargin: "-120px 0px -55% 0px" },
+      { rootMargin: "-160px 0px -55% 0px" },
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();

@@ -9,6 +9,11 @@
   --sf-bad: #c42b43;
   --sf-btn-edge: transparent;
 }
+/* A white or very pale accent would vanish on a light page: accent fills (buttons, cart badge, success tick,
+   logo initial) get a hairline. Dark variants and Night set their own edge below. */
+.sf[data-accent="light"] {
+  --sf-btn-edge: color-mix(in srgb, var(--sf-fg) 30%, transparent);
+}
 
 /* ---------- Soft: clean white → cool graphite ---------- */
 [data-mode="dark"] .sf[data-theme="soft"]:not([data-mode="light"]) {
@@ -999,4 +1004,34 @@
   .sf .sf-opt:active span {
     transform: none;
   }
+}
+
+/* ---------- Wave 6 QA fixes ---------- */
+/* Checkout steps on narrow phones: long labels (English) wrap onto two short lines instead of being cut to "C…". */
+@media (max-width: 480px) {
+  .sf .sf-steps {
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .sf .sf-steps li,
+  .sf .sf-steps a {
+    gap: 0.35rem;
+  }
+  .sf .sf-steps li + li::before {
+    width: 0.6rem;
+  }
+  .sf .sf-steps a > span:last-child {
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+}
+/* Boutique keeps its sharp corners in the header controls and on the order tick too. */
+.sf[data-theme="boutique"] .sf-hbtn,
+.sf[data-theme="boutique"] .sf-hctl > button,
+.sf[data-theme="boutique"] .sf-hctl > div > button,
+.sf[data-theme="boutique"] .sf-badge,
+.sf[data-theme="boutique"] .sf-success {
+  border-radius: 2px;
 }

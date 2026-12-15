@@ -559,7 +559,7 @@ export default async function Home() {
 
         {/* ============ Final CTA ============ */}
         <section className="mx-auto max-w-6xl px-5 pb-20 md:pb-28">
-          <div data-reveal className="relative iris-bg rounded-[28px] md:rounded-[40px] px-5 py-16 sm:px-8 md:px-16 md:py-24 text-center overflow-hidden">
+          <div data-reveal className="relative iris-bg rounded-[28px] md:rounded-[40px] px-5 pt-20 pb-24 sm:px-8 sm:py-16 md:px-16 md:py-24 text-center overflow-hidden">
             <img src="/landing/3d-tag.webp" alt="" aria-hidden className="floaty absolute top-4 start-3 md:top-6 md:start-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "-18deg" }} />
             <img src="/landing/3d-bubble.webp" alt="" aria-hidden className="floaty absolute bottom-4 end-3 md:bottom-6 md:end-16 w-16 sm:w-24 md:w-36 pointer-events-none" style={{ ["--r" as string]: "10deg", ["--delay" as string]: "-2s" }} />
             <h2 className="relative text-[2.1rem] sm:text-4xl md:text-[3.6rem] leading-[1.3] font-semibold">

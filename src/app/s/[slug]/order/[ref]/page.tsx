@@ -5,7 +5,7 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
-import { ClockIcon } from "../../_ui/icons";
+import { ClockIcon, WhatsAppIcon } from "../../_ui/icons";
 import { TrackPurchase } from "../../_ui/pixel";
 import { LiveStatus } from "./LiveStatus";
 import { MyDetails } from "./MyDetails";
@@ -75,6 +75,7 @@ export default async function OrderPage({ params }: P) {
     : "waiting";
   const paid = order.payment_status === "paid";
   const final = isFinal(order.status);
+  const cancelled = order.status === "cancelled";
 
   // Delivered orders can be reviewed: one review per product (an item ordered in two sizes is one product).
   // Products the store has since deleted are left out; already-reviewed ones show "thanks".
@@ -99,7 +100,14 @@ export default async function OrderPage({ params }: P) {
 
   return (
     <div className="mx-auto max-w-xl px-4 pt-10 pb-12 md:pt-14 text-center">
-      {online && !paid ? (
+      {cancelled ? (
+        // Cancelled: no tick and no "received" — a quiet cross.
+        <div className="sf-icon-well sf-bad mx-auto !w-16 !h-16" aria-hidden>
+          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 7l10 10M17 7 7 17" />
+          </svg>
+        </div>
+      ) : online && !paid ? (
         // Not placed yet: a clock, not a tick.
         <div className="sf-icon-well mx-auto !w-16 !h-16" aria-hidden>
           <ClockIcon className="w-8 h-8" />
@@ -111,13 +119,26 @@ export default async function OrderPage({ params }: P) {
           </svg>
         </div>
       )}
-      <h1 className="sf-display mt-6 text-3xl font-bold leading-tight text-balance">{online && !paid ? t.pendingTitle : t.doneTitle}</h1>
+      <h1 className="sf-display mt-6 text-3xl font-bold leading-tight text-balance">{cancelled ? t.cancelledTitle : online && !paid ? t.pendingTitle : t.doneTitle}</h1>
       <p className="sf-ref sf-muted mt-4">
         {t.ref}
         <b dir="ltr">{order.ref}</b>
       </p>
 
-      {online && !paid ? (
+      {cancelled ? (
+        <div className="mt-8 grid gap-3">
+          <p className="text-pretty max-w-md mx-auto">{t.cancelledHint}</p>
+          {store.whatsapp && (
+            <a href={`https://wa.me/${store.whatsapp}?text=${encodeURIComponent(`#${order.ref}`)}`} target="_blank" rel="noopener" className="sf-btn sf-btn-outline w-full">
+              <WhatsAppIcon />
+              {t.cancelledAsk}
+            </a>
+          )}
+          <Link href={`/s/${slug}`} className="sf-link sf-muted inline-flex items-center justify-center min-h-11 text-sm">
+            {t.cancelledBrowse}
+          </Link>
+        </div>
+      ) : online && !paid ? (
         <div className="mt-8 grid gap-3">
           <p className="text-pretty">{t.resumeHint}</p>
           {order.wayl_url && (

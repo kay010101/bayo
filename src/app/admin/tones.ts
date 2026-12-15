@@ -1,13 +1,16 @@
 /**
  * Badge colours shared by server pages and client forms.
- * Soft fills with dark text in light mode; deep fills with light text in dark mode. All pairs pass 4.5:1.
+ * Soft fills with dark text in light mode; deep fills with light text in dark mode.
+ * Same values as the merchant dashboard's TONE map (src/app/dashboard/_ui/kit.tsx): keep the two in step,
+ * so a status has one colour everywhere. Every pair is ≥ 6.5:1 in light and ≥ 8.5:1 in dark.
  */
 export const TONES = {
-  good: "bg-[#e3f4ec] text-[#14653f] dark:bg-[#143a2b] dark:text-[#8ee6b9]",
-  warn: "bg-[#fff3c4] text-[#7a5a00] dark:bg-[#3d3210] dark:text-[#ffd96b]",
-  bad: "bg-[#fbe4e8] text-[#9b1c33] dark:bg-[#431823] dark:text-[#ffa3b2]",
-  info: "bg-[#ebe6ff] text-[#3a1bd1] dark:bg-[#2c2357] dark:text-[#c9bdff]",
-  neutral: "bg-chip text-muted",
+  good: "bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6]",
+  warn: "bg-[#fff3c4] text-[#5c4300] dark:bg-[#33290a] dark:text-[#ffe08a]",
+  bad: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
+  info: "bg-[#ebe6ff] text-[#2c1499] dark:bg-[#231a4d] dark:text-[#d6ccff]",
+  sky: "bg-[#e0f0fb] text-[#0b4a6f] dark:bg-[#0f2b3d] dark:text-[#a9d9f5]",
+  neutral: "bg-chip text-[#4d4663] dark:text-[#c9c3d9]",
 } as const;
 export type Tone = keyof typeof TONES;
 

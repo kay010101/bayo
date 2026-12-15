@@ -74,6 +74,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
       <div
         className="sf flex flex-col"
         data-theme={store.theme}
+        data-accent={readableOn(store.accent) === "#111111" ? "light" : undefined}
         data-mode={store.allow_dark ? undefined : "light"}
         data-locale={locale}
         lang={HTML_LANG[locale]}
@@ -105,7 +106,7 @@ export default async function StoreLayout({ children, params }: P & { children: 
               )}
               <span className="sf-display text-lg font-bold leading-tight truncate">{store.name}</span>
             </Link>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="sf-hctl flex items-center gap-1.5 sm:gap-2 shrink-0">
               <LangSwitcher options={storeLanguages(store)} className="max-sm:[&_select]:w-28" />
               {store.allow_dark && <ModeToggle />}
               {!paused && <CartLink slug={slug} />}

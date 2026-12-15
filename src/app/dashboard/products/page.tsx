@@ -143,7 +143,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="delta" value="-1" />
                           <SubmitButton
-                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) disabled:opacity-40"
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) [&:disabled:not([aria-busy=true])]:opacity-40"
                             disabled={p.stock <= 0}
                             aria-label={f(s.less, { name: p.name })}
                           >
@@ -157,7 +157,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="delta" value="1" />
                           <SubmitButton
-                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) disabled:opacity-40"
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) [&:disabled:not([aria-busy=true])]:opacity-40"
                             disabled={p.stock >= 100_000}
                             aria-label={f(s.more, { name: p.name })}
                           >
@@ -169,7 +169,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                  <CopyButton text={reply} label={t.replyLabel} done={t.replyCopied} className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3" />
+                  <CopyButton text={reply} label={t.replyLabel} done={t.replyCopied} className="btn btn-sm btn-quiet whitespace-nowrap max-sm:min-h-11 max-sm:px-2" />
                   <form action={toggleProduct} className="grid">
                     <input type="hidden" name="id" value={p.id} />
                     <SubmitButton className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3">{p.is_visible ? t.hide : t.show}</SubmitButton>

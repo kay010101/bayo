@@ -37,8 +37,8 @@ export function Badge({ tone, children }: { tone: Tone; children: React.ReactNod
   return <span className={`${badgeCls} ${TONES[tone]}`}>{children}</span>;
 }
 
-/** Order status badge: new stands out, finished is calm, cancelled is red. Words first, colour second. */
-const ORDER_TONE: Record<string, Tone> = { new: "info", confirmed: "warn", shipped: "warn", delivered: "good", cancelled: "bad" };
+/** Order status badge: the same tone per status as the merchant dashboard (STATE_TONE.order in dashboard/_ui/kit.tsx). Words first, colour second. */
+const ORDER_TONE: Record<string, Tone> = { new: "info", confirmed: "sky", shipped: "warn", delivered: "good", cancelled: "neutral" };
 export async function OrderBadge({ status }: { status: string }) {
   const { m } = await getI18n();
   return <Badge tone={ORDER_TONE[status] ?? "neutral"}>{m.common.orderStatus[status] ?? status}</Badge>;

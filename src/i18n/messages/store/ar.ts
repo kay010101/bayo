@@ -93,6 +93,10 @@ const ar = {
   order: {
     pendingTitle: "طلبك بانتظار الدفع",
     doneTitle: "وصل طلبك",
+    cancelledTitle: "انلغى الطلب",
+    cancelledHint: "هذا الطلب ملغي وما راح يوصلك. إذا تريد تعرف السبب أو تطلب من جديد، راسل المتجر.",
+    cancelledAsk: "راسل المتجر على الواتساب",
+    cancelledBrowse: "تصفّح المنتجات",
     ref: "رقم الطلب",
     resumeHint: "إذا ما كملت الدفع، تكدر ترجع لصفحة الدفع من هنا.",
     resumePay: "كمّل الدفع، {total}",

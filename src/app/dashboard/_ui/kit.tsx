@@ -81,6 +81,7 @@ export const pillRow =
   "flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1 -mx-5 px-5 scroll-px-5 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible";
 
 /* ---------- Status badges: one tone map for the whole dashboard ----------
+   The admin panel uses the same values (src/app/admin/tones.ts): change both together.
    Every pair is ≥ 6.5:1 in light and ≥ 8.5:1 in dark (text on its own fill). */
 export const TONE = {
   good: "bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6]",
@@ -170,7 +171,7 @@ export function PageHeader({ title, sub, back, actions, className = "" }: {
           <h1 className="text-[1.75rem] md:text-3xl font-bold leading-tight [overflow-wrap:anywhere]">{title}</h1>
           {sub && <p className="mt-1.5 text-muted leading-relaxed">{sub}</p>}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>.btn]:flex-1 max-sm:[&>.btn]:min-h-11">{actions}</div>}
+        {actions && <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>.btn]:flex-1 max-sm:[&>.btn]:min-h-11 max-sm:[&>.btn]:whitespace-nowrap">{actions}</div>}
       </div>
     </header>
   );

@@ -93,6 +93,10 @@ const en: typeof ar = {
   order: {
     pendingTitle: "Your order is waiting for payment",
     doneTitle: "Order received",
+    cancelledTitle: "Order cancelled",
+    cancelledHint: "This order was cancelled and won't be delivered. To ask why or to order again, message the store.",
+    cancelledAsk: "Message the store on WhatsApp",
+    cancelledBrowse: "Browse products",
     ref: "Order number",
     resumeHint: "If you didn't finish paying, you can go back to the payment page here.",
     resumePay: "Finish payment, {total}",
