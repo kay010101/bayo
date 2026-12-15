@@ -229,7 +229,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   // 7 days: every day labelled. 30 days: every 7th, counted back from today so today is always labelled.
   const trend: TrendDay[] = days.map((d, i) => ({
     key: d.day,
-    axis: n <= 7 || (n - 1 - i) % 7 === 0 ? axisFmt.format(asDate(d.day)) : "",
+    axis: n <= 7 || (n - 1 - i) % 7 === 0 ? axisFmt.format(asDate(d.day)).replace(/[\u200e\u200f\u061c]/g, "") : "",
     date: fullFmt.format(asDate(d.day)),
     orders: d.orders,
     revenue: d.revenue,
