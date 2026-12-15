@@ -5,7 +5,7 @@ import { isUuid, sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { imgUrl } from "@/lib/img";
 import { getI18n } from "@/i18n/server";
-import { dateFmt, f, money } from "@/i18n/format";
+import { count, dateFmt, f, money } from "@/i18n/format";
 import { AutoPrint, PrintButton } from "./PrintControls";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -73,7 +73,10 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
   // Scoped to this store: ids of other stores' orders simply match nothing.
   const rows = ids.length ? await sql<Order[]>`select * from orders where store_id = ${store.id} and id = any(${ids}::uuid[])` : [];
   const byId = new Map(rows.map((o) => [o.id, o]));
-  const orders = ids.map((id) => byId.get(id)).filter((o): o is Order => !!o);
+  const picked = ids.map((id) => byId.get(id)).filter((o): o is Order => !!o);
+  // Cancelled and fake orders never go out with a courier: no label for them, and we say how many were left out.
+  const orders = picked.filter((o) => o.status !== "cancelled" && !o.flagged);
+  const skipped = picked.length - orders.length;
   const logo = imgUrl(store.logo_image_id, 160);
   const day = dateFmt(locale, { dateStyle: "medium" });
 
@@ -84,6 +87,11 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
         <div>
           <h1 className="text-3xl font-bold">{t.title}</h1>
           {orders.length > 0 && <p className="mt-1 text-sm text-muted max-w-prose">{t.tip}</p>}
+          {skipped > 0 && (
+            <p role="status" className="mt-1 text-sm font-medium max-w-prose">
+              {count(skipped, m.merchant.orderFlow.printSkipped, locale)}
+            </p>
+          )}
         </div>
         <div className="flex gap-2 max-sm:w-full">
           <Link href="/dashboard/orders" className="btn btn-quiet max-sm:flex-1">{t.back}</Link>
@@ -92,7 +100,7 @@ export default async function PrintLabels({ searchParams }: { searchParams: Prom
       </div>
 
       {orders.length === 0 ? (
-        <p className="mt-8 panel px-6 py-10 text-center text-muted">{t.none}</p>
+        skipped === 0 && <p className="mt-8 panel px-6 py-10 text-center text-muted">{t.none}</p>
       ) : (
         <>
           <AutoPrint />

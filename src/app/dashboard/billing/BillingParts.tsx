@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CopyButton } from "@/components/CopyButton";
 import { SubmitButton } from "@/components/FormBits";
@@ -9,6 +9,7 @@ import { f, money } from "@/i18n/format";
 import type { TransferAccount } from "@/lib/db";
 import { startWaylPayment, type BillingState } from "./actions";
 import { Spinner } from "@/components/FormBits";
+import { prepareImage } from "@/components/ImageUploader";
 import { Badge, CARD, H2, Icon, Notice } from "../_ui/kit";
 
 type Plan = "basic" | "pro";
@@ -172,31 +173,63 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
   const formRef = useRef<HTMLFormElement>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ error?: string; field?: string; ok?: boolean } | null>(null);
+  const [phase, setPhase] = useState<"preparing" | "sending" | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const fileErr = result?.error && result.field === "file";
+
+  // The preview is a local object URL: let it go when the photo changes (in pick) or the form goes away.
+  const urlRef = useRef<string | null>(null);
+  useEffect(() => () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+  }, []);
+
+  function pick(next: File | null) {
+    if (next && !next.type.startsWith("image/") && !/\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(next.name)) {
+      setResult({ error: t.errors.notImage, field: "file" });
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+    urlRef.current = next ? URL.createObjectURL(next) : null;
+    setPreviewUrl(urlRef.current);
+    setFile(next);
+    if (next) setResult(null);
+    if (!next && inputRef.current) inputRef.current.value = "";
+  }
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
-    const fd = new FormData(e.currentTarget);
-    const file = fd.get("file");
-    if (!(file instanceof File) || file.size === 0) return setResult({ error: t.errors.noFile, field: "file" });
-    if (file.size > 12 * 1024 * 1024) return setResult({ error: t.errors.tooBig, field: "file" });
-    fd.set("plan", plan);
-    fd.set("months", String(months));
+    if (!file || file.size === 0) return setResult({ error: t.errors.noFile, field: "file" });
     setBusy(true);
     setResult(null);
     try {
+      // Phone photos are often bigger than the server takes: shrink them here first (same as product photos).
+      setPhase("preparing");
+      const ready = await prepareImage(file);
+      setPhase("sending");
+      if (ready.size > 12 * 1024 * 1024) {
+        setResult({ error: t.errors.tooBig, field: "file" });
+        return;
+      }
+      const fd = new FormData();
+      fd.set("file", ready);
+      fd.set("plan", plan);
+      fd.set("months", String(months));
       const res = await fetch("/dashboard/billing/transfer", { method: "POST", body: fd });
       const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; field?: string };
       if (res.ok && body.ok) {
         setResult({ ok: true });
-        formRef.current?.reset();
+        pick(null);
         router.refresh();
       } else setResult({ error: body.error ?? t.errors.failed, field: body.field });
     } catch {
       setResult({ error: t.errors.failed });
     } finally {
       setBusy(false);
+      setPhase(null);
     }
   }
 
@@ -222,6 +255,15 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
               </li>
             ))}
           </ul>
+          {supportHref && (
+            <p className="mt-3 text-sm text-muted flex flex-wrap items-center gap-x-2">
+              {t.pay.question}
+              <a href={supportHref} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 min-h-11 sm:min-h-9 text-bayo font-medium hover:underline underline-offset-4">
+                <Icon name="chat" className="w-4 h-4" />
+                {t.pay.whatsapp}
+              </a>
+            </p>
+          )}
         </div>
       ) : (
         supportHref && (
@@ -242,18 +284,44 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
       ) : (
         <form ref={formRef} onSubmit={submit} className="grid gap-4 border-t border-line pt-5" noValidate>
           <div className="field">
-            <label htmlFor="receipt-file" className="font-medium text-[0.95rem]">
-              {t.pay.receipt}
-            </label>
-            <input
-              id="receipt-file"
-              name="file"
-              type="file"
-              accept="image/*"
-              className="input py-2.5 file:me-3 file:rounded-full file:border-0 file:bg-chip file:px-4 file:py-1.5 file:font-medium file:text-ink"
-              aria-invalid={fileErr || undefined}
-              aria-describedby={fileErr ? "receipt-help receipt-err" : "receipt-help"}
-            />
+            <span id="receipt-label">{t.pay.receipt}</span>
+            {/* The same dashed tile as the product photo uploader; the chosen photo shows as a thumbnail. */}
+            <div className="flex flex-wrap items-center gap-4">
+              {file && previewUrl ? (
+                <div className="w-28 h-28 shrink-0 rounded-[12px] overflow-hidden ring-1 ring-line bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={previewUrl} alt={t.pay.preview} className="w-full h-full object-cover" />
+                </div>
+              ) : null}
+              <label
+                className={`${file ? "btn btn-sm btn-quiet min-h-11 sm:min-h-10 cursor-pointer" : "w-full min-h-28 rounded-[12px] border-2 border-dashed grid place-items-center gap-1 p-4 text-center text-sm font-medium cursor-pointer transition-colors duration-(--dur-fast) hover:border-bayo hover:text-bayo"} ${
+                  fileErr && !file ? "border-bad text-bad" : file ? "" : "border-line text-muted"
+                } has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bayo ${busy ? "opacity-60 pointer-events-none" : ""}`}
+              >
+                <input
+                  ref={inputRef}
+                  id="receipt-file"
+                  name="file"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif" /* iPhone converts HEIC to JPEG when HEIC is not listed */
+                  className="sr-only"
+                  disabled={busy}
+                  onChange={(e) => pick(e.target.files?.[0] ?? null)}
+                  aria-labelledby="receipt-label receipt-action"
+                  aria-invalid={fileErr || undefined}
+                  aria-describedby={fileErr ? "receipt-help receipt-err" : "receipt-help"}
+                />
+                {file ? (
+                  <Icon name="refresh" className="w-4 h-4" />
+                ) : (
+                  <svg viewBox="0 0 24 24" aria-hidden className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" />
+                  </svg>
+                )}
+                <span id="receipt-action">{file ? t.pay.change : t.pay.choose}</span>
+              </label>
+            </div>
+            {file && <p className="text-sm text-muted [overflow-wrap:anywhere]"><bdi>{file.name}</bdi></p>}
             <p id="receipt-help" className="text-sm text-muted">
               {t.pay.receiptHelp}
             </p>
@@ -266,7 +334,7 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="submit" className="btn btn-primary max-sm:w-full" disabled={busy} aria-busy={busy}>
               {busy && <Spinner />}
-              {busy ? t.pay.sending : t.pay.send}
+              {phase === "preparing" ? t.pay.preparing : busy ? t.pay.sending : t.pay.send}
             </button>
             {result?.error && !fileErr && (
               <p role="alert" className="text-sm font-medium text-bad">

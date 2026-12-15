@@ -58,7 +58,9 @@ export default async function StoreHome({ params, searchParams }: P) {
   const [all, ratings, recent, zones] = await Promise.all([
     sql<Pick<Product, "id" | "name" | "price" | "compare_price" | "category" | "images" | "stock">[]>`
       select id, name, price, compare_price, category, images, stock
-      from products where store_id = ${store.id} and is_visible and not is_draft order by sort desc, created_at desc`,
+      from products where store_id = ${store.id} and is_visible and not is_draft
+      -- Sold out goes to the end (home and category pages), so the first rows are things you can buy.
+      order by (stock is not null and stock <= 0), sort desc, created_at desc`,
     ratingSummaries(store.id),
     sql<StripReview[]>`
       select r.id, r.rating, r.body, r.author, r.product_id, p.name as product_name
@@ -117,7 +119,14 @@ export default async function StoreHome({ params, searchParams }: P) {
    * can show, hide and reorder them in place. A section with nothing to show renders empty and CSS hides it.
    */
   const wrap = (key: SectionKey, children: React.ReactNode) => (
-    <section key={key} data-section={key} style={{ order: sectionOrder(design, key) }} hidden={!sectionVisible(design, key)}>
+    <section
+      key={key}
+      data-section={key}
+      style={{ order: sectionOrder(design, key) }}
+      hidden={!sectionVisible(design, key)}
+      // The layout's skip link ("skip to products") lands here.
+      {...(key === "products" ? { id: "sf-products", tabIndex: -1, className: "sf-skip-target scroll-mt-4" } : {})}
+    >
       {children}
     </section>
   );
@@ -218,7 +227,7 @@ export default async function StoreHome({ params, searchParams }: P) {
             const { width, height } = dims(img);
             // The first row is what a visitor sees first: fetch it right away, the rest as they scroll.
             const firstRow = i < FIRST_ROW[design.cards];
-            // Sold out stays in the grid (people still find it), dimmed with a badge; few left gets a nudge.
+            // Sold out stays in the grid (people still find it), last, dimmed with a badge; few left gets a nudge.
             const soldOut = p.stock !== null && p.stock <= 0;
             const few = p.stock !== null && p.stock > 0 && p.stock <= LOW_STOCK;
             const r = ratings.get(p.id);
@@ -234,7 +243,8 @@ export default async function StoreHome({ params, searchParams }: P) {
                         sizes={GRID_SIZES[design.cards]}
                         width={width}
                         height={height}
-                        alt={p.name}
+                        // The link already says the name (the heading below); a second copy in alt made it read twice.
+                        alt=""
                         loading={firstRow ? "eager" : "lazy"}
                         fetchPriority={i < 2 ? "high" : undefined}
                         decoding="async"

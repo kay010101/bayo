@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { deleteDraft, publishDraft, type DraftResult } from "./actions";
 import { Spinner } from "@/components/FormBits";
+import { PriceHint } from "../PriceInput";
 import { H2, Icon, Notice } from "../../_ui/kit";
 
 export type DraftRow = { id: string; image: string | null; name: string; price: number };
@@ -86,7 +87,9 @@ function DraftCard({
   const [pending, start] = useTransition();
   const [deleting, startDelete] = useTransition();
   const priceRef = useRef<HTMLInputElement>(null);
+  const [priceRaw, setPriceRaw] = useState(draft.price > 0 ? String(draft.price) : "");
   const errId = `draft-err-${draft.id}`;
+  const hintId = `draft-price-${draft.id}`;
 
   function publish(form: HTMLFormElement) {
     const fd = new FormData(form);
@@ -166,13 +169,16 @@ function DraftCard({
             autoComplete="off"
             enterKeyHint="send"
             aria-invalid={state?.field === "price" || undefined}
-            aria-describedby={state?.error ? errId : undefined}
+            aria-describedby={[state?.error ? errId : "", priceRaw.trim() ? hintId : ""].filter(Boolean).join(" ") || undefined}
+            onChange={(e) => setPriceRaw(e.target.value)}
           />
           <button type="submit" className="btn btn-primary shrink-0 min-h-12" disabled={busy} aria-busy={pending}>
             {pending && <Spinner className="w-4 h-4" />}
             {pending ? t.publishing : t.publish}
           </button>
         </div>
+        {/* Live reading of the price ("= 65,000 د.ع", or "65 د.ع بس؟ …") with the same parser as the server. */}
+        <PriceHint raw={priceRaw} id={hintId} className="text-sm -mt-1" />
         {state?.error && (
           <p id={errId} role="alert" className="text-sm font-medium text-bad">
             {state.error}

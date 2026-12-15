@@ -2,11 +2,12 @@
 
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
-import { createSession, destroySession } from "@/lib/auth";
+import { createSession, destroySession, getImpersonation } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { getSettings } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
+import type { Locale } from "@/i18n/config";
 import { getI18n } from "@/i18n/server";
 
 export type FormState = { error?: string; field?: string; values?: Record<string, string> } | undefined;
@@ -33,6 +34,15 @@ function uniqueViolation(e: unknown): string | null {
   return null;
 }
 
+/**
+ * The store starts in the language the merchant signed up in, with Arabic next to it (most Iraqi customers read it).
+ * Arabic sign-ups keep an Arabic-only store, as before. The merchant changes this in settings.
+ */
+function storeLanguages(locale: Locale): { languages: Locale[]; defaultLang: Locale } {
+  if (locale === "ar") return { languages: ["ar"], defaultLang: "ar" };
+  return { languages: [locale, "ar"], defaultLang: locale };
+}
+
 const RESERVED = new Set(["www", "app", "admin", "api", "mail", "help", "blog", "dashboard", "login", "signup", "bayo", "demo"]);
 
 export async function signup(_: FormState, form: FormData): Promise<FormState> {
@@ -42,8 +52,9 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   // bcrypt only reads the first 72 bytes; refuse to hash megabytes.
   const password = String(form.get("password") ?? "").slice(0, 200);
   const values = { name, slug, phone: phoneRaw };
-  const [settings, { m }] = await Promise.all([getSettings(), getI18n()]);
+  const [settings, { m, locale }] = await Promise.all([getSettings(), getI18n()]);
   const e = m.auth.errors;
+  const langs = storeLanguages(locale);
   if (!settings.signups_open) return { error: e.signupsClosed, values };
 
   if (name.length < 2) return { error: e.name, field: "name", values };
@@ -64,8 +75,9 @@ export async function signup(_: FormState, form: FormData): Promise<FormState> {
   try {
     ids = await sql.begin(async (tx) => {
       const [s] = await tx<{ id: string }[]>`
-        insert into stores (slug, name, whatsapp, trial_ends_at)
-        values (${slug}, ${name}, ${phone}, now() + make_interval(days => ${settings.trial_days})) returning id`;
+        insert into stores (slug, name, whatsapp, trial_ends_at, languages, default_lang)
+        values (${slug}, ${name}, ${phone}, now() + make_interval(days => ${settings.trial_days}),
+                ${langs.languages}::text[], ${langs.defaultLang}) returning id`;
       const [u] = await tx<{ id: string }[]>`
         insert into users (store_id, name, phone, password_hash) values (${s.id}, ${name}, ${phone}, ${hash}) returning id`;
       // Sensible defaults: Baghdad 5,000, everywhere else 7,000. The merchant edits these in settings.
@@ -129,4 +141,14 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
 export async function logout() {
   await destroySession();
   redirect("/");
+}
+
+/**
+ * "Back to admin" from the impersonation banner: ends the admin's short merchant session (the admin's own
+ * session is a separate cookie and stays) and returns to that store's admin page.
+ */
+export async function endImpersonation() {
+  const imp = await getImpersonation();
+  await destroySession();
+  redirect(imp ? `/admin/stores/${imp.storeId}` : "/login");
 }

@@ -22,9 +22,9 @@ export function parseIqd(raw: unknown): number | null {
   if (/^[-−–]/.test(s)) return null;
 
   let mult = 1;
-  const word = s.match(/\s*(الف|ألف|آلاف|الاف|ٱلف|k|K|مليون|ملايين|m|M)\s*$/);
+  const word = s.match(/\s*(الف|ألف|آلاف|الاف|ٱلف|هەزار|هزار|k|K|مليون|ملايین|ملايين|ملیۆن|m|M)\s*$/);
   if (word) {
-    mult = /مليون|ملايين|m|M/.test(word[1]) ? 1_000_000 : 1000;
+    mult = /مليون|ملايين|ملايین|ملیۆن|m|M/.test(word[1]) ? 1_000_000 : 1000;
     s = s.slice(0, word.index).trim();
   }
   s = s.replace(/\s+/g, "");

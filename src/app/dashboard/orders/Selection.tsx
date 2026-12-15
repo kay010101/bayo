@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
-import { f, num } from "@/i18n/format";
+import { count, f, num } from "@/i18n/format";
 import { bulkAssignCourier, bulkSetStatus } from "./actions";
 import { STATUSES } from "./filters";
 import { Spinner } from "@/components/FormBits";
@@ -14,6 +14,7 @@ type Ctx = {
   set: (ids: string[]) => void;
   allIds: string[];
   newIds: string[];
+  statuses: Record<string, string>;
 };
 const SelectionContext = createContext<Ctx | null>(null);
 
@@ -24,7 +25,13 @@ function useSelection() {
 }
 
 /** Holds the checked orders. Ids that left the list (filtered out, status changed) drop out by themselves. */
-export function SelectionProvider({ ids, newIds, children }: { ids: string[]; newIds: string[]; children: React.ReactNode }) {
+export function SelectionProvider({ ids, newIds, statuses = {}, children }: {
+  ids: string[];
+  newIds: string[];
+  /** Current status of each listed order, so the bulk bar can say how many will really change. */
+  statuses?: Record<string, string>;
+  children: React.ReactNode;
+}) {
   const [picked, setPicked] = useState<string[]>([]);
   const visible = new Set(ids);
   const selected = picked.filter((id) => visible.has(id));
@@ -32,6 +39,7 @@ export function SelectionProvider({ ids, newIds, children }: { ids: string[]; ne
     selected,
     allIds: ids,
     newIds,
+    statuses,
     toggle: (id, on) => setPicked((p) => (on ? [...p.filter((x) => x !== id), id] : p.filter((x) => x !== id))),
     set: setPicked,
   };
@@ -83,11 +91,13 @@ export function SelectionTools() {
 
 /** Floats above the bottom nav while something is selected: print labels, change status. */
 export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name: string }[] }) {
-  const { selected, set } = useSelection();
+  const { selected, set, statuses } = useSelection();
   const { m, locale } = useI18n();
   const t = m.merchant.orderTools.select;
+  const tf = m.merchant.orderFlow;
   const tb = m.merchant.couriers.bulk;
-  const [status, setStatus] = useState<string>("shipped");
+  // No default: the merchant picks the target status on purpose.
+  const [status, setStatus] = useState<string>("");
   const [courier, setCourier] = useState<string>("");
   const [msg, setMsg] = useState<{ ok?: string; error?: string } | null>(null);
   const [pending, start] = useTransition();
@@ -123,11 +133,32 @@ export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name:
             className="flex items-center gap-2 max-sm:w-full"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!status) return;
               setMsg(null);
+              // Same rule as the server: only open orders change; delivered and cancelled/fake ones are skipped.
+              const open = (s: string | undefined) => s === "new" || s === "confirmed" || s === "shipped";
+              const changing = selected.filter((id) => open(statuses[id]) && statuses[id] !== status).length;
+              const skipping = selected.filter((id) => statuses[id] && !open(statuses[id]) && statuses[id] !== status).length;
+              if (!changing) {
+                setMsg({ error: tf.bulkNothing });
+                return;
+              }
+              const label = m.common.orderStatus[status] ?? status;
+              const ask = [
+                f(count(changing, tf.bulkConfirm, locale), { status: label }),
+                skipping ? count(skipping, tf.bulkConfirmSkip, locale) : "",
+                tf.bulkConfirmAsk,
+              ]
+                .filter(Boolean)
+                .join(" ");
+              if (!window.confirm(ask)) return;
               start(async () => {
                 const r = await bulkSetStatus(selected, status);
                 setMsg(r);
-                if ("ok" in r) set([]);
+                if ("ok" in r) {
+                  set([]);
+                  setStatus("");
+                }
               });
             }}
           >
@@ -138,12 +169,14 @@ export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name:
               onChange={(e) => setStatus(e.target.value)}
               className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:w-auto text-ink"
               title={t.bulkLabel}
+              required
             >
+              <option value="" disabled>{tf.pickStatus}</option>
               {STATUSES.map((k) => (
                 <option key={k} value={k}>{m.common.orderStatus[k]}</option>
               ))}
             </select>
-            <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending} aria-busy={pending}>
+            <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending || !status} aria-busy={pending}>
               {pending && <Spinner className="w-4 h-4" />}
               {t.apply}
             </button>

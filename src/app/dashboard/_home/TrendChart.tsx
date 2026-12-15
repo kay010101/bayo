@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { INTL_LOCALE } from "@/i18n/config";
-import { f, money, num } from "@/i18n/format";
+import { count as plural, f, money, num, type CountForms } from "@/i18n/format";
 
 export type TrendDay = {
   /** YYYY-MM-DD (Baghdad day) */
@@ -47,10 +47,11 @@ export function TrendChart({ days }: { days: TrendDay[] }) {
   const id = useId();
 
   const pick = (d: TrendDay) => (measure === "orders" ? d.orders : measure === "sales" ? d.revenue : d.visits);
-  const count = (forms: { one: string; other: string }, n: number) => f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
-  const text = (v: number) =>
-    measure === "sales" ? money(v, locale) : count(measure === "orders" ? a.charts.ordersN : a.charts.visitsN, v);
-  const name: Record<Measure, string> = { orders: a.tiles.orders, sales: a.tiles.revenue, visits: a.tiles.visits };
+  const x = m.dashboard.homeExtra;
+  const count = (forms: CountForms, n: number) => plural(n, forms, locale);
+  const text = (v: number) => (measure === "sales" ? money(v, locale) : count(measure === "orders" ? x.orders : x.visits, v));
+  // Sales here are product sales (delivery fees are not part of the daily figure).
+  const name: Record<Measure, string> = { orders: a.tiles.orders, sales: x.salesProducts, visits: a.tiles.visits };
   const title = measure === "orders" ? a.charts.orders : measure === "sales" ? t.sales : a.charts.visits;
 
   const values = days.map(pick);

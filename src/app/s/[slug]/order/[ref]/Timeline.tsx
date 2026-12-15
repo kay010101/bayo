@@ -1,5 +1,5 @@
 import type { Locale } from "@/i18n/config";
-import { dateFmt } from "@/i18n/format";
+import { dayText } from "../../_ui/dates";
 import type { Order } from "@/lib/db";
 
 type Status = Order["status"];
@@ -91,7 +91,6 @@ type Props = {
 };
 
 export function Timeline({ steps, locale, labels, title, hint, autoUpdate }: Props) {
-  const when = dateFmt(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
     <section className="sf-card mt-6 p-5 text-start" aria-labelledby="order-status-h">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -128,7 +127,7 @@ export function Timeline({ steps, locale, labels, title, hint, autoUpdate }: Pro
                 </p>
                 {s.at && (
                   <p className="sf-muted text-sm tabular-nums">
-                    <time dateTime={s.at.toISOString()}>{when.format(s.at)}</time>
+                    <time dateTime={s.at.toISOString()}>{dayText(s.at, locale, { time: true })}</time>
                   </p>
                 )}
               </div>

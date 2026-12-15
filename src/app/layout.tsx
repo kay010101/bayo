@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/ibm-plex-sans-arabic/300.css";
+// Fonts: four Plex weights (300 was never used; 500 is font-medium, used across the UI). 400/500/600/700 × the arabic +
+// latin subsets; latin-ext and cyrillic-ext only download if a page has those characters (unicode-range).
+// Noto Naskh: @font-face only, fetched lazily when a Naskh theme/heading actually renders.
 import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";

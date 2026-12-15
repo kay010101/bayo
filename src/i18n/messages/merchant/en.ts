@@ -1,6 +1,25 @@
 import type ar from "./ar";
 
 const en: typeof ar = {
+  orderFlow: {
+    stockShort: "Not enough stock to restore this order: only {left} left of “{name}”",
+    statusError: "Couldn't update the status. Try again",
+    next: "Next: {status}",
+    nextAria: "Change order {ref} to: {status}",
+    pickStatus: "Pick a status",
+    bulkConfirm: { one: "1 order will change to “{status}”.", two: "2 orders will change to “{status}”.", few: "{n} orders will change to “{status}”.", other: "{n} orders will change to “{status}”." },
+    bulkConfirmSkip: { one: "1 delivered or cancelled order stays as it is.", two: "2 delivered or cancelled orders stay as they are.", few: "{n} delivered or cancelled orders stay as they are.", other: "{n} delivered or cancelled orders stay as they are." },
+    bulkConfirmAsk: "Continue?",
+    bulkNothing: "Nothing to change: the selected orders are delivered, cancelled or already in that status.",
+    bulkDone: { one: "Status updated for 1 order", two: "Status updated for 2 orders", few: "Status updated for {n} orders", other: "Status updated for {n} orders" },
+    bulkNone: "No status changed",
+    bulkSkipped: { one: "skipped 1 (delivered or cancelled)", two: "skipped 2 (delivered or cancelled)", few: "skipped {n} (delivered or cancelled)", other: "skipped {n} (delivered or cancelled)" },
+    refundConfirm: "The customer paid {amount}. Refund them. Cancel this order?",
+    printSkipped: { one: "1 order wasn't printed because it's cancelled or fake.", two: "2 orders weren't printed because they're cancelled or fake.", few: "{n} orders weren't printed because they're cancelled or fake.", other: "{n} orders weren't printed because they're cancelled or fake." },
+    csvCoupon: "Coupon code",
+    csvCourier: "Courier",
+    courierDone: { one: "1 order given to the courier", two: "2 orders given to the courier", few: "{n} orders given to the courier", other: "{n} orders given to the courier" },
+  },
   listSep: ", ",
   orders: {
     title: "Orders",
@@ -501,6 +520,13 @@ const en: typeof ar = {
       marketing: "Marketing",
       plan: "Plan & team",
     },
+  },
+  designCover: {
+    note: "The cover is saved with the rest of the design when you press “Save”.",
+    preview: "It shows in the preview after saving.",
+  },
+  accountNav: {
+    title: "Account & security",
   },
 };
 

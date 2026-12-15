@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { INTL_LOCALE } from "@/i18n/config";
-import { dateFmt, f, money, num } from "@/i18n/format";
+import { count as plural, dateFmt, f, money, num, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql, type Order } from "@/lib/db";
@@ -19,7 +19,7 @@ const LOW_STOCK = 3;
 const PLAN_WARN_DAYS = 7;
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ r?: string; period?: string }> }) {
-  const { store, role } = await requireStore();
+  const { store, role, userName } = await requireStore();
   const { m, locale } = await getI18n();
   const t = m.dashboard.home;
   const a = m.dashboard.analytics;
@@ -29,7 +29,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const owner = role === "owner";
   const sid = store.id;
   const link = `${process.env.APP_URL ?? ""}/s/${store.slug}`;
-  const count = (forms: { one: string; other: string }, n: number) => f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+  const x = m.dashboard.homeExtra;
+  // Arabic dual and 3–10 plurals ("طلبين", "3 قطع"); Kurdish and English use one/other.
+  const count = (forms: CountForms, n: number) => plural(n, forms, locale);
 
   // Every figure uses Baghdad calendar days: "last 7 days" = today and the 6 days before it.
   const today = sql`(now() at time zone 'Asia/Baghdad')::date`;
@@ -57,11 +59,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
     sql<{ reviews: number; any_visit: boolean }[]>`
       select (select count(*)::int from reviews where store_id = ${sid} and status = 'pending') as reviews,
              exists(select 1 from store_stats where store_id = ${sid} and product_id is null and views > 0) as any_visit`,
-    sql<{ day: string; orders: number; revenue: number; visits: number }[]>`
+    // revenue = what the products sold for (after discounts); delivery fees are counted apart.
+    sql<{ day: string; orders: number; revenue: number; delivery: number; visits: number }[]>`
       with d as (
         select generate_series(${start}, ${today}, interval '1 day')::date as day
       ), o as (
-        select (created_at at time zone 'Asia/Baghdad')::date as day, count(*)::int as orders, sum(total)::float8 as revenue
+        select (created_at at time zone 'Asia/Baghdad')::date as day, count(*)::int as orders,
+               sum(total - delivery_fee)::float8 as revenue, sum(delivery_fee)::float8 as delivery
         from orders
         where store_id = ${sid} and status <> 'cancelled' and created_at >= ${since}
         group by 1
@@ -71,7 +75,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
         group by 1
       )
       select to_char(d.day, 'YYYY-MM-DD') as day, coalesce(o.orders, 0)::int as orders,
-             coalesce(o.revenue, 0)::float8 as revenue, coalesce(v.visits, 0)::int as visits
+             coalesce(o.revenue, 0)::float8 as revenue, coalesce(o.delivery, 0)::float8 as delivery,
+             coalesce(v.visits, 0)::int as visits
       from d left join o using (day) left join v using (day)
       order by d.day`,
     sql<{ pid: string; name: string; units: number; image: string | null; views: number }[]>`
@@ -161,7 +166,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
     alerts.push({
       key: "plan",
       href: "/dashboard/billing",
-      label: count(access.kind === "trial" ? t.alerts.trialEnding : t.alerts.planEnding, access.daysLeft),
+      label: count(access.kind === "trial" ? x.trialEnding : x.planEnding, access.daysLeft),
       tone: "warn",
       icon: { home: "clock" },
     });
@@ -199,8 +204,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   });
   const numFmt = (v: number) => num(v, locale);
   const moneyFmt = (v: number) => money(v, locale);
+  // Sales = products only (the big number); delivery fees collected sit under it as their own line.
+  const salesToday = fig("sales", x.salesProducts, td.revenue, yd.revenue, moneyFmt);
+  if (td.delivery > 0) salesToday.sub = f(x.withDelivery, { amount: money(td.delivery, locale) });
   const todayFigures: [TodayFigure, ...TodayFigure[]] = [
-    fig("sales", t.today.sales, td.revenue, yd.revenue, moneyFmt),
+    salesToday,
     fig("orders", t.today.orders, td.orders, yd.orders, numFmt),
     fig("visits", t.today.visits, td.visits, yd.visits, numFmt),
   ];
@@ -208,6 +216,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const visits = days.reduce((s, d) => s + d.visits, 0);
   const orders = days.reduce((s, d) => s + d.orders, 0);
   const revenue = days.reduce((s, d) => s + d.revenue, 0);
+  const delivery = days.reduce((s, d) => s + d.delivery, 0);
+  /** Too few visits for a meaningful rate (and visits can be under-counted: blockers, one visit per half hour). */
+  const rateOk = visits >= 20 && visits >= orders;
   const pct = new Intl.NumberFormat(INTL_LOCALE[locale], { style: "percent", maximumFractionDigits: 1 });
   const tiles = [
     { key: "visits", label: a.tiles.visits, value: num(visits, locale), cls: "col-span-2" },
@@ -215,11 +226,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
     {
       key: "conversion",
       label: a.tiles.conversion,
-      value: visits > 0 ? pct.format(orders / visits) : "—",
-      hint: visits > 0 ? f(a.tiles.conversionHint, { orders: num(orders, locale), visits: num(visits, locale) }) : undefined,
+      value: rateOk ? pct.format(orders / visits) : "—",
+      hint: rateOk
+        ? f(x.conversionHint, { orders: count(x.orders, orders), visits: count(x.visits, visits) })
+        : x.conversionLow,
       cls: "col-span-2",
     },
-    { key: "revenue", label: a.tiles.revenue, value: money(revenue, locale), cls: "col-span-3", money: true },
+    {
+      key: "revenue",
+      label: x.salesProducts,
+      value: money(revenue, locale),
+      hint: delivery > 0 ? f(x.revenueHint, { amount: money(delivery, locale) }) : undefined,
+      cls: "col-span-3",
+      money: true,
+    },
     { key: "aov", label: a.tiles.aov, value: orders > 0 ? money(revenue / orders, locale) : "—", cls: "col-span-3", money: true },
   ];
 
@@ -252,7 +272,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
 
   return (
     <div className="grid gap-6 md:gap-8">
-      <PageHeader title={f(t.helloTitle, { name: store.name })} sub={fullFmt.format(new Date())} />
+      {/* The owner is greeted with the store's name; staff by their own name (they aren't the store). */}
+      <PageHeader
+        title={owner ? f(t.helloTitle, { name: store.name }) : userName.trim() ? f(t.helloTitle, { name: userName.trim() }) : x.helloNeutral}
+        sub={fullFmt.format(new Date())}
+      />
 
       {fresh ? (
         // Brand-new store: no zeros to stare at. Anything urgent (plan), then the steps to the first visit.
@@ -391,7 +415,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
                             </div>
                             <span className="shrink-0 min-w-8 text-end text-sm tabular-nums font-semibold">
                               <span aria-hidden>{num(p.orders, locale)}</span>
-                              <span className="sr-only">{count(a.charts.ordersN, p.orders)}</span>
+                              <span className="sr-only">{count(x.orders, p.orders)}</span>
                             </span>
                           </div>
                         </li>
@@ -439,7 +463,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
                       <div className="text-sm text-muted truncate">
                         {f(t.recent.line, {
                           place: m.common.governorates[o.governorate] ?? o.governorate,
-                          items: count(t.recent.items, o.items.reduce((s, i) => s + i.qty, 0)),
+                          items: count(x.pieces, o.items.reduce((s, i) => s + i.qty, 0)),
                         })}
                       </div>
                     </div>

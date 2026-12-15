@@ -33,14 +33,16 @@ export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const filter = parseFilter({ s: sp.get("s") ?? "", q: sp.get("q") ?? "", range: sp.get("range") ?? "" });
 
-  const rows = await findOrders<{ at: string }>(
+  const rows = await findOrders<{ at: string; courier_name: string | null }>(
     store.id,
     filter,
     MAX_ROWS,
-    sql`, to_char(created_at at time zone 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') as at`,
+    sql`, to_char(created_at at time zone 'Asia/Baghdad', 'YYYY-MM-DD HH24:MI') as at,
+        (select c.name from couriers c where c.id = orders.courier_id and c.store_id = orders.store_id) as courier_name`,
   );
+  const tf = m.merchant.orderFlow;
 
-  const header = [t.ref, t.date, t.status, t.customer, t.phone, t.governorate, t.address, t.landmark, t.items, t.subtotal, t.delivery, t.discount, t.total, t.payment];
+  const header = [t.ref, t.date, t.status, t.customer, t.phone, t.governorate, t.address, t.landmark, t.items, t.subtotal, t.delivery, t.discount, tf.csvCoupon, t.total, t.payment, tf.csvCourier];
   const lines = [header.map(cell).join(",")];
   for (const r of rows) {
     const status = m.common.orderStatus[r.status] ?? r.status;
@@ -69,8 +71,10 @@ export async function GET(req: NextRequest) {
         r.subtotal,
         r.delivery_fee,
         r.discount,
+        r.coupon_code ?? "",
         r.total,
         payment,
+        r.courier_name ?? "",
       ]
         .map(cell)
         .join(","),

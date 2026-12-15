@@ -83,6 +83,12 @@
   opacity: 0.6;
   cursor: progress;
 }
+/* aria-disabled instead of disabled where the button may hold keyboard focus (a disabled one drops it to <body>):
+   same look, no lift or press (the :not([aria-disabled]) guards on the hover/active rules). */
+.sf .sf-btn[aria-disabled="true"]:not([data-wait]) {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 /* WhatsApp send button: WhatsApp green, dark enough for white text (about 5:1). */
 .sf .sf-wa {
@@ -241,9 +247,14 @@
     display: grid;
   }
 }
-.sf .sf-gal-btn:disabled {
+.sf .sf-gal-btn:disabled,
+.sf .sf-gal-btn[aria-disabled="true"] {
   opacity: 0;
   pointer-events: none;
+}
+/* Still focused at the first/last photo: stay faintly visible so the focus ring has something to sit on. */
+.sf .sf-gal-btn[aria-disabled="true"]:focus-visible {
+  opacity: 0.45;
 }
 .sf .sf-count {
   background: rgb(0 0 0 / 0.55);
@@ -453,15 +464,15 @@
   line-height: 1.25;
 }
 @media (hover: hover) {
-  .sf .sf-btn:not(.sf-btn-outline):not(:disabled):hover {
+  .sf .sf-btn:not(.sf-btn-outline):not(:disabled):not([aria-disabled="true"]):hover {
     transform: translateY(-1px);
     box-shadow: 0 0 0 1px var(--sf-btn-edge), 0 14px 26px -16px rgb(0 0 0 / 0.55);
   }
-  .sf .sf-btn-outline:not(:disabled):hover {
+  .sf .sf-btn-outline:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--sf-tint);
   }
 }
-.sf .sf-btn:not(:disabled):active {
+.sf .sf-btn:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.98);
 }
 .sf .sf-btn[aria-busy="true"] {
@@ -679,15 +690,19 @@
   border-radius: inherit;
   transition: background-color 0.15s, opacity 0.15s, transform 0.15s var(--sf-ease);
 }
-.sf .sf-stepper button:disabled {
+.sf .sf-stepper button:disabled,
+.sf .sf-stepper button[aria-disabled="true"]:not([data-wait]) {
   opacity: 0.35;
 }
+.sf .sf-stepper button[aria-disabled="true"] {
+  cursor: default;
+}
 @media (hover: hover) {
-  .sf .sf-stepper button:not(:disabled):hover {
+  .sf .sf-stepper button:not(:disabled):not([aria-disabled="true"]):hover {
     background: var(--sf-tint);
   }
 }
-.sf .sf-stepper button:not(:disabled):active {
+.sf .sf-stepper button:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.9);
 }
 .sf .sf-opt span {
@@ -813,11 +828,11 @@
   }
 }
 @media (hover: hover) {
-  .sf .sf-qty:not(:disabled):hover {
+  .sf .sf-qty:not(:disabled):not([aria-disabled="true"]):hover {
     border-color: var(--sf-fg);
   }
 }
-.sf .sf-qty:not(:disabled):active {
+.sf .sf-qty:not(:disabled):not([aria-disabled="true"]):active {
   transform: scale(0.9);
 }
 .sf .sf-qty {
@@ -1031,6 +1046,7 @@
 .sf .sf-hbtn,
 .sf .sf-hctl > button,
 .sf .sf-hctl > div > button,
+.sf .sf-hctl > span > button,
 .sf .sf-badge,
 .sf .sf-success {
   border-radius: var(--sf-pill);
@@ -1176,15 +1192,15 @@
   box-shadow: inset 0 0 0 1px var(--sf-field);
 }
 @media (hover: hover) {
-  .sf[data-buttons="outline"] .sf-btn:not(.sf-btn-outline):not(.sf-wa):not(:disabled):hover {
+  .sf[data-buttons="outline"] .sf-btn:not(.sf-btn-outline):not(.sf-wa):not(:disabled):not([aria-disabled="true"]):hover {
     background: color-mix(in srgb, var(--accent) 26%, transparent);
     box-shadow: inset 0 0 0 2px var(--sf-fg);
   }
-  .sf[data-buttons="outline"] .sf-btn.sf-wa:not(:disabled):hover {
+  .sf[data-buttons="outline"] .sf-btn.sf-wa:not(:disabled):not([aria-disabled="true"]):hover {
     background: rgb(21 128 61 / 0.18);
     box-shadow: inset 0 0 0 2px #1f9d55;
   }
-  .sf[data-buttons="outline"] .sf-btn-outline:not(:disabled):hover {
+  .sf[data-buttons="outline"] .sf-btn-outline:not(:disabled):not([aria-disabled="true"]):hover {
     box-shadow: inset 0 0 0 1px var(--sf-fg);
   }
 }
@@ -1625,5 +1641,81 @@
 @media (min-width: 768px) {
   .sf[data-theme="pulse"]:not([data-cards="list"]) .sf-grid {
     row-gap: 1.5rem;
+  }
+}
+
+/* =====================================================================
+   Fix wave (persona testers): slow networks, keyboard, dark accents.
+   ===================================================================== */
+
+/* Server-rendered controls that are not interactive yet (before hydration; ~10 s on slow 3G). Global on purpose:
+   the language / mode switchers (src/components/Preferences.tsx) use it outside stores too. After a short beat, so
+   a fast load never shows it, they dim and show a progress cursor; aria-busy / aria-disabled tell screen readers. */
+[data-wait] {
+  cursor: progress !important;
+  animation: bayo-wait 0.2s ease-out 0.6s both;
+}
+@keyframes bayo-wait {
+  to {
+    opacity: 0.5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-wait] {
+    animation-duration: 1ms;
+  }
+}
+
+/* Mode toggle: the icon for the current <html data-mode> comes from CSS, so it is right before hydration. */
+.bayo-mode-ic {
+  display: none;
+}
+:root[data-mode="system"] .bayo-mode-ic[data-for="system"],
+:root:not([data-mode]) .bayo-mode-ic[data-for="system"],
+:root[data-mode="light"] .bayo-mode-ic[data-for="light"],
+:root[data-mode="dark"] .bayo-mode-ic[data-for="dark"] {
+  display: block;
+}
+
+/* Skip link: first thing a keyboard reaches on a store page; hidden until focused. */
+.sf .sf-skip {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 0.75rem;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--sf-fg);
+  color: var(--sf-bg);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transform: translateY(-200%);
+}
+.sf .sf-skip:focus,
+.sf .sf-skip:focus-visible {
+  transform: none;
+  outline: 2px solid var(--sf-fg);
+  outline-offset: 2px;
+}
+/* The skip target takes focus only so the next Tab starts there; no ring around a whole section. */
+.sf .sf-skip-target:focus,
+.sf .sf-skip-target:focus-visible {
+  outline: none;
+}
+
+/* A near-black accent (the default #111111) on a dark page: main buttons, badges and flags would vanish into the
+   background. Invert them: a light fill (the page's text colour) with dark text. data-accent-dark is set by the
+   store layout (and the design preview) when the accent's luminance is very low; dark pages are dark mode for
+   every theme, and Night / Noir always. !important beats the inline --accent the root carries. */
+.sf[data-accent-dark][data-theme="night"],
+.sf[data-accent-dark][data-theme="noir"],
+[data-mode="dark"] .sf[data-accent-dark]:not([data-mode="light"]) {
+  --accent: var(--sf-fg) !important;
+  --accent-fg: var(--sf-bg) !important;
+}
+@media (prefers-color-scheme: dark) {
+  [data-mode="system"] .sf[data-accent-dark]:not([data-mode="light"]) {
+    --accent: var(--sf-fg) !important;
+    --accent-fg: var(--sf-bg) !important;
   }
 }

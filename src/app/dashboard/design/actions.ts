@@ -19,38 +19,34 @@ function refresh(slug: string) {
  * product layout, photo shape, home sections). Called straight from the editor (not a form), so every value
  * is re-checked here: never trust the client.
  */
-export async function saveDesign(input: { theme: unknown; accent: unknown; design: unknown }): Promise<DesignResult> {
+export async function saveDesign(input: { theme: unknown; accent: unknown; design: unknown; cover?: unknown }): Promise<DesignResult> {
   const { store } = await requireOwner();
   const { m } = await getI18n();
-  const raw = input && typeof input === "object" ? input : { theme: null, accent: null, design: null };
+  const raw: { theme: unknown; accent: unknown; design: unknown; cover?: unknown } =
+    input && typeof input === "object" ? input : { theme: null, accent: null, design: null };
   if (!isTheme(raw.theme)) return { error: m.merchant.errors.theme };
   if (!isHex(raw.accent)) return { error: m.merchant.errors.accent };
   // parseDesign drops unknown keys and bad values, keeps every section exactly once and `products` visible.
   const design = parseDesign(raw.design);
+  // Cover photo (stores.cover_image_id) is part of the same save: an image id of this store, or null to remove it.
+  // Left out entirely (`undefined`) = keep the current cover.
+  const keepCover = raw.cover === undefined;
+  const cover = typeof raw.cover === "string" && isUuid(raw.cover.trim()) ? raw.cover.trim().toLowerCase() : null;
+  if (!keepCover && raw.cover !== null && raw.cover !== "" && !cover) return { error: m.merchant.errors.imageNotYours };
+  if (cover) {
+    const [own] = await sql`select 1 from images where id = ${cover} and store_id = ${store.id}`;
+    if (!own) return { error: m.merchant.errors.imageNotYours };
+  }
   try {
-    await sql`update stores set theme = ${raw.theme}, accent = ${raw.accent.toLowerCase()}, design = ${sql.json(design)}
-      where id = ${store.id}`;
+    if (keepCover)
+      await sql`update stores set theme = ${raw.theme}, accent = ${raw.accent.toLowerCase()}, design = ${sql.json(design)}
+        where id = ${store.id}`;
+    else
+      await sql`update stores set theme = ${raw.theme}, accent = ${raw.accent.toLowerCase()}, design = ${sql.json(design)},
+        cover_image_id = ${cover} where id = ${store.id}`;
   } catch {
     return { error: m.merchant.design.failed };
   }
   refresh(store.slug);
   return { ok: m.merchant.design.saved };
-}
-
-/** Cover photo (stores.cover_image_id): the uploader's hidden input, empty to remove it. */
-export async function saveCover(_: DesignResult, form: FormData): Promise<DesignResult> {
-  const { store } = await requireOwner();
-  const { m } = await getI18n();
-  const cover =
-    String(form.get("cover") ?? "")
-      .split(",")
-      .map((s) => s.trim().toLowerCase())
-      .find(isUuid) ?? null;
-  if (cover) {
-    const [own] = await sql`select 1 from images where id = ${cover} and store_id = ${store.id}`;
-    if (!own) return { error: m.merchant.errors.imageNotYours };
-  }
-  await sql`update stores set cover_image_id = ${cover} where id = ${store.id}`;
-  refresh(store.slug);
-  return { ok: m.merchant.design.media.coverSaved };
 }

@@ -131,6 +131,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           </div>
         </dl>
         {!isTrial && store.plan_ends_at && <p className="mt-4 text-sm text-muted">{t.current.extendNote}</p>}
+        {/* Paying mid-trial keeps the rest of the trial: the paid months start where the trial ends (settleRequest). */}
+        {isTrial && access.state === "open" && <p className="mt-4 text-sm text-muted">{t.current.trialNote}</p>}
       </section>
 
       {wayl || transfer ? (

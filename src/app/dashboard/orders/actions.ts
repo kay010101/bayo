@@ -3,9 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { requireStore } from "@/lib/auth";
 import { isUuid, sql } from "@/lib/db";
-import { f } from "@/i18n/format";
+import { count, f, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { normalizeIraqiPhone } from "@/lib/iraq";
+import { stockShortage } from "@/lib/order-hooks/status";
 import { isStatus } from "./filters";
 
 // Every action starts with requireStore() and scopes every read/write by store.id:
@@ -21,30 +22,81 @@ const text = (v: FormDataEntryValue | null, max: number) =>
 
 const refresh = () => revalidatePath("/dashboard", "layout");
 
-/** One order's status (the picker on each card). */
-export async function setStatus(form: FormData) {
+export type StatusState = { error?: string; at?: number } | undefined;
+
+/** "ما يكفي مخزون حتى ترجّع هذا الطلب: «X» باقي منه N" when the DB refuses an un-cancel; null for other errors. */
+async function stockMessage(err: unknown) {
+  const short = stockShortage(err);
+  if (!short) return null;
+  const { m, locale } = await getI18n();
+  return f(m.merchant.orderFlow.stockShort, { name: short.name, left: num(short.left, locale) });
+}
+
+/**
+ * One order's status (the picker and the "next" button on each card). Any move is allowed here, including
+ * un-cancelling; the DB refuses an un-cancel that would oversell a tracked product, and we say which one.
+ */
+export async function setStatus(_prev: StatusState, form: FormData): Promise<StatusState> {
   const { store } = await requireStore();
   const id = String(form.get("id") ?? "");
   const status = String(form.get("status") ?? "");
   if (!isUuid(id) || !isStatus(status)) return;
-  await sql`update orders set status = ${status} where id = ${id} and store_id = ${store.id}`;
+  try {
+    await sql`update orders set status = ${status} where id = ${id} and store_id = ${store.id} and status <> ${status}`;
+  } catch (err) {
+    const msg = await stockMessage(err);
+    if (msg) return { error: msg, at: Date.now() };
+    console.error("setStatus", err);
+    const { m } = await getI18n();
+    return { error: m.merchant.orderFlow.statusError, at: Date.now() };
+  }
   refresh();
+  return undefined;
 }
 
-/** Selected orders → one status. Returns how many changed so the bar can say so. */
+/** Orders the bulk bar may move. Delivered and cancelled (incl. fake) orders change one by one from their card. */
+const BULK_FROM = ["new", "confirmed", "shipped"];
+
+/**
+ * Selected orders → one status. Only open orders (new/confirmed/shipped) change; delivered and cancelled/fake ones
+ * are skipped and counted, so the bar can say "تحدّثت حالة 6 طلبات، وتخطّينا 2".
+ */
 export async function bulkSetStatus(ids: string[], status: string): Promise<{ ok: string } | { error: string }> {
   const { store } = await requireStore();
-  const { m } = await getI18n();
-  const t = m.merchant.orderTools.select;
+  const { m, locale } = await getI18n();
+  const t = m.merchant.orderFlow;
   const list = [...new Set((Array.isArray(ids) ? ids : []).filter(isUuid).map((s) => s.toLowerCase()))].slice(0, MAX_BULK);
-  if (!list.length || !isStatus(status)) return { error: t.bulkError };
-  // Only rows whose status really changes: the timeline trigger logs one event per change.
-  const rows = await sql`
-    update orders set status = ${status}
-    where store_id = ${store.id} and id = any(${list}::uuid[]) and status <> ${status}
-    returning id`;
-  refresh();
-  return { ok: f(t.bulkDone, { n: rows.length }) };
+  if (!list.length || !isStatus(status)) return { error: m.merchant.orderTools.select.bulkError };
+  let changed = 0;
+  let skipped = 0;
+  try {
+    // One statement: lock the picked rows, change the open ones whose status really changes (the timeline trigger
+    // logs one event per change), and count the closed ones we left alone.
+    const [r] = await sql<{ changed: number; skipped: number }[]>`
+      with sel as (
+        select id, status from orders
+        where store_id = ${store.id} and id = any(${list}::uuid[])
+        for update
+      ), upd as (
+        update orders o set status = ${status}
+        from sel
+        where o.id = sel.id and o.store_id = ${store.id} and sel.status = any(${BULK_FROM}::text[]) and sel.status <> ${status}
+        returning o.id
+      )
+      select (select count(*) from upd)::int as changed,
+             (select count(*) from sel where not (status = any(${BULK_FROM}::text[])) and status <> ${status})::int as skipped`;
+    changed = r?.changed ?? 0;
+    skipped = r?.skipped ?? 0;
+  } catch (err) {
+    const msg = await stockMessage(err);
+    if (msg) return { error: msg };
+    console.error("bulkSetStatus", err);
+    return { error: m.merchant.orderTools.select.bulkError };
+  }
+  if (changed) refresh();
+  const parts = [changed ? count(changed, t.bulkDone, locale) : t.bulkNone];
+  if (skipped) parts.push(count(skipped, t.bulkSkipped, locale));
+  return { ok: parts.join(m.merchant.listSep) };
 }
 
 async function block(storeId: string, phone: string, reason: string) {
@@ -143,7 +195,7 @@ export async function assignCourier(form: FormData) {
 /** Selected orders → one courier. Delivered and cancelled orders are skipped. */
 export async function bulkAssignCourier(ids: string[], courierId: string): Promise<{ ok: string } | { error: string }> {
   const { store } = await requireStore();
-  const { m } = await getI18n();
+  const { m, locale } = await getI18n();
   const t = m.merchant.couriers.bulk;
   const list = [...new Set((Array.isArray(ids) ? ids : []).filter(isUuid).map((s) => s.toLowerCase()))].slice(0, MAX_BULK);
   if (!list.length || !isUuid(courierId)) return { error: t.error };
@@ -155,5 +207,5 @@ export async function bulkAssignCourier(ids: string[], courierId: string): Promi
       and orders.store_id = ${store.id} and orders.id = any(${list}::uuid[]) and orders.status in ('new', 'confirmed', 'shipped')
     returning orders.id`;
   refresh();
-  return { ok: f(t.done, { n: rows.length }) };
+  return { ok: count(rows.length, m.merchant.orderFlow.courierDone, locale) };
 }

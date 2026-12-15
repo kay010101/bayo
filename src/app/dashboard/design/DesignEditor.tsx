@@ -8,6 +8,7 @@ import { PageHeader, TONE, Icon } from "../_ui/kit";
 import { saveDesign } from "./actions";
 import { AccentPicker, MediaControls, Panel, SectionsList, StyleControls, ThemePicker } from "./Controls";
 import { Preview, type PreviewHandle } from "./Preview";
+import { firstOf, useHiddenValue } from "./useHiddenValue";
 
 /** Everything the editor changes, in the shape the server action and the preview message take. */
 export type Look = { theme: ThemeKey; accent: string; design: StoreDesign };
@@ -37,7 +38,13 @@ export function DesignEditor({ store, initial }: { store: EditorStore; initial: 
   const t = m.merchant.design;
   const [saved, setSaved] = useState<Look>(initial);
   const [look, setLook] = useState<Look>(initial);
-  const dirty = !same(look, saved);
+  // Cover photo: read from the uploader in the media panel, saved by the same Save as the rest of the look.
+  const mediaRef = useRef<HTMLDivElement>(null);
+  const [savedCover, setSavedCover] = useState(store.cover);
+  /** Bumped on reset: re-mounts the cover uploader with the saved cover. */
+  const [coverKey, setCoverKey] = useState(0);
+  const cover = firstOf(useHiddenValue(mediaRef, "cover", store.cover ?? "", coverKey));
+  const dirty = !same(look, saved) || cover !== savedCover;
   const [saving, startSaving] = useTransition();
   const [toast, setToast] = useState<{ tone: "good" | "bad"; text: string; id: number } | null>(null);
   const [said, setSaid] = useState("");
@@ -62,10 +69,14 @@ export function DesignEditor({ store, initial }: { store: EditorStore; initial: 
   function save() {
     if (!dirty || saving) return;
     const snapshot = look;
+    const coverNow = cover;
     startSaving(async () => {
-      const r = await saveDesign(snapshot).catch(() => ({ error: t.failed }) as const);
+      const r = await saveDesign({ ...snapshot, cover: coverNow }).catch(() => ({ error: t.failed }) as const);
       if (r && "ok" in r && r.ok) {
         setSaved(snapshot);
+        // The preview shows the saved cover from the server: reload it once a new cover is stored.
+        if (coverNow !== savedCover) previewRef.current?.reload();
+        setSavedCover(coverNow);
         setToast({ tone: "good", text: r.ok, id: Date.now() });
       } else {
         setToast({ tone: "bad", text: r?.error ?? t.failed, id: Date.now() });
@@ -75,6 +86,7 @@ export function DesignEditor({ store, initial }: { store: EditorStore; initial: 
 
   function reset() {
     setLook(saved);
+    if (cover !== savedCover) setCoverKey((k) => k + 1);
   }
 
   // Toasts fade away by themselves (errors stay a little longer).
@@ -170,9 +182,11 @@ export function DesignEditor({ store, initial }: { store: EditorStore; initial: 
             <SectionsList sections={look.design.sections} onChange={(s) => setDesign("sections", s)} announce={announce} />
           </Panel>
 
-          <Panel id="design-media" title={t.media.title}>
-            <MediaControls logo={store.logo} cover={store.cover} onCoverSaved={() => previewRef.current?.reload()} />
-          </Panel>
+          <div ref={mediaRef}>
+            <Panel id="design-media" title={t.media.title}>
+              <MediaControls logo={store.logo} cover={savedCover} coverKey={coverKey} />
+            </Panel>
+          </div>
 
           {/* Save bar: sticks to the bottom of the screen (above the phone tab bar) while the controls scroll. */}
           <div className="sticky z-10 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 rounded-[20px] bg-surface/95 backdrop-blur ring-1 ring-line shadow-lift px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2.5">

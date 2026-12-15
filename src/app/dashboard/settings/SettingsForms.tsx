@@ -12,6 +12,7 @@ import type { TransferAccount } from "@/lib/db";
 import { isTheme } from "@/lib/store-design";
 import { saveDelivery, saveLanguages, savePayments, saveStoreInfo, type ActionState } from "../actions";
 import { ThemeSwatch } from "../design/ThemeSwatch";
+import { PriceInput } from "../products/PriceInput";
 import { H2, Icon } from "../_ui/kit";
 
 function Result({ state }: { state: ActionState }) {
@@ -88,7 +89,7 @@ export function StoreInfoForm({ s }: { s: StoreView }) {
         <div className="grid sm:grid-cols-2 gap-5 items-start">
           <label className="field">
             <span>{t.name}</span>
-            <input name="name" className="input" defaultValue={s.name} />
+            <input name="name" className="input" defaultValue={s.name} maxLength={80} />
           </label>
           <label className="field">
             <span>{t.whatsapp}</span>
@@ -230,20 +231,25 @@ export function DeliveryForm({ zones }: { zones: { governorate: string; fee: num
           {zones.map((z, i) => {
             const gov = m.common.governorates[z.governorate] ?? z.governorate;
             return (
-            <div key={z.governorate} className="flex items-center gap-3 py-2 border-b border-line">
+            <div key={z.governorate} className="flex flex-wrap items-center gap-x-3 py-2 border-b border-line">
               {/* The whole name is the tap target for the checkbox. */}
               <label className="flex items-center gap-3 flex-1 min-w-0 min-h-11 cursor-pointer">
                 <input type="checkbox" name={`on:${z.governorate}`} defaultChecked={z.enabled} className="w-5 h-5 shrink-0 accent-bayo" />
                 <span className="leading-snug">{gov}</span>
               </label>
               <label className="sr-only" htmlFor={`fee-${i}`}>{f(t.feeFor, { gov })}</label>
-              <input
+              {/* Same money parser as the server: "5 الف" = 5,000, 0 = free; the reading shows under the row. */}
+              <PriceInput
                 id={`fee-${i}`}
                 name={`fee:${z.governorate}`}
                 defaultValue={z.fee}
-                inputMode="numeric"
+                allowZero
+                quiet
+                max={1_000_000}
                 dir="ltr"
+                aria-invalid={state?.field === `fee:${z.governorate}` || undefined}
                 className="input min-h-11 py-1 w-28 shrink-0 text-center tabular-nums"
+                hintClassName="basis-full text-end text-xs pb-1"
               />
             </div>
             );

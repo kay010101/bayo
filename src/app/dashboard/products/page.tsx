@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { DEFAULT_LOCALE, isLocale } from "@/i18n/config";
-import { f, money, num } from "@/i18n/format";
+import { count, f, money, num } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
@@ -51,8 +51,10 @@ export default async function Products({ searchParams }: { searchParams: Promise
         sub={
           <span className="tabular-nums">
             {products.length
-              ? f(products.length === 1 ? t.count.one : t.count.other, { n: num(products.length, locale) })
-              : t.none}
+              ? count(products.length, m.dashboard.productsExtra.count, locale)
+              : drafts.length
+                ? count(drafts.length, m.dashboard.productsExtra.onlyDrafts, locale)
+                : t.none}
           </span>
         }
         actions={

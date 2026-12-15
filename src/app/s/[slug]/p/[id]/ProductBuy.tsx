@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
 import { f, money, num } from "@/i18n/format";
 import { MAX_QTY, useCart } from "@/lib/cart";
@@ -21,6 +21,10 @@ type Props = {
 
 /** At or below this many left the page shows "only {n} left" (same as the store grid). */
 const LOW_STOCK = 3;
+
+const noop = () => () => {};
+/** false in the server HTML and until React has hydrated this component, then true. */
+const useHydrated = () => useSyncExternalStore(noop, () => true, () => false);
 
 /** The interactive part of the product page: options, quantity, add/buy, and a buy bar pinned to the bottom on phones. */
 export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
@@ -44,6 +48,12 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   const [barVisible, setBarVisible] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // On a slow connection the page shows ~10 s before its script runs; a tap in that time did nothing. Until then the
+  // buttons say so: dimmed after a short beat (CSS [data-wait]), busy for screen readers, and they ignore taps.
+  const hydrated = useHydrated();
+  // "Buy now" navigates to the cart: show it is on its way (a slow network can take seconds).
+  const [going, startGoing] = useTransition();
+  const wait = hydrated ? {} : ({ "data-wait": "", "aria-busy": true, "aria-disabled": true } as const);
 
   // The bottom bar shows while the main buttons are off screen (phones only, via CSS).
   useEffect(() => {
@@ -79,7 +89,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   }
   function buyNow() {
     // All the stock is already in the cart: buying now just means going to it.
-    if (full || commit()) router.push(`/s/${slug}/cart`);
+    if (full || commit()) startGoing(() => router.push(`/s/${slug}/cart`));
   }
 
   const ask = `https://wa.me/${whatsapp}?text=${encodeURIComponent(f(t.askMessage, { store: storeName, product: product.name }))}`;
@@ -153,13 +163,14 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
               {t.qty}
             </span>
             <div role="group" aria-labelledby="qty-label" className="sf-stepper">
-              <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label={t.less}>
+              {/* aria-disabled, not disabled: a disabled button drops keyboard focus to <body> at the limit. */}
+              <button type="button" onClick={() => qty > 1 && setQty(qty - 1)} aria-disabled={!hydrated || qty <= 1} data-wait={hydrated ? undefined : ""} aria-label={t.less}>
                 <MinusIcon className="w-[18px] h-[18px]" />
               </button>
               <output className="w-9 text-center font-semibold tabular-nums" aria-live="polite">
                 {num(qty, locale)}
               </output>
-              <button type="button" onClick={() => setQty(Math.min(room, qty + 1))} disabled={qty >= room} aria-label={t.more}>
+              <button type="button" onClick={() => qty < room && setQty(qty + 1)} aria-disabled={!hydrated || qty >= room} data-wait={hydrated ? undefined : ""} aria-label={t.more}>
                 <PlusIcon className="w-[18px] h-[18px]" />
               </button>
             </div>
@@ -171,10 +182,11 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
           )}
 
           <div ref={actions} className="mt-6 grid gap-3">
-            <button type="button" className="sf-btn w-full text-lg" onClick={buyNow}>
+            <button type="button" className="sf-btn w-full text-lg" onClick={buyNow} aria-busy={going || undefined} {...wait}>
+              {going && <span className="sf-spin" aria-hidden />}
               {t.buyNow}
             </button>
-            <button type="button" className="sf-btn sf-btn-outline w-full" onClick={addToCart} disabled={full} style={full ? { cursor: "not-allowed" } : undefined}>
+            <button type="button" className="sf-btn sf-btn-outline w-full" onClick={addToCart} aria-disabled={full || undefined} style={full ? { cursor: "not-allowed" } : undefined} {...wait}>
               {added ? (
                 <>
                   <CheckIcon className="sf-tick w-5 h-5" />
@@ -218,13 +230,15 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
             type="button"
             className="sf-btn sf-btn-outline !px-0 w-12 shrink-0"
             onClick={addToCart}
-            disabled={full}
+            aria-disabled={full || undefined}
             style={full ? { cursor: "not-allowed" } : undefined}
             aria-label={added ? t.added : t.addToCart}
+            {...wait}
           >
             {added ? <CheckIcon className="sf-tick w-5 h-5" /> : <BagIcon />}
           </button>
-          <button type="button" className="sf-btn shrink-0 !px-6" onClick={buyNow}>
+          <button type="button" className="sf-btn shrink-0 !px-6" onClick={buyNow} aria-busy={going || undefined} {...wait}>
+            {going && <span className="sf-spin" aria-hidden />}
             {t.buyNow}
           </button>
         </div>

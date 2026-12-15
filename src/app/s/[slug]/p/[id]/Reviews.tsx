@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Stars } from "@/components/Stars";
 import type { Locale } from "@/i18n/config";
-import { dateFmt, f, num } from "@/i18n/format";
+import { f, num } from "@/i18n/format";
 import type { Messages } from "@/i18n/messages";
 import { imgUrl } from "@/lib/img";
 import { avgText, countText, type RatingSummary } from "@/lib/reviews";
+import { dayText } from "../../_ui/dates";
 
 export type PublicReview = { id: string; rating: number; body: string; image_id: string | null; author: string; created_at: Date };
 
@@ -39,7 +40,6 @@ export function ReviewList({
   moreHref: string | null;
 }) {
   const t = m.store.reviews;
-  const fmt = dateFmt(locale, { dateStyle: "medium" });
   const avg = avgText(summary.avg, locale);
   const count = countText(t.count, summary.count, locale);
 
@@ -74,7 +74,7 @@ export function ReviewList({
                       </svg>
                       {t.verified}
                     </span>
-                    <time dateTime={new Date(r.created_at).toISOString()}>{fmt.format(new Date(r.created_at))}</time>
+                    <time dateTime={new Date(r.created_at).toISOString()}>{dayText(r.created_at, locale)}</time>
                   </p>
                 </div>
                 <span className="shrink-0 mt-1">

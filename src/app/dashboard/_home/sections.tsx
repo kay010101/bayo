@@ -71,6 +71,8 @@ export type TodayFigure = {
   diff: number;
   /** The difference, formatted (no sign). */
   diffText: string;
+  /** A quiet line under the value (e.g. delivery fees beside product sales). */
+  sub?: string;
 };
 
 function Delta({ diff, diffText, t }: { diff: number; diffText: string; t: { more: string; less: string; same: string } }) {
@@ -116,6 +118,7 @@ export function Today({
           <dt className="text-sm text-muted">{hero.label}</dt>
           {/* Hero figure: proportional digits read tighter at this size than tabular ones. */}
           <dd className="mt-1 text-[2rem] md:text-4xl font-bold leading-tight [overflow-wrap:anywhere]">{hero.value}</dd>
+          {hero.sub && <dd className="mt-0.5 text-sm text-muted tabular-nums">{hero.sub}</dd>}
           <dd className="mt-1 text-sm">
             <Delta diff={hero.diff} diffText={hero.diffText} t={t} />
           </dd>

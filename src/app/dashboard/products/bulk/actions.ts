@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { f, latinDigits, num } from "@/i18n/format";
+import { f, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
-import { INT_MAX, isUuid, sql } from "@/lib/db";
+import { isUuid, sql } from "@/lib/db";
+import { readPrice } from "../price";
 import { BULK_MAX } from "./limits";
 
 // Bulk upload: every photo becomes a hidden draft (is_draft = true, is_visible = false) the merchant finishes
@@ -16,13 +17,6 @@ const MAX_PRICE = 100_000_000;
 
 export type DraftResult = { ok?: true; error?: string; field?: "name" | "price" } | undefined;
 
-/** Same rules as saveProduct: Arabic/Kurdish digits are fine, separators are ignored. */
-const toInt = (v: FormDataEntryValue | null) => {
-  const digits = latinDigits(String(v ?? "")).replace(/[^\d]/g, "");
-  if (!digits || digits.length > 10) return NaN;
-  const n = Number(digits);
-  return Number.isSafeInteger(n) && n <= INT_MAX ? n : NaN;
-};
 /** Trim, drop control characters (Postgres rejects NUL) and cap length, like saveProduct. */
 const text = (v: FormDataEntryValue | null, max: number) =>
   String(v ?? "")
@@ -59,14 +53,17 @@ export async function createDrafts(imageIds: unknown): Promise<DraftResult> {
 /** Inline "publish" from the drafts list: name + price, validated like saveProduct. */
 export async function publishDraft(form: FormData): Promise<DraftResult> {
   const { store } = await requireStore();
-  const { m } = await getI18n();
+  const { m, locale } = await getI18n();
   const e = m.merchant.errors;
   const id = String(form.get("id") ?? "").trim();
   if (!isUuid(id)) return { error: e.productMissing };
   const name = text(form.get("name"), 120);
-  const price = toInt(form.get("price"));
+  // Same money parser as saveProduct: "65 الف" = 65,000; a bare "65" is refused with a hint.
+  const read = readPrice(form.get("price"), m.dashboard.priceInput, locale, { max: MAX_PRICE });
   if (!name) return { error: e.productName, field: "name" };
-  if (!Number.isFinite(price) || price <= 0 || price > MAX_PRICE) return { error: e.productPrice, field: "price" };
+  if (read.empty) return { error: e.productPrice, field: "price" };
+  if (read.error !== undefined) return { error: read.error, field: "price" };
+  const price = read.value;
 
   // The photo was checked when the draft was made; still require one so nothing goes live without it.
   const updated = await sql`

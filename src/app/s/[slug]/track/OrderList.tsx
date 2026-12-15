@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useI18n } from "@/i18n/client";
-import { dateFmt, money } from "@/i18n/format";
+import { money } from "@/i18n/format";
+import { dayText } from "../_ui/dates";
 import type { TrackedOrder } from "./actions";
 
 /** A row per order: ref, date, total, status. Each row opens the order page (timeline, details). */
 export function OrderList({ slug, orders }: { slug: string; orders: (Pick<TrackedOrder, "ref" | "at"> & Partial<TrackedOrder>)[] }) {
   const { m, locale } = useI18n();
-  const day = dateFmt(locale, { dateStyle: "medium" });
 
   return (
     <ul className="grid gap-2.5">
@@ -23,11 +23,14 @@ export function OrderList({ slug, orders }: { slug: string; orders: (Pick<Tracke
                 {o.ref}
               </span>
               <span className="sf-muted block text-sm tabular-nums">
-                <time dateTime={o.at}>{day.format(new Date(o.at))}</time>
+                {/* Each run isolated, so a date, a separator and "15,000 د.ع" keep their own order in RTL and LTR. */}
+                <bdi>
+                  <time dateTime={o.at}>{dayText(o.at, locale)}</time>
+                </bdi>
                 {o.total !== undefined && (
                   <>
                     {m.store.listSep}
-                    <span className="whitespace-nowrap">{money(o.total, locale)}</span>
+                    <bdi className="whitespace-nowrap">{money(o.total, locale)}</bdi>
                   </>
                 )}
               </span>

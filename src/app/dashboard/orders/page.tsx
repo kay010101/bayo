@@ -6,7 +6,8 @@ import { sql } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
-import { assignCourier, blockOrderPhone, markFake, setStatus, unflagOrder } from "./actions";
+import { assignCourier, blockOrderPhone, markFake, unflagOrder } from "./actions";
+import { StatusControls } from "./StatusControls";
 import { TransferReceipt, transferStatus } from "./TransferReceipt";
 import { filterQuery, parseFilter, RANGES, STATUSES } from "./filters";
 import { findOrders } from "./query";
@@ -145,7 +146,11 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
           {q ? tt.noResults : filtered ? t.emptyFiltered : t.empty}
         </EmptyState>
       ) : (
-        <SelectionProvider ids={orders.map((o) => o.id)} newIds={orders.filter((o) => o.status === "new").map((o) => o.id)}>
+        <SelectionProvider
+          ids={orders.map((o) => o.id)}
+          newIds={orders.filter((o) => o.status === "new").map((o) => o.id)}
+          statuses={Object.fromEntries(orders.map((o) => [o.id, o.status]))}
+        >
           <div className="mt-4">
             <SelectionTools />
           </div>
@@ -263,16 +268,13 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                   <div className="mt-5 flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                     {/* Keyed by status: after a change the picker remounts showing the saved status (React resets the
                         old form to its first default after the action, which would show the previous status). */}
-                    <form key={o.status} action={setStatus} className="flex items-center gap-2">
-                      <input type="hidden" name="id" value={o.id} />
-                      <label className="sr-only" htmlFor={`st-${o.id}`}>{t.statusLabel}</label>
-                      <select id={`st-${o.id}`} name="status" defaultValue={o.status} className="input min-h-11 sm:min-h-10 py-1 flex-1 min-w-0 sm:flex-none sm:w-auto">
-                        {STATUSES.map((k) => (
-                          <option key={k} value={k}>{m.common.orderStatus[k]}</option>
-                        ))}
-                      </select>
-                      <SubmitButton className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11">{t.updateStatus}</SubmitButton>
-                    </form>
+                    <StatusControls
+                      key={o.status}
+                      id={o.id}
+                      orderRef={o.ref}
+                      status={o.status}
+                      paidAmount={o.payment_method !== "cod" && o.payment_status === "paid" ? o.total : null}
+                    />
                     <a
                       href={wa}
                       target="_blank"

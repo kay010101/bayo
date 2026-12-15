@@ -14,6 +14,7 @@ import { TelegramForm } from "./TelegramForm";
 import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
 import { SectionNav, type NavGroup } from "./SectionNav";
+import AccountSecurity from "./AccountSecurity";
 import { H2, Icon, PageHeader } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -80,6 +81,7 @@ export default async function Settings() {
       ],
     },
     { label: nav.groups.plan, items: [{ id: "set-plan", label: nav.items.plan }] },
+    { label: m.merchant.accountNav.title, items: [{ id: "set-account", label: m.merchant.accountNav.title }] },
   ];
   /** A quiet label above each group of cards (the same groups as the section nav). */
   const groupTitle = (text: string) => (
@@ -150,6 +152,10 @@ export default async function Settings() {
               </Link>
             </div>
           </section>
+
+          {groupTitle(m.merchant.accountNav.title)}
+          {/* Password and signed-in devices: the card (id "set-account", the nav target) lives in AccountSecurity.tsx. */}
+          <AccountSecurity />
 
           {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
           <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">

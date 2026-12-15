@@ -12,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: m.admin.nav.stores };
 }
 
-const FILTERS = ["", "trial", "paid", "ending", "expired", "suspended"] as const;
+const FILTERS = ["", "trial", "paid", "ending", "expired", "suspended", "noproducts"] as const;
 
 type Row = Store & { phone: string | null; owner: string | null; products: number; orders: number; last_order: Date | null };
 const PER = 50;
@@ -26,6 +26,7 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
   const page = Math.max(1, Number(sp.p) || 1);
   const phone = normalizeIraqiPhone(q);
 
+  // "noproducts" is the same rule as the home page's "no products" group (attentionStores in _home/queries.ts): keep them in step.
   const where = sql`
     where true
     ${filter === "trial" ? sql`and s.status = 'active' and s.plan = 'trial' and s.trial_ends_at > now()` : sql``}
@@ -33,6 +34,7 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
     ${filter === "ending" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at between now() and now() + interval '3 days') or (s.plan <> 'trial' and s.plan_ends_at between now() and now() + interval '3 days'))` : sql``}
     ${filter === "expired" ? sql`and s.status = 'active' and ((s.plan = 'trial' and s.trial_ends_at <= now()) or (s.plan <> 'trial' and s.plan_ends_at <= now()))` : sql``}
     ${filter === "suspended" ? sql`and s.status = 'suspended'` : sql``}
+    ${filter === "noproducts" ? sql`and s.status = 'active' and s.created_at < now() - interval '3 days' and not exists (select 1 from products p where p.store_id = s.id and not p.is_draft)` : sql``}
     ${q ? sql`and (s.name ilike ${"%" + q + "%"} or s.slug ilike ${"%" + q + "%"} or u.phone = ${phone ?? q})` : sql``}`;
 
   const [rows, [{ total }]] = await Promise.all([
@@ -97,7 +99,7 @@ export default async function Stores({ searchParams }: { searchParams: Promise<{
                   <dl className="mt-3 pt-3 border-t border-line grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                     <div className="col-span-2">
                       <dt className="text-xs text-muted">{t.cols.owner}</dt>
-                      <dd>{s.owner ?? "—"} {s.phone && <span className="text-muted tabular-nums" dir="ltr">· {displayPhone(s.phone)}</span>}</dd>
+                      <dd>{s.owner ?? "—"}{s.phone && <span className="text-muted"> · <bdi dir="ltr" className="tabular-nums">{displayPhone(s.phone)}</bdi></span>}</dd>
                     </div>
                     <div>
                       <dt className="text-xs text-muted">{t.cols.products}</dt>

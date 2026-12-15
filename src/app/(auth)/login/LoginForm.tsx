@@ -5,7 +5,7 @@ import { useActionState } from "react";
 import { login, type FormState } from "../actions";
 import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
-import { FieldMsg, PasswordField, invalidCls, labelCls } from "../fields";
+import { FieldMsg, PasswordField, invalidCls, labelCls, phoneBlur, phoneInput } from "../fields";
 import { errProps, useFormFeedback } from "../useFormFeedback";
 
 export function LoginForm() {
@@ -36,6 +36,8 @@ export function LoginForm() {
             required
             defaultValue={state?.values?.phone}
             placeholder="0770 123 4567"
+            onInput={phoneInput}
+            onBlur={phoneBlur}
             {...errProps(err("phone"), "phone-err")}
           />
           <FieldMsg id="phone-err" message={err("phone") ? state?.error : undefined} />
@@ -50,6 +52,13 @@ export function LoginForm() {
             describedBy={err("password") ? "pw-err" : undefined}
           />
           <FieldMsg id="pw-err" message={err("password") ? state?.error : undefined} />
+          {/* No SMS or email at Bayo: this page explains how a store owner or a staff member gets back in. */}
+          <Link
+            href="/login/forgot"
+            className="justify-self-end inline-flex items-center min-h-11 -my-2 text-sm text-bayo font-medium underline-offset-4 hover:underline"
+          >
+            {t.forgot}
+          </Link>
         </div>
         <FieldMsg id="form-err" message={formErr} />
         <SubmitButton className="btn btn-primary w-full mt-1 active:scale-[0.98] motion-reduce:active:scale-100" pending={t.pending}>{t.submit}</SubmitButton>

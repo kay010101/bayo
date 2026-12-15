@@ -187,7 +187,7 @@ const en: typeof ar = {
     basic: {
       name: "Basic",
       for: "For pages just starting out",
-      features: ["Unlimited products and orders", "Cash on delivery, bank transfer and Wayl online payment", "Coupons, Telegram alerts, Meta and TikTok pixels, delivery labels", "3 themes, 4 languages and store stats", "{aiBasic} AI product descriptions a month"],
+      features: ["Unlimited products and orders", "Cash on delivery, bank transfer and Wayl online payment", "Coupons, Telegram alerts, Meta and TikTok pixels, delivery labels", "6 themes, 4 languages and store stats", "{aiBasic} AI product descriptions a month"],
     },
     pro: {
       badge: "Just your brand",
@@ -201,6 +201,9 @@ const en: typeof ar = {
       ],
     },
     setup: "Want someone to set up the whole store for you? We add your first 30 products and hand it over within 24 hours for a one-time {price}.",
+    setupCta: "Ask for setup on WhatsApp",
+    setupMessage: "Hi Bayo, I'd like the full store setup (first 30 products) for {price}.",
+    setupLater: "A contact number for setup will be added here soon; until then you can sign up and start yourself.",
   },
   faq: {
     title: "Common questions",

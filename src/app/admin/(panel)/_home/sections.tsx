@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
-import { dateFmt, f, money, num } from "@/i18n/format";
+import { count, dateFmt, f, money, num, type CountForms } from "@/i18n/format";
 import type { Messages } from "@/i18n/messages";
 import { storeAccess } from "@/lib/platform";
 import { badgeCls, iconProps, rowLink, TONES, type Tone } from "../../tones";
@@ -142,13 +142,14 @@ type Item = {
   kind?: AttnKind;
 };
 
-const Q = (count: number, forms: { one: string; other: string }, locale: Locale) => f(count === 1 ? forms.one : forms.other, { n: num(count, locale) });
+/** "3 متاجر …" / "متجرين …": the counted sentence in the right Arabic form (see count()). */
+const Q = (n: number, forms: CountForms, locale: Locale) => count(n, forms, locale);
 
 export function Attention({ counts, stores, ctx }: { counts: AttnCounts; stores: AttnStore[]; ctx: Ctx }) {
   const { m, locale, now } = ctx;
   const t = m.admin.home.attention;
   const of = (kind: AttnKind) => stores.filter((s) => s.kind === kind);
-  const group = (kind: AttnKind, tone: Tone, icon: string, forms: { one: string; other: string }, href?: string): Item | null => {
+  const group = (kind: AttnKind, tone: Tone, icon: string, forms: CountForms, href?: string): Item | null => {
     const list = of(kind);
     if (!list.length) return null;
     const total = list[0].total;
@@ -163,7 +164,7 @@ export function Attention({ counts, stores, ctx }: { counts: AttnCounts; stores:
     },
     counts.failed_logins > 0 && {
       key: "logins", tone: "bad" as Tone, icon: ICON.shield, total: counts.failed_logins,
-      title: Q(counts.failed_logins, t.failedLogins, locale), href: "/admin/activity", cta: t.seeLog,
+      title: Q(counts.failed_logins, t.failedLogins, locale), href: "/admin/activity?a=failed", cta: t.seeLog,
     },
     counts.failed_pay > 0 && {
       key: "failedPay", tone: "bad" as Tone, icon: ICON.card, total: counts.failed_pay,
@@ -172,8 +173,7 @@ export function Attention({ counts, stores, ctx }: { counts: AttnCounts; stores:
     group("ending", "warn", ICON.hourglass, t.ending, "/admin/stores?f=ending"),
     group("ended", "warn", ICON.clock, t.ended, "/admin/stores?f=expired"),
     group("suspended", "bad", ICON.pause, t.suspended, "/admin/stores?f=suspended"),
-    // No stores filter for "no products" yet: each store links to its own page instead.
-    group("empty", "info", ICON.box, t.empty),
+    group("empty", "info", ICON.box, t.empty, "/admin/stores?f=noproducts"),
   ].filter(Boolean) as Item[];
 
   return (
@@ -207,7 +207,7 @@ export function Attention({ counts, stores, ctx }: { counts: AttnCounts; stores:
                   )}
                 </div>
                 {it.meta && <p className="-mt-1 text-sm text-muted">{it.meta}</p>}
-                {it.stores && <StoreRows stores={it.stores} total={it.total} kind={it.kind!} ctx={ctx} />}
+                {it.stores && <StoreRows stores={it.stores} total={it.total} kind={it.kind!} href={it.href} ctx={ctx} />}
               </div>
             </li>
           ))}
@@ -217,7 +217,7 @@ export function Attention({ counts, stores, ctx }: { counts: AttnCounts; stores:
   );
 }
 
-function StoreRows({ stores, total, kind, ctx }: { stores: AttnStore[]; total: number; kind: AttnKind; ctx: Ctx }) {
+function StoreRows({ stores, total, kind, href: allHref, ctx }: { stores: AttnStore[]; total: number; kind: AttnKind; href?: string; ctx: Ctx }) {
   const { m, locale, now } = ctx;
   const t = m.admin.home.attention;
   const agoT = m.admin.home.feed.ago;
@@ -268,7 +268,14 @@ function StoreRows({ stores, total, kind, ctx }: { stores: AttnStore[]; total: n
         );
       })}
       {total > stores.length && (
-        <li className="pt-1 text-xs text-muted tabular-nums">{f(t.more, { n: num(total - stores.length, locale) })}</li>
+        <li className="text-xs tabular-nums">
+          {/* "+N more" opens the stores list filtered to this same group. */}
+          {allHref ? (
+            <Link href={allHref} className={`inline-flex items-center min-h-11 text-bayo font-medium ${rowLink}`}>{f(t.more, { n: num(total - stores.length, locale) })}</Link>
+          ) : (
+            <span className="inline-block pt-1 text-muted">{f(t.more, { n: num(total - stores.length, locale) })}</span>
+          )}
+        </li>
       )}
     </ul>
   );
@@ -377,12 +384,14 @@ export function Feed({ rows, ctx }: { rows: FeedRow[]; ctx: Ctx }) {
       default: {
         const failed = r.a === "login_failed" || r.a === "merchant_login_failed";
         const action = m.admin.audit[r.a] ?? r.a;
+        const x = m.admin.fixes;
         return {
           icon: failed ? ICON.shield : ICON.log,
           tone: failed ? "bad" : undefined,
-          title: failed ? action : `${r.b || m.admin.activity.unknown} ${action}`,
+          // A burst of failed sign-ins is one row: "7 محاولات دخول فاشلة".
+          title: failed ? count(r.n || 1, r.a === "login_failed" ? x.feedFailed : x.feedFailedMerchant, locale) : `${r.b || m.admin.activity.unknown} ${action}`,
           detail: failed ? <bdi dir="ltr">{r.target}</bdi> : r.store || (r.store_id ? "" : r.a === "delete_store" ? m.admin.activity.deletedStore : ""),
-          href: r.store_id ? `/admin/stores/${r.store_id}` : "/admin/activity",
+          href: r.store_id ? `/admin/stores/${r.store_id}` : failed ? "/admin/activity?a=failed" : "/admin/activity",
         };
       }
     }
