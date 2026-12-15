@@ -1,3 +1,4 @@
+import type { ThemeKey } from "./store-design";
 import postgres from "postgres";
 
 declare global {
@@ -22,7 +23,9 @@ export type Store = {
   tagline: string;
   logo_image_id: string | null;
   cover_image_id: string | null;
-  theme: "soft" | "boutique" | "night";
+  theme: ThemeKey;
+  /** Raw jsonb; always read through parseDesign() from @/lib/store-design. */
+  design: unknown;
   accent: string;
   whatsapp: string;
   instagram: string;

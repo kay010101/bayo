@@ -1,3 +1,4 @@
+import { readableOn } from "@/lib/store-design";
 /**
  * Share cards (Open Graph images), 1200×630: drawn as one SVG (shapes + text as glyph paths from text.ts),
  * rasterised by sharp, with photos composited on top. Pure: no database, no request objects.
@@ -44,15 +45,6 @@ const LIMIT = { limitInputPixels: 50_000_000, failOn: "none" as const };
 
 const hexOk = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v : C.bayo);
 
-/** Black or white, whichever reads on the colour (same rule as the storefront's --accent-fg). */
-function readableOn(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111111" : "#ffffff";
-}
 
 /** `a` laid over `b` at the given opacity, as an opaque hex colour. */
 function mix(a: string, b: string, t: number) {

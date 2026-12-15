@@ -376,6 +376,10 @@ textarea.input {
 /* ---------- Storefront themes (driven by data-theme + --accent) ---------- */
 .sf {
   --accent: #111;
+  /* Design options (data-radius / data-buttons, storefront.css) override these per store. */
+  --sf-btn-radius: calc(var(--sf-radius) + 6px);
+  --sf-pill: 999px;
+  --sf-kufi: "Noto Kufi Arabic Variable", var(--font-display);
   background: var(--sf-bg);
   color: var(--sf-fg);
   min-height: 100dvh;
@@ -407,6 +411,36 @@ textarea.input {
   --sf-radius: 22px;
   --sf-display: var(--font-display);
 }
+/* Souq: sand and date-brown, Kufi signboard headings (food, sweets, perfume, gifts). */
+.sf[data-theme="souq"] {
+  --sf-bg: #f6efe3;
+  --sf-fg: #3a2414;
+  --sf-muted: #765a43;
+  --sf-card: #ecdfca;
+  --sf-line: #e0cfb4;
+  --sf-radius: 12px;
+  --sf-display: var(--sf-kufi);
+}
+/* Noir: warm black and cream, Naskh, square corners, hairlines. Always dark. */
+.sf[data-theme="noir"] {
+  --sf-bg: #14110d;
+  --sf-fg: #f2eadb;
+  --sf-muted: #a99d88;
+  --sf-card: #1f1a14;
+  --sf-line: #342c22;
+  --sf-radius: 0px;
+  --sf-display: var(--font-naskh);
+}
+/* Pulse: cool light grey, white cards, heavy Kufi headings (sport, sneakers, gadgets). */
+.sf[data-theme="pulse"] {
+  --sf-bg: #f4f6f8;
+  --sf-fg: #0c0f14;
+  --sf-muted: #57606c;
+  --sf-card: #ffffff;
+  --sf-line: #dde2e8;
+  --sf-radius: 18px;
+  --sf-display: var(--sf-kufi);
+}
 .sf .sf-display {
   font-family: var(--sf-display);
 }
@@ -427,7 +461,7 @@ textarea.input {
   gap: 0.5rem;
   min-height: 50px;
   padding: 0 1.4rem;
-  border-radius: calc(var(--sf-radius) + 6px);
+  border-radius: var(--sf-btn-radius);
   background: var(--accent);
   color: var(--accent-fg, #fff);
   font-weight: 600;

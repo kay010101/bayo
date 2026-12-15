@@ -74,7 +74,7 @@ export function Gallery({ name, images }: Props) {
           // Focusable so keyboard users can use the arrow keys.
           tabIndex={many ? 0 : undefined}
           onKeyDown={many ? onKey : undefined}
-          className="sf-gallery sf-card sf-ph aspect-[4/5] flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain max-md:!rounded-none"
+          className="sf-gallery sf-mainshot sf-card sf-ph flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain max-md:!rounded-none"
         >
           {images.map((img, i) => (
             <li

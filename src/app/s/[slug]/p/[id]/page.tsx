@@ -133,7 +133,7 @@ export default async function ProductPage({ params, searchParams }: P & { search
         {product.images.length > 0 ? (
           <Gallery name={product.name} images={product.images.map((id) => ({ id, dims: dims(id) }))} />
         ) : (
-          <div className="sf-card relative aspect-[4/5] md:sticky md:top-20">
+          <div className="sf-mainshot sf-card relative md:sticky md:top-20">
             <PhotoPlaceholder />
           </div>
         )}

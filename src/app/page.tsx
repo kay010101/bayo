@@ -1,3 +1,5 @@
+// Kufi for the souq and pulse theme mockups (downloaded only when one of them is shown).
+import "@fontsource-variable/noto-kufi-arabic/wght.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -14,6 +16,7 @@ import { getI18n } from "@/i18n/server";
 import { f, money, num } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
 import type { Messages } from "@/i18n/messages";
+import { THEMES, THEME_KEYS, readableOn, type ThemeKey } from "@/lib/store-design";
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -38,36 +41,74 @@ const STRIKE_FIT: Record<Exclude<Locale, "ar">, { em: number; max: string }> = {
   en: { em: 5.6, max: "7.5rem" },
 };
 
-const themes = ["soft", "boutique", "night"] as const;
+const KUFI = '"Noto Kufi Arabic Variable", var(--font-display)';
 
-function PhoneStore({ theme, l, locale }: { theme: (typeof themes)[number]; l: L; locale: Locale }) {
-  const t = {
-    soft: { bg: "#fff", fg: "#17141f", muted: "#6f6a7a", r: 12, accent: "#4F2BF5", accentFg: "#fff", font: "var(--font-display)", items: [0, 2, 7, 11] },
-    boutique: { bg: "#fbf6f4", fg: "#2a1a1f", muted: "#7d6a6f", r: 2, accent: "#8C2F45", accentFg: "#fff", font: "var(--font-naskh)", items: [1, 8, 3, 6] },
-    night: { bg: "#121016", fg: "#f3f1f7", muted: "#a49eb3", r: 18, accent: "var(--color-bayo-solid)", accentFg: "#fff", font: "var(--font-display)", items: [9, 5, 2, 11] },
-  }[theme];
+/**
+ * Phone mockups of the storefront themes. Colours, corners and dark/light come from THEMES (store-design.ts,
+ * the same swatches the storefront CSS uses); the rest is each theme's character in miniature.
+ */
+const MOCK: Record<ThemeKey, { muted: string; accent: string; font: string; weight: number; btnR: number; items: number[]; center?: boolean; tile?: boolean; hair?: boolean }> = {
+  soft: { muted: "#6f6a7a", accent: "#4F2BF5", font: "var(--font-display)", weight: 700, btnR: 20, items: [0, 2, 7, 11] },
+  boutique: { muted: "#7d6a6f", accent: "#8C2F45", font: "var(--font-naskh)", weight: 700, btnR: 12, items: [1, 8, 3, 6], center: true },
+  night: { muted: "#a49eb3", accent: "#6d50ff", font: "var(--font-display)", weight: 800, btnR: 28, items: [9, 5, 2, 11] },
+  souq: { muted: "#765a43", accent: "#1f5f7a", font: KUFI, weight: 700, btnR: 12, items: [4, 1, 8, 6] },
+  noir: { muted: "#a99d88", accent: "#e0c68c", font: "var(--font-naskh)", weight: 500, btnR: 0, items: [9, 3, 1, 5], center: true, hair: true },
+  pulse: { muted: "#57606c", accent: "#e0242f", font: KUFI, weight: 900, btnR: 999, items: [2, 11, 7, 9], tile: true },
+};
+
+/** Show the mockup of the checked theme (the radios sit in .theme-studio). Literal strings so Tailwind sees them. */
+const SHOW: Record<ThemeKey, string> = {
+  soft: "[.theme-studio:has([value=soft]:checked)_&]:block",
+  boutique: "[.theme-studio:has([value=boutique]:checked)_&]:block",
+  night: "[.theme-studio:has([value=night]:checked)_&]:block",
+  souq: "[.theme-studio:has([value=souq]:checked)_&]:block",
+  noir: "[.theme-studio:has([value=noir]:checked)_&]:block",
+  pulse: "[.theme-studio:has([value=pulse]:checked)_&]:block",
+};
+
+function PhoneStore({ theme, l, locale }: { theme: ThemeKey; l: L; locale: Locale }) {
+  const sw = THEMES.find((x) => x.key === theme)!;
+  const t = MOCK[theme];
+  const line = `color-mix(in srgb, ${sw.fg} 14%, transparent)`;
   return (
     <div
       className="rounded-[42px] bg-on-tag p-2.5 shadow-float dark:ring-1 dark:ring-line"
       aria-hidden
     >
-      <div className="rounded-[34px] overflow-hidden flex flex-col" style={{ background: t.bg, color: t.fg }}>
+      <div className="rounded-[34px] overflow-hidden flex flex-col" style={{ background: sw.bg, color: sw.fg }}>
         <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-3">
-          <span className="w-7 h-7 shrink-0 rounded-full" style={{ background: t.accent }} />
-          <span className="min-w-0 truncate text-lg font-bold" style={{ fontFamily: t.font }}>{l.themes[theme].store}</span>
+          <span className="w-7 h-7 shrink-0" style={{ background: t.accent, borderRadius: t.btnR === 0 ? 0 : 999 }} />
+          <span className="min-w-0 truncate text-lg" style={{ fontFamily: t.font, fontWeight: t.weight }}>{l.themes[theme].store}</span>
           <span className="shrink-0 text-xs" style={{ color: t.muted }}>{l.themes.cart}</span>
         </div>
         <div className="grid grid-cols-2 gap-2.5 px-3">
           {t.items.map((i) => (
-            <div key={i} className="min-w-0">
-              <img loading="lazy" src={wall[i].src} alt="" className="w-full aspect-[4/5] object-cover" style={{ borderRadius: t.r }} />
-              <div className="mt-1.5 truncate text-[0.72rem] leading-tight">{l.products[wall[i].id]}</div>
-              <div className="lp-num mt-0.5 text-[0.72rem] font-bold">{money(wall[i].price, locale)}</div>
+            <div
+              key={i}
+              className={`min-w-0 ${t.center ? "text-center" : ""}`}
+              style={t.tile ? { background: sw.card, borderRadius: sw.r + 4, padding: 5, boxShadow: `0 0 0 1px ${line}` } : undefined}
+            >
+              <img
+                loading="lazy"
+                src={wall[i].src}
+                alt=""
+                className="w-full aspect-[4/5] object-cover"
+                style={{ borderRadius: sw.r, boxShadow: t.hair ? `0 0 0 1px ${line}` : undefined }}
+              />
+              <div className="mt-1.5 truncate text-[0.72rem] leading-tight" style={t.hair ? { fontFamily: t.font } : undefined}>
+                {l.products[wall[i].id]}
+              </div>
+              <div className={`lp-num mt-0.5 text-[0.72rem] font-bold ${t.tile ? "inline-block px-1.5 rounded-[4px]" : ""}`} style={t.tile ? { background: sw.fg, color: sw.bg } : undefined}>
+                {money(wall[i].price, locale)}
+              </div>
             </div>
           ))}
         </div>
         <div className="p-3 pt-4">
-          <div className="h-11 grid place-items-center text-sm font-semibold" style={{ background: t.accent, color: t.accentFg, borderRadius: t.r + 10, fontFamily: t.font }}>
+          <div
+            className="h-11 grid place-items-center text-sm font-semibold"
+            style={{ background: t.accent, color: readableOn(t.accent), borderRadius: t.btnR, fontFamily: t.font, boxShadow: sw.dark ? `0 0 0 1px ${line}` : undefined }}
+          >
             {l.themes.order}
           </div>
         </div>
@@ -390,13 +431,13 @@ export default async function Home() {
                 {l.themes.titleA} <span className="text-bayo">{l.themes.titleB}</span>
               </h2>
               <p className={lead}>{l.themes.lead}</p>
-              <fieldset className="mt-6 grid grid-cols-3 gap-2 md:grid-cols-1">
+              <fieldset className="mt-6 grid grid-cols-3 gap-2 md:grid-cols-2">
                 <legend className="sr-only">{l.nav.themes}</legend>
-                {themes.map((k) => (
+                {THEME_KEYS.map((k) => (
                   <label key={k} className="theme-choice">
                     <input type="radio" name="theme-preview" value={k} defaultChecked={k === "soft"} className="sr-only" />
                     <span>
-                      <span className="block text-base md:text-xl font-semibold">{l.themes[k].name}</span>
+                      <span className="block text-base md:text-lg font-semibold">{l.themes[k].name}</span>
                       <span className="hidden md:block text-muted">{l.themes[k].desc}</span>
                     </span>
                     <span className="theme-dot" aria-hidden />
@@ -405,8 +446,8 @@ export default async function Home() {
               </fieldset>
             </div>
             <div className="grid place-items-center">
-              {themes.map((k) => (
-                <figure key={k} data-preview={k} className="w-full max-w-[300px]">
+              {THEME_KEYS.map((k) => (
+                <figure key={k} data-preview={k} className={`w-full max-w-[300px] ${SHOW[k]}`}>
                   <PhoneStore theme={k} l={l} locale={locale} />
                   <figcaption className="mt-5 text-center text-muted md:hidden">{l.themes[k].desc}</figcaption>
                 </figure>

@@ -183,19 +183,6 @@ export async function saveStoreInfo(_: ActionState, form: FormData): Promise<Act
   return { ok: m.merchant.saved.storeInfo };
 }
 
-export async function saveAppearance(_: ActionState, form: FormData): Promise<ActionState> {
-  const { store } = await requireOwner();
-  const { m } = await getI18n();
-  const theme = String(form.get("theme") ?? "");
-  const accent = String(form.get("accent") ?? "");
-  if (!["soft", "boutique", "night"].includes(theme)) return { error: m.merchant.errors.theme };
-  if (!/^#[0-9a-f]{6}$/i.test(accent)) return { error: m.merchant.errors.accent };
-  await sql`update stores set theme = ${theme}, accent = ${accent} where id = ${store.id}`;
-  revalidatePath(`/s/${store.slug}`, "layout");
-  revalidatePath("/dashboard/settings");
-  return { ok: m.merchant.saved.appearance };
-}
-
 export async function saveDelivery(_: ActionState, form: FormData): Promise<ActionState> {
   const { store } = await requireOwner();
   const { m } = await getI18n();

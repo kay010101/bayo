@@ -9,7 +9,7 @@ import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
 import { logout } from "../../(auth)/actions";
-import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
+import { AppearanceCard, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoForm } from "./SettingsForms";
 import { TelegramForm } from "./TelegramForm";
 import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
@@ -97,7 +97,7 @@ export default async function Settings() {
         <div className="grid gap-5 min-w-0 lg:order-1">
           {groupTitle(nav.groups.store)}
           <StoreInfoForm s={s} />
-          <AppearanceForm s={s} />
+          <AppearanceCard s={s} />
           <LanguagesForm s={s} />
 
           {groupTitle(nav.groups.selling)}

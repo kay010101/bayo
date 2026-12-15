@@ -323,3 +323,6 @@ create table if not exists ai_usage (
   primary key (store_id, month)
 );
 create index if not exists reviews_store_idx on reviews(store_id, status);
+
+-- Wave 7: store design options + home-page section order (shape: src/lib/store-design.ts, parsed with parseDesign)
+alter table stores add column if not exists design jsonb not null default '{}';

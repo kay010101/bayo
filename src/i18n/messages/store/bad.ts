@@ -284,6 +284,22 @@ const bad: typeof ar = {
   polish: {
     trustWa: "پشتی داخوازیێ، ل واتسئاپێ بۆ فرۆشگەهێ دهنێری و دگەل تە پشتڕاست دکەت",
   },
+  /** Wave 7: home-page sections (store intro links, reviews strip, trust row). */
+  sections: {
+    social: "هەژمارێن فرۆشگەهێ",
+    instagram: "ئینستاگرام",
+    whatsapp: "واتسئاپ",
+    reviewsTitle: "کڕیار چ دبێژن",
+    reviewOf: "ل سەر {product}",
+    trustTitle: "بەری داخواز بکەی",
+    transfer: "ڤەگوهاستنا پارەی",
+    deliveryAll: "گەهاندن بۆ هەمی پارێزگەهان",
+    deliverySome: "گەهاندن بۆ {count}",
+    deliveryOne: "گەهاندن د ناڤ {gov} دا",
+    govCount: { one: "ئێک پارێزگەه", two: "دوو پارێزگەه", few: "{n} پارێزگەه", other: "{n} پارێزگەه" },
+    deliveryHint: "پارێزگەها خۆ هەلدبژێری و بهایێ گەهاندنێ دبینی بەری پشتڕاست بکەی",
+    waLabel: "پشتڕاستکرن ل واتسئاپێ",
+  },
   courier: {
     title: "داخوازیێن گەهاندەری",
     hello: "سلاڤ {name}",
