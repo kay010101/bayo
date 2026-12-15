@@ -3,3 +3,7 @@ node_modules
 .env*
 next-env.d.ts
 *.tsbuildinfo
+
+# QA output
+qa/.shots/
+qa/*_state.json
