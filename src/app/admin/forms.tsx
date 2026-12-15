@@ -9,13 +9,16 @@ import {
 import type { PlatformSettings } from "@/lib/platform";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
-import { FieldMsg, invalidCls } from "../(auth)/fields";
+import { FieldMsg, PasswordField, invalidCls, labelCls } from "../(auth)/fields";
+import { iconProps, okText } from "./tones";
 import { errProps, useFormFeedback } from "../(auth)/useFormFeedback";
 
 /** Filled red button for the last step of a destructive action. Both pairs pass 4.5:1 (5.6:1 light, 7.7:1 dark). */
-const dangerBtn = "btn btn-sm bg-bad text-white dark:text-paper hover:opacity-90";
-/** Success text: the ok token is 4.3:1 on white, so light mode uses the darker green from the badges (6.2:1). */
-const okText = "text-[#14653f] dark:text-ok";
+const dangerBtn = "btn btn-sm bg-bad text-white dark:text-paper hover:opacity-90 active:scale-[0.98] motion-reduce:active:scale-100";
+/** Secondary actions inside a panel: quiet, so each section keeps one clear primary at most. */
+const quietBtn = "btn btn-sm btn-quiet min-h-11 justify-self-start active:scale-[0.98] motion-reduce:active:scale-100";
+/** Things that appear after an action (results, the confirm question): fade in and rise 8px, unless motion is reduced. */
+const appear = "transition-[opacity,translate] duration-(--dur-base) ease-(--ease-soft) starting:opacity-0 starting:translate-y-2 motion-reduce:transition-none";
 
 /**
  * One admin form's state: the action, focus/announcement handling, and `fp(name)` to give an input its id
@@ -42,19 +45,28 @@ function Result({ state, id }: { state: AdminState; id: string }) {
   if (state.error) return <FieldMsg id={id} message={state.error} />;
   const secret = state.secret;
   return (
-    <div id={id} className={`text-sm ${okText} grid gap-1.5`}>
-      <p>{state.ok}</p>
+    <div id={id} className={`text-sm font-medium ${okText} grid gap-2 ${appear}`}>
+      <p className="flex items-start gap-1.5">
+        <svg {...iconProps} className="w-4 h-4 mt-[0.2rem] shrink-0">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M8 12.5l2.7 2.7L16 9.8" />
+        </svg>
+        <span>{state.ok}</span>
+      </p>
       {secret && (
         <div className="flex flex-wrap items-center gap-2">
-          <code dir="ltr" className="select-all rounded-lg bg-ink text-paper px-3 py-1.5 text-base tracking-wider">
+          <code dir="ltr" className="select-all rounded-[12px] bg-chip text-ink ring-1 ring-line px-4 min-h-11 inline-flex items-center text-base font-semibold tracking-wider">
             {secret}
           </code>
           <button
             type="button"
             data-focus-after
-            className="btn btn-sm btn-quiet min-h-11"
+            className="btn btn-sm btn-quiet min-h-11 active:scale-[0.98] motion-reduce:active:scale-100"
             onClick={() => navigator.clipboard?.writeText(secret).then(() => setCopied(secret), () => {})}
           >
+            <svg {...iconProps} className="w-4 h-4">
+              {copied === secret ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M9 9h10v11H9zM5 15V4h10" />}
+            </svg>
             {copied === secret ? m.admin.forms.copied : m.admin.forms.copy}
           </button>
           <span role="status" className="sr-only">{copied === secret ? m.admin.forms.copied : ""}</span>
@@ -68,17 +80,18 @@ export function LoginForm() {
   const { state, action, formRef, live, msgId, fp } = useAdminForm(adminLogin);
   const { m } = useI18n();
   const t = m.admin.login;
+  const pw = fp("password");
   return (
-    <form ref={formRef} action={action} className="grid gap-4" noValidate>
+    <form ref={formRef} action={action} className="grid gap-5" noValidate>
       {live}
       <label className="field">
         <span>{t.email}</span>
         <input {...fp("email")} type="email" autoComplete="username" dir="ltr" className={`input ${invalidCls}`} required defaultValue={state?.email} key={state?.email} />
       </label>
-      <label className="field">
-        <span>{t.password}</span>
-        <input {...fp("password")} type="password" autoComplete="current-password" className={`input ${invalidCls}`} required />
-      </label>
+      <div className="field">
+        <label htmlFor={pw.id} className={labelCls}>{t.password}</label>
+        <PasswordField id={pw.id} name="password" autoComplete="current-password" invalid={!!pw["aria-invalid"]} describedBy={pw["aria-describedby"]} minLength={1} />
+      </div>
       <Result state={state} id={msgId} />
       <SubmitButton pending={t.pending}>{t.submit}</SubmitButton>
     </form>
@@ -101,10 +114,10 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
     if (amountRef.current) amountRef.current.value = String(price * months);
   };
   return (
-    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-3">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-4">
       {live}
       <input type="hidden" name="storeId" value={storeId} />
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-2 gap-4">
         <label className="field">
           <span>{t.plan}</span>
           <select {...fp("plan")} ref={planRef} onChange={suggest} className={`input ${invalidCls}`} defaultValue={startPlan}>
@@ -114,11 +127,11 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
         </label>
         <label className="field">
           <span>{t.months}</span>
-          <input {...fp("months")} ref={monthsRef} onChange={suggest} type="number" min={1} max={24} defaultValue={1} className={`input ${invalidCls}`} inputMode="numeric" />
+          <input {...fp("months")} ref={monthsRef} onChange={suggest} type="number" min={1} max={24} defaultValue={1} className={`input tabular-nums ${invalidCls}`} inputMode="numeric" />
         </label>
         <label className="field">
           <span>{f(t.amount, { currency: m.common.currency })}</span>
-          <input {...fp("amount")} ref={amountRef} inputMode="numeric" dir="ltr" className={`input ${invalidCls}`} defaultValue={prices[startPlan]} required />
+          <input {...fp("amount")} ref={amountRef} inputMode="numeric" dir="ltr" className={`input tabular-nums font-semibold ${invalidCls}`} defaultValue={prices[startPlan]} required />
         </label>
         <label className="field">
           <span>{t.method}</span>
@@ -134,7 +147,7 @@ export function PaymentForm({ storeId, plan, prices }: { storeId: string; plan: 
         <input {...fp("note")} className="input" placeholder={t.notePlaceholder} />
       </label>
       <Result state={state} id={msgId} />
-      <SubmitButton className="btn btn-primary" pending={t.pending}>{t.submit}</SubmitButton>
+      <SubmitButton className="btn btn-primary mt-1 active:scale-[0.98] motion-reduce:active:scale-100" pending={t.pending}>{t.submit}</SubmitButton>
     </form>
   );
 }
@@ -150,10 +163,10 @@ export function SlugForm({ storeId, slug }: { storeId: string; slug: string }) {
       <input type="hidden" name="storeId" value={storeId} />
       <div className="field">
         {/* A separate label, so the button's word is not part of the input's name. */}
-        <label htmlFor={props.id} className="font-medium text-[0.95rem]">{t.label}</label>
+        <label htmlFor={props.id} className={labelCls}>{t.label}</label>
         <div className="flex gap-2" dir="ltr">
           <input {...props} defaultValue={slug} className={`input ${invalidCls}`} required autoCapitalize="none" autoComplete="off" spellCheck={false} />
-          <SubmitButton className="btn btn-ghost shrink-0" pending="…">{t.submit}</SubmitButton>
+          <SubmitButton className="btn btn-quiet shrink-0 active:scale-[0.98] motion-reduce:active:scale-100" pending="…">{t.submit}</SubmitButton>
         </div>
       </div>
       <Result state={state} id={msgId} />
@@ -174,7 +187,7 @@ export function NoteForm({ storeId, note }: { storeId: string; note: string }) {
         <textarea {...fp("note")} defaultValue={note} rows={3} className="input py-3 h-auto" placeholder={t.placeholder} />
       </label>
       <Result state={state} id={msgId} />
-      <SubmitButton className="btn btn-sm btn-ghost min-h-11 justify-self-start" pending={m.admin.forms.saving}>{t.submit}</SubmitButton>
+      <SubmitButton className={quietBtn} pending={m.admin.forms.saving}>{t.submit}</SubmitButton>
     </form>
   );
 }
@@ -220,7 +233,7 @@ function Confirm({ open, onOpen, onClose, trigger, triggerClass, question, yes }
     <div
       role="group"
       aria-labelledby={qId}
-      className="grid gap-3 rounded-[var(--radius-field)] border-2 border-bad p-4"
+      className={`grid gap-3 rounded-[20px] border border-bad/50 bg-bad/5 p-4 ${appear}`}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -228,12 +241,15 @@ function Confirm({ open, onOpen, onClose, trigger, triggerClass, question, yes }
         }
       }}
     >
-      <p id={qId} ref={qRef} tabIndex={-1} className="font-semibold text-sm focus:outline-none">
-        {question}
+      <p id={qId} ref={qRef} tabIndex={-1} className="flex items-start gap-2 font-semibold text-sm focus:outline-none">
+        <svg {...iconProps} className="w-[18px] h-[18px] mt-0.5 shrink-0 text-bad">
+          <path d="M12 4.5 3.5 19h17zM12 10v4.5M12 17v.01" />
+        </svg>
+        <span>{question}</span>
       </p>
       <div className="flex flex-wrap gap-2">
         <SubmitButton className={`${dangerBtn} min-h-11`} pending="…">{yes}</SubmitButton>
-        <button type="button" className="btn btn-sm btn-quiet min-h-11" onClick={close}>
+        <button type="button" className="btn btn-sm btn-quiet min-h-11 active:scale-[0.98] motion-reduce:active:scale-100" onClick={close}>
           {m.admin.forms.confirm.cancel}
         </button>
       </div>
@@ -258,7 +274,7 @@ export function ResetPasswordForm({ storeId }: { storeId: string }) {
         onOpen={() => setAskedOn({ s: state })}
         onClose={() => setAskedOn(null)}
         trigger={t.submit}
-        triggerClass="btn btn-sm btn-ghost"
+        triggerClass="btn btn-sm btn-quiet active:scale-[0.98] motion-reduce:active:scale-100"
         question={m.admin.forms.confirm.resetQ}
         yes={m.admin.forms.confirm.resetYes}
       />
@@ -291,7 +307,7 @@ export function SuspendForm({ storeId, storeName, suspended }: { storeId: string
         <form action={unsuspendStore} className="grid gap-3">
           <input type="hidden" name="storeId" value={storeId} />
           <p className="text-sm text-muted">{t.suspendedNow}</p>
-          <button data-primary className="btn btn-sm btn-primary min-h-11 justify-self-start" onClick={() => setOpen(false)}>
+          <button data-primary className="btn btn-sm btn-primary min-h-11 justify-self-start active:scale-[0.98] motion-reduce:active:scale-100" onClick={() => setOpen(false)}>
             {t.unsuspend}
           </button>
         </form>
@@ -300,7 +316,7 @@ export function SuspendForm({ storeId, storeName, suspended }: { storeId: string
           <input type="hidden" name="storeId" value={storeId} />
           <p id={helpId} className="text-sm text-muted">{t.suspendHelp}</p>
           <div className="field">
-            <label htmlFor={reasonId} className="font-medium text-[0.95rem]">{t.reasonLabel}</label>
+            <label htmlFor={reasonId} className={labelCls}>{t.reasonLabel}</label>
             <input id={reasonId} name="reason" className="input" placeholder={t.reasonPlaceholder} maxLength={200} aria-describedby={helpId} />
           </div>
           <Confirm
@@ -328,12 +344,12 @@ export function DeleteStoreForm({ storeId, slug }: { storeId: string; slug: stri
     <form ref={formRef} action={action} className="grid gap-3">
       {live}
       <input type="hidden" name="storeId" value={storeId} />
-      <p id={helpId} className="text-sm">
+      <p id={helpId} className="text-sm text-muted">
         {t.help}{" "}
-        <b dir="ltr" className="font-mono">{slug}</b>
+        <b dir="ltr" className="inline-block rounded-md bg-chip text-ink px-1.5 font-mono font-semibold">{slug}</b>
       </p>
       <div className="field">
-        <label htmlFor={props.id} className="font-medium text-[0.95rem]">{t.confirmLabel}</label>
+        <label htmlFor={props.id} className={labelCls}>{t.confirmLabel}</label>
         <input
           {...props}
           aria-describedby={[helpId, props["aria-describedby"]].filter(Boolean).join(" ")}
@@ -363,29 +379,29 @@ export function SettingsForm({ s }: { s: PlatformSettings }) {
     return { ...p, "aria-describedby": [id(`${name}-help`), p["aria-describedby"]].filter(Boolean).join(" ") };
   };
   return (
-    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-5">
+    <form ref={formRef} action={action} onReset={keepFormValues} className="grid gap-6">
       {live}
       {/* The checkbox is named by the bold line only; the longer note is its description. */}
-      <div className="flex items-start gap-3">
+      <div className="flex items-start gap-3 rounded-[20px] bg-chip/60 p-4">
         <input {...withHelp("signups_open")} type="checkbox" defaultChecked={s.signups_open} className="mt-1 w-5 h-5 shrink-0 accent-[var(--color-bayo)]" />
         <div>
           <label htmlFor={id("signups_open")} className="font-bold cursor-pointer">{t.signupsOpen}</label>
-          <small id={id("signups_open-help")} className="block text-muted">{t.signupsHelp}</small>
+          <small id={id("signups_open-help")} className="block mt-0.5 text-sm text-muted">{t.signupsHelp}</small>
         </div>
       </div>
-      <div className="grid sm:grid-cols-3 gap-4">
+      <div className="grid sm:grid-cols-3 gap-4 items-start">
         <label className="field">
           <span>{t.trialDays}</span>
-          <input {...withHelp("trial_days")} type="number" min={1} max={90} defaultValue={s.trial_days} className={`input ${invalidCls}`} />
+          <input {...withHelp("trial_days")} type="number" min={1} max={90} defaultValue={s.trial_days} className={`input tabular-nums ${invalidCls}`} />
           <small id={id("trial_days-help")}>{t.trialHelp}</small>
         </label>
         <label className="field">
           <span>{f(t.price, { plan: m.common.plans.basic })}</span>
-          <input {...fp("price_basic")} inputMode="numeric" dir="ltr" defaultValue={s.price_basic} className={`input ${invalidCls}`} />
+          <input {...fp("price_basic")} inputMode="numeric" dir="ltr" defaultValue={s.price_basic} className={`input tabular-nums ${invalidCls}`} />
         </label>
         <label className="field">
           <span>{f(t.price, { plan: m.common.plans.pro })}</span>
-          <input {...fp("price_pro")} inputMode="numeric" dir="ltr" defaultValue={s.price_pro} className={`input ${invalidCls}`} />
+          <input {...fp("price_pro")} inputMode="numeric" dir="ltr" defaultValue={s.price_pro} className={`input tabular-nums ${invalidCls}`} />
         </label>
       </div>
       <label className="field">
@@ -393,7 +409,7 @@ export function SettingsForm({ s }: { s: PlatformSettings }) {
         <input {...withHelp("support_whatsapp")} type="tel" inputMode="tel" dir="ltr" defaultValue={wa} placeholder="0770 123 4567" className={`input ${invalidCls}`} />
         <small id={id("support_whatsapp-help")}>{t.supportHelp}</small>
       </label>
-      <fieldset className="grid gap-3 rounded-[var(--radius-field)] ring-1 ring-line p-4">
+      <fieldset className="grid gap-3 rounded-[20px] ring-1 ring-line p-4">
         <legend id={id("ann-legend")} className="px-1 font-semibold">{t.announcement}</legend>
         <textarea {...fp("announcement")} aria-labelledby={id("ann-legend")} defaultValue={s.announcement.text} rows={2} maxLength={280} className="input py-3 h-auto" placeholder={t.announcementPlaceholder} />
         <label className="flex items-center gap-3 min-h-11 cursor-pointer">
@@ -402,7 +418,7 @@ export function SettingsForm({ s }: { s: PlatformSettings }) {
         </label>
       </fieldset>
       <Result state={state} id={msgId} />
-      <SubmitButton className="btn btn-primary justify-self-start" pending={m.admin.forms.saving}>{t.submit}</SubmitButton>
+      <SubmitButton className="btn btn-primary justify-self-start max-sm:w-full active:scale-[0.98] motion-reduce:active:scale-100" pending={m.admin.forms.saving}>{t.submit}</SubmitButton>
     </form>
   );
 }
@@ -412,9 +428,9 @@ export function AddAdminForm() {
   const { m } = useI18n();
   const t = m.admin.forms.addAdmin;
   return (
-    <form ref={formRef} action={action} className="grid gap-3" noValidate>
+    <form ref={formRef} action={action} className="grid gap-4" noValidate>
       {live}
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid sm:grid-cols-2 gap-4">
         <label className="field">
           <span>{t.name}</span>
           <input {...fp("name")} className={`input ${invalidCls}`} required autoComplete="off" />
@@ -425,7 +441,7 @@ export function AddAdminForm() {
         </label>
       </div>
       <Result state={state} id={msgId} />
-      <SubmitButton className="btn btn-sm btn-ghost min-h-11 justify-self-start" pending="…">{t.submit}</SubmitButton>
+      <SubmitButton className={quietBtn} pending="…">{t.submit}</SubmitButton>
     </form>
   );
 }
@@ -434,21 +450,23 @@ export function ChangePasswordForm() {
   const { state, action, formRef, live, msgId, fp } = useAdminForm(changeMyPassword);
   const { m } = useI18n();
   const t = m.admin.forms.password;
+  const cur = fp("current");
+  const next = fp("next");
   return (
-    <form ref={formRef} action={action} className="grid gap-3" noValidate>
+    <form ref={formRef} action={action} className="grid gap-4" noValidate>
       {live}
-      <div className="grid sm:grid-cols-2 gap-3">
-        <label className="field">
-          <span>{t.current}</span>
-          <input {...fp("current")} type="password" autoComplete="current-password" className={`input ${invalidCls}`} required />
-        </label>
-        <label className="field">
-          <span>{t.next}</span>
-          <input {...fp("next")} type="password" autoComplete="new-password" minLength={10} className={`input ${invalidCls}`} required />
-        </label>
+      <div className="grid sm:grid-cols-2 gap-4 items-start">
+        <div className="field">
+          <label htmlFor={cur.id} className={labelCls}>{t.current}</label>
+          <PasswordField id={cur.id} name="current" autoComplete="current-password" invalid={!!cur["aria-invalid"]} describedBy={cur["aria-describedby"]} minLength={1} />
+        </div>
+        <div className="field">
+          <label htmlFor={next.id} className={labelCls}>{t.next}</label>
+          <PasswordField id={next.id} name="next" autoComplete="new-password" invalid={!!next["aria-invalid"]} describedBy={next["aria-describedby"]} minLength={10} />
+        </div>
       </div>
       <Result state={state} id={msgId} />
-      <SubmitButton className="btn btn-sm btn-ghost min-h-11 justify-self-start" pending="…">{t.submit}</SubmitButton>
+      <SubmitButton className={quietBtn} pending="…">{t.submit}</SubmitButton>
     </form>
   );
 }

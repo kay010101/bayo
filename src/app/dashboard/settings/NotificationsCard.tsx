@@ -237,10 +237,10 @@ export function NotificationsCard({ publicKey, titled = true }: { publicKey: str
   }
 
   return (
-    <section className="panel p-5 md:p-7" aria-label={titled ? undefined : t.title}>
+    <section className="panel p-5 md:p-6" aria-label={titled ? undefined : t.title}>
       {titled && (
         <>
-          <h2 className="text-xl font-semibold">{t.title}</h2>
+          <h2 className="text-lg md:text-xl font-semibold">{t.title}</h2>
           <p className="text-sm text-muted mt-1">{t.note}</p>
         </>
       )}
@@ -249,7 +249,7 @@ export function NotificationsCard({ publicKey, titled = true }: { publicKey: str
           <h3 className="font-semibold">{t.installTitle}</h3>
           {installBody}
         </div>
-        <div className="grid gap-3 content-start md:border-s md:border-line md:ps-5">
+        <div className="grid gap-3 content-start max-md:border-t max-md:border-line max-md:pt-6 md:border-s md:border-line md:ps-6">
           <h3 className="font-semibold">{t.notifyTitle}</h3>
           {pushBody}
           {result && (result.ok || result.error) && (

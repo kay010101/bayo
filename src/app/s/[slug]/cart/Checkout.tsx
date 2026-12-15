@@ -9,6 +9,7 @@ import { useCart, type CartLine } from "@/lib/cart";
 import { imgUrl } from "@/lib/img";
 import { normalizeIraqiPhone } from "@/lib/iraq";
 import { rememberPlaced } from "../_ui/orderMemory";
+import { BagIcon, BankIcon, CardIcon, CashIcon, ChatCheckIcon, CheckIcon, MinusIcon, PlusIcon, TrashIcon } from "../_ui/icons";
 import { TrackOnMount } from "../_ui/pixel";
 
 type Zone = { governorate: string; fee: number };
@@ -37,29 +38,33 @@ export function Checkout(props: Props) {
 
   if (!hydrated)
     return (
-      <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-8 items-start" aria-busy="true">
+      <div className="mt-3 grid lg:grid-cols-[1fr_380px] gap-x-8 lg:gap-x-12 gap-y-8 items-start" aria-busy="true">
+        {/* Same height as the step row, so nothing jumps when the cart arrives. */}
+        <div className="sf-card sf-ph h-7 w-64 max-w-full my-2 -mb-2 lg:col-span-2" aria-hidden />
         <p className="sr-only" role="status">
           {t.loading}
         </p>
-        <div className="grid gap-4 order-2 lg:order-1" aria-hidden>
+        <div className="grid gap-5 order-2 lg:order-1" aria-hidden>
+          <div className="sf-card sf-ph h-7 w-40" />
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="sf-card sf-ph h-12" />
+            <div key={i} className="grid gap-2">
+              <div className="sf-card sf-ph h-4 w-24" />
+              <div className="sf-card sf-ph h-12" />
+            </div>
           ))}
         </div>
-        <div className="sf-card sf-ph h-44 order-1 lg:order-2" aria-hidden />
+        <div className="sf-card sf-ph h-64 order-1 lg:order-2" aria-hidden />
       </div>
     );
 
   if (cart.count === 0)
     return (
-      <div className="sf-card mt-6 px-6 py-16 text-center grid justify-items-center gap-3">
-        <span className="w-14 h-14 rounded-full grid place-items-center sf-muted" style={{ background: "var(--sf-bg)" }} aria-hidden>
-          <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-            <path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0" />
-          </svg>
+      <div className="sf-card mt-6 px-6 py-16 text-center grid justify-items-center">
+        <span className="sf-icon-well" aria-hidden>
+          <BagIcon className="w-7 h-7" />
         </span>
-        <p className="sf-muted text-lg">{t.empty}</p>
-        <Link href={`/s/${props.slug}`} className="sf-btn mt-2">
+        <p className="sf-muted mt-4 text-lg">{t.empty}</p>
+        <Link href={`/s/${props.slug}`} className="sf-btn mt-6">
           {t.browse}
         </Link>
       </div>
@@ -227,18 +232,52 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
       </span>
     ) : null;
 
+  const deliveryDone = !FIELDS.some((k) => problems[k]);
+  const stepNo = (n: number, done?: boolean) => (
+    <span className="sf-stepno" data-done={done || undefined} aria-hidden>
+      {done ? <CheckIcon className="w-3.5 h-3.5" /> : num(n, locale)}
+    </span>
+  );
+
   return (
-    <div className="mt-6 grid lg:grid-cols-[1fr_380px] gap-8 items-start">
+    <>
+    {/* Bag → delivery → payment: where the shopper is, and a tap away from each part. */}
+    <nav aria-label={t.summary} className="mt-3">
+      <ol className="sf-steps">
+        <li>
+          <a href="#step-bag" data-on>
+            {stepNo(1, true)}
+            <span>{t.title}</span>
+          </a>
+        </li>
+        <li>
+          <a href="#step-delivery" data-on>
+            {stepNo(2, deliveryDone)}
+            <span>{t.delivery}</span>
+          </a>
+        </li>
+        <li>
+          <a href="#step-pay" data-on={deliveryDone || undefined}>
+            {stepNo(3)}
+            <span>{t.payment}</span>
+          </a>
+        </li>
+      </ol>
+    </nav>
+    <div className="mt-4 grid lg:grid-cols-[1fr_380px] gap-8 lg:gap-12 items-start">
       <TrackOnMount event="InitiateCheckout" data={{ items: lines.map((l) => ({ id: l.productId, qty: l.qty, price: l.price })), value: subtotal }} />
       <form onSubmit={submit} className="grid gap-5 order-2 lg:order-1" noValidate>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 className="sf-display text-xl font-bold">{t.delivery}</h2>
+        <div id="step-delivery" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 className="sf-section-h">
+            {stepNo(2, deliveryDone)}
+            {t.delivery}
+          </h2>
           {remembered && (
             <p className="sf-muted text-sm">
               {t.remembered}{" "}
               <button
                 type="button"
-                className="underline underline-offset-4 min-h-11 px-1"
+                className="sf-link min-h-11 px-1"
                 onClick={() => {
                   forgetCustomer();
                   setRemembered(null);
@@ -256,7 +295,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.name}</span>
+          <span className="sf-label">{t.name}</span>
           <input
             {...errProps("name")}
             name="name"
@@ -273,7 +312,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </label>
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.phone}</span>
+          <span className="sf-label">{t.phone}</span>
           {/* Digits read left to right in every language; in RTL forms they sit on the start (right) edge like the other fields. */}
           <input
             {...errProps("phone")}
@@ -295,7 +334,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </label>
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.governorate}</span>
+          <span className="sf-label">{t.governorate}</span>
           <select
             {...errProps("governorate")}
             name="governorate"
@@ -319,7 +358,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </label>
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.address}</span>
+          <span className="sf-label">{t.address}</span>
           <input
             {...errProps("address")}
             name="address"
@@ -337,7 +376,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </label>
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{m.store.landmark.label}</span>
+          <span className="sf-label">{m.store.landmark.label}</span>
           <input
             name="landmark"
             className="sf-input"
@@ -350,7 +389,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </label>
 
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.note}</span>
+          <span className="sf-label">{t.note}</span>
           <input name="note" className="sf-input" placeholder={t.notePlaceholder} maxLength={300} value={v.note} onChange={(e) => set("note", e.target.value)} />
         </label>
 
@@ -360,12 +399,12 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
           (couponOpen || couponErr ? (
             <div className="grid gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
-                <label htmlFor="f-coupon" className="font-medium">
+                <label htmlFor="f-coupon" className="sf-label">
                   {m.store.coupon.label}
                 </label>
                 <button
                   type="button"
-                  className="sf-muted text-sm underline underline-offset-4 min-h-11 px-1"
+                  className="sf-muted sf-link text-sm min-h-11 px-1"
                   onClick={() => {
                     set("coupon", ""); // also clears a coupon error
                     setCouponOpen(false);
@@ -409,7 +448,7 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
             <p>
               <button
                 type="button"
-                className="underline underline-offset-4 min-h-11 font-medium"
+                className="sf-link min-h-11 font-medium"
                 aria-expanded={false}
                 onClick={() => {
                   setCouponOpen(true);
@@ -421,39 +460,64 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
             </p>
           ))}
 
-        <fieldset className="grid gap-2">
-          <legend className="font-medium mb-1">{t.payment}</legend>
+        <fieldset id="step-pay" className="scroll-mt-20 grid gap-2.5 border-t sf-line pt-6 mt-1">
+          <legend className="sf-section-h float-start w-full mb-3">
+            {stepNo(3)}
+            {t.payment}
+          </legend>
           {cod && (
-            <label className="sf-pay flex items-center gap-3 sf-card p-4 cursor-pointer min-h-16">
-              <input type="radio" name="method" checked={method === "cod"} onChange={() => setMethod("cod")} className="w-5 h-5 shrink-0" style={{ accentColor: "var(--accent)" }} />
-              <span>
-                <span className="font-semibold block">{t.cod}</span>
-                <span className="sf-muted text-sm">{t.codHint}</span>
+            <label className="sf-pay flex items-center gap-3.5 sf-card px-4 py-3.5 cursor-pointer min-h-[4.25rem]">
+              <input type="radio" name="method" checked={method === "cod"} onChange={() => setMethod("cod")} />
+              <span className="sf-radio" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold block leading-snug">{t.cod}</span>
+                <span className="sf-muted text-sm block leading-snug mt-0.5">{t.codHint}</span>
               </span>
+              <CashIcon className="sf-pay-ico" />
             </label>
           )}
           {online && (
-            <label className="sf-pay flex items-center gap-3 sf-card p-4 cursor-pointer min-h-16">
-              <input type="radio" name="method" checked={method === "wayl"} onChange={() => setMethod("wayl")} className="w-5 h-5 shrink-0" style={{ accentColor: "var(--accent)" }} />
-              <span>
-                <span className="font-semibold block">{t.online}</span>
-                <span className="sf-muted text-sm">{t.onlineHint}</span>
+            <label className="sf-pay flex items-center gap-3.5 sf-card px-4 py-3.5 cursor-pointer min-h-[4.25rem]">
+              <input type="radio" name="method" checked={method === "wayl"} onChange={() => setMethod("wayl")} />
+              <span className="sf-radio" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold block leading-snug">{t.online}</span>
+                <span className="sf-muted text-sm block leading-snug mt-0.5">{t.onlineHint}</span>
               </span>
+              <CardIcon className="sf-pay-ico" />
             </label>
           )}
           {transfer && (
-            <label className="sf-pay flex items-center gap-3 sf-card p-4 cursor-pointer min-h-16">
-              <input type="radio" name="method" checked={method === "transfer"} onChange={() => setMethod("transfer")} className="w-5 h-5 shrink-0" style={{ accentColor: "var(--accent)" }} />
-              <span>
-                <span className="font-semibold block">{m.store.transfer.option}</span>
-                <span className="sf-muted text-sm">{m.store.transfer.optionHint}</span>
+            <label className="sf-pay flex items-center gap-3.5 sf-card px-4 py-3.5 cursor-pointer min-h-[4.25rem]">
+              <input type="radio" name="method" checked={method === "transfer"} onChange={() => setMethod("transfer")} />
+              <span className="sf-radio" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="font-semibold block leading-snug">{m.store.transfer.option}</span>
+                <span className="sf-muted text-sm block leading-snug mt-0.5">{m.store.transfer.optionHint}</span>
               </span>
+              <BankIcon className="sf-pay-ico" />
             </label>
           )}
         </fieldset>
 
+        {/* What happens next, in plain words. Only lines that are true for the chosen way to pay. */}
+        <ul className="sf-trust">
+          {method === "cod" && (
+            <li>
+              <CashIcon />
+              <span>{t.codHint}</span>
+            </li>
+          )}
+          {method !== "wayl" && (
+            <li>
+              <ChatCheckIcon />
+              <span>{m.store.polish.trustWa}</span>
+            </li>
+          )}
+        </ul>
+
         {serverErr && !serverErr.field && (
-          <p role="alert" className="sf-bad font-medium">
+          <p role="alert" className="sf-bad sf-card px-4 py-3 font-medium text-pretty">
             {serverErr.message}
           </p>
         )}
@@ -461,12 +525,15 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         {/* Desktop: a normal button. Phones: total + button pinned to the bottom of the screen. */}
         <div className="sf-bar sf-bar-static-lg" data-show>
           <div className="min-w-0 flex-1 lg:hidden">
-            <p className="sf-muted text-xs">{v.governorate ? t.total : t.subtotal}</p>
-            <p className="sf-display font-bold whitespace-nowrap">{money(total, locale)}</p>
+            <p className="sf-muted text-xs leading-tight">{v.governorate ? t.total : t.subtotal}</p>
+            <p className="sf-price text-lg leading-snug">{money(total, locale)}</p>
           </div>
           <button className="sf-btn lg:w-full lg:text-lg shrink-0 max-lg:min-w-[45%]" disabled={busy} aria-busy={busy}>
             {busy ? (
-              t.sending
+              <>
+                <span className="sf-spin" aria-hidden />
+                {t.sending}
+              </>
             ) : (
               <>
                 <span className="lg:hidden">{method === "wayl" ? t.payNow : t.placeOrder}</span>
@@ -477,13 +544,17 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
         </div>
       </form>
 
-      <aside className="sf-card p-5 order-1 lg:order-2 lg:sticky lg:top-6" aria-label={t.summary}>
-        <ul className="grid gap-4">
+      <aside id="step-bag" className="sf-card p-5 order-1 lg:order-2 lg:sticky lg:top-20 scroll-mt-20" aria-labelledby="step-bag-h">
+        <h2 id="step-bag-h" className="sf-section-h">
+          {stepNo(1, true)}
+          {t.summary}
+        </h2>
+        <ul className="mt-5 grid gap-5">
           {lines.map((l) => (
             <SummaryLine key={l.key} line={l} setQty={setQty} />
           ))}
         </ul>
-        <dl className="mt-5 pt-4 border-t sf-line grid gap-1.5">
+        <dl className="sf-rows mt-5 pt-4 border-t sf-line grid gap-2 text-[0.95rem]">
           <div className="flex justify-between gap-3">
             <dt className="sf-muted">{t.subtotal}</dt>
             <dd className="whitespace-nowrap">{money(subtotal, locale)}</dd>
@@ -492,13 +563,14 @@ function CheckoutForm({ slug, zones, cod, online, coupons, transfer, cart }: Pro
             <dt className="sf-muted">{t.deliveryFee}</dt>
             <dd className={v.governorate ? "whitespace-nowrap" : "sf-muted text-end"}>{v.governorate ? money(fee, locale) : t.pickGov}</dd>
           </div>
-          <div className="flex justify-between gap-3 text-lg font-bold mt-1">
-            <dt>{t.total}</dt>
-            <dd className="whitespace-nowrap">{money(total, locale)}</dd>
+          <div className="flex items-baseline justify-between gap-3 border-t sf-line pt-3 mt-1">
+            <dt className="font-bold">{t.total}</dt>
+            <dd className="sf-price text-xl">{money(total, locale)}</dd>
           </div>
         </dl>
       </aside>
     </div>
+    </>
   );
 }
 
@@ -506,27 +578,30 @@ function SummaryLine({ line: l, setQty }: { line: CartLine; setQty: (key: string
   const { m, locale } = useI18n();
   const t = m.store.cart;
   return (
-    <li className="flex gap-3">
-      <span className="sf-ph block w-16 h-20 shrink-0 overflow-hidden rounded-[10px]">
+    <li className="flex gap-3.5">
+      <span className="sf-ph block w-16 h-20 shrink-0 overflow-hidden" style={{ borderRadius: "min(var(--sf-radius), 10px)", background: "var(--sf-bg)" }}>
         {l.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={imgUrl(l.image, 160)!} width={64} height={80} alt="" decoding="async" className="sf-img w-full h-full object-cover" />
         )}
       </span>
-      <div className="flex-1 min-w-0">
-        <p className="font-medium leading-snug">{l.name}</p>
-        {Object.values(l.choices).length > 0 && <p className="sf-muted text-sm">{Object.values(l.choices).join(m.store.listSep)}</p>}
-        <div className="mt-1 flex items-center justify-between gap-2">
+      <div className="flex-1 min-w-0 grid content-between gap-2">
+        <div>
+          <p className="font-medium leading-snug line-clamp-2">{l.name}</p>
+          {Object.values(l.choices).length > 0 && <p className="sf-muted text-sm mt-0.5">{Object.values(l.choices).join(m.store.listSep)}</p>}
+        </div>
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1" role="group" aria-label={f(t.qtyOf, { qty: num(l.qty, locale) })}>
+            {/* At one piece, "less" takes the item out of the bag: the icon says so. */}
             <button type="button" className="sf-qty" onClick={() => setQty(l.key, l.qty - 1)} aria-label={f(t.lessItem, { name: l.name })}>
-              −
+              {l.qty <= 1 ? <TrashIcon className="w-4 h-4" /> : <MinusIcon className="w-4 h-4" />}
             </button>
-            <span className="w-7 text-center tabular-nums">{num(l.qty, locale)}</span>
+            <span className="w-7 text-center font-medium tabular-nums">{num(l.qty, locale)}</span>
             <button type="button" className="sf-qty" onClick={() => setQty(l.key, l.qty + 1)} disabled={l.qty >= 99} aria-label={f(t.moreItem, { name: l.name })}>
-              +
+              <PlusIcon className="w-4 h-4" />
             </button>
           </div>
-          <span className="font-semibold whitespace-nowrap">{money(l.price * l.qty, locale)}</span>
+          <span className="font-semibold whitespace-nowrap tabular-nums">{money(l.price * l.qty, locale)}</span>
         </div>
       </div>
     </li>

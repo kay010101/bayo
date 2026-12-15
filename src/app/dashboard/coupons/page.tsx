@@ -7,6 +7,7 @@ import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { setCouponActive } from "./actions";
 import { CreateCouponForm, DeleteCouponButton } from "./CouponParts";
+import { Badge, EmptyState, H2, PageHeader, toneOf } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -25,13 +26,6 @@ type CouponRow = {
   active: boolean;
   expired: boolean;
 };
-
-const STATUS_TONE = {
-  active: "bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6]",
-  paused: "bg-chip text-muted",
-  expired: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
-  usedUp: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
-} as const;
 
 export default async function CouponsPage() {
   const { store } = await requireStore();
@@ -52,28 +46,28 @@ export default async function CouponsPage() {
 
   return (
     <div className="grid gap-8">
-      <div>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="mt-2 text-muted max-w-2xl leading-relaxed">{t.intro}</p>
-      </div>
+      <PageHeader title={t.title} sub={t.intro} />
 
       <CreateCouponForm />
 
       <section aria-labelledby="coupon-list">
-        <h2 id="coupon-list" className="text-xl font-semibold">
+        <h2 id="coupon-list" className={H2}>
           {t.listTitle}
         </h2>
         {coupons.length === 0 ? (
-          <div className="mt-4 panel px-6 py-10 text-center">
-            <span aria-hidden className="mx-auto w-14 h-14 rounded-full bg-chip text-bayo grid place-items-center">
-              <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01" />
-              </svg>
-            </span>
-            <p className="mt-4 text-muted max-w-md mx-auto leading-relaxed">{t.empty}</p>
-          </div>
+          <EmptyState
+            icon="coupon"
+            className="mt-3"
+            action={
+              <a href="#c-code" className="btn btn-sm btn-quiet min-h-11">
+                {t.newTitle}
+              </a>
+            }
+          >
+            {t.empty}
+          </EmptyState>
         ) : (
-          <ul className="mt-4 grid gap-4">
+          <ul className="mt-3 grid gap-4">
             {coupons.map((c) => {
               const usedUp = c.max_uses != null && c.used >= c.max_uses;
               const status = !c.active ? "paused" : c.expired ? "expired" : usedUp ? "usedUp" : "active";
@@ -88,7 +82,7 @@ export default async function CouponsPage() {
                 .filter(Boolean)
                 .join("\n");
               return (
-                <li key={c.id} className="panel p-4 sm:p-5">
+                <li key={c.id} className="panel p-5 md:p-6">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-2xl font-bold tracking-wide [overflow-wrap:anywhere]">
@@ -98,10 +92,10 @@ export default async function CouponsPage() {
                         <span className="tag text-sm">{f(t.off, { value })}</span>
                       </p>
                     </div>
-                    <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${STATUS_TONE[status]}`}>{t.status[status]}</span>
+                    <Badge tone={toneOf("coupon", status)} dot={status === "active"}>{t.status[status]}</Badge>
                   </div>
 
-                  <ul className="mt-4 grid sm:grid-cols-3 gap-x-6 gap-y-1.5 text-sm rounded-[16px] bg-paper/70 p-3 sm:bg-transparent sm:p-0 text-muted">
+                  <ul className="mt-4 grid sm:grid-cols-3 gap-x-6 gap-y-1.5 text-sm tabular-nums rounded-[20px] bg-paper/70 p-4 sm:rounded-none sm:bg-transparent sm:p-0 text-muted">
                     <li>{c.min_subtotal > 0 ? f(t.minLine, { min: money(c.min_subtotal, locale) }) : t.noMin}</li>
                     <li>
                       {c.max_uses != null

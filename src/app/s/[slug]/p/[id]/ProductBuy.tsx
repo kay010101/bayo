@@ -7,6 +7,8 @@ import { useI18n } from "@/i18n/client";
 import { f, money, num } from "@/i18n/format";
 import { MAX_QTY, useCart } from "@/lib/cart";
 import type { ProductOption } from "@/lib/db";
+import { imgUrl } from "@/lib/img";
+import { BagIcon, CheckIcon, MinusIcon, PlusIcon, WhatsAppIcon } from "../../_ui/icons";
 import { track } from "../../_ui/pixel";
 
 type Props = {
@@ -85,8 +87,16 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
   return (
     <>
       {product.options.map((o, oi) => (
-        <fieldset key={o.name} id={`opt-${oi}`} className="mt-6 scroll-mt-24" aria-describedby={missing === o.name ? `opt-${oi}-err` : undefined}>
-          <legend className="font-semibold mb-2">{o.name}</legend>
+        <fieldset key={o.name} id={`opt-${oi}`} className="mt-6 scroll-mt-28" aria-describedby={missing === o.name ? `opt-${oi}-err` : undefined}>
+          <legend className="sf-label mb-2.5">
+            {o.name}
+            {choices[o.name] && (
+              <span className="sf-muted font-normal">
+                {m.store.listSep}
+                <bdi>{choices[o.name]}</bdi>
+              </span>
+            )}
+          </legend>
           <div className="flex flex-wrap gap-2">
             {o.values.map((v) => (
               <label key={v} className="sf-opt">
@@ -100,7 +110,7 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
                     if (missing === o.name) setMissing("");
                   }}
                 />
-                <span className="sf-pill min-w-12 h-11 px-4 inline-flex items-center justify-center">
+                <span className="sf-pill min-w-12 h-11 px-4 inline-flex items-center justify-center font-medium">
                   <bdi>{v}</bdi>
                 </span>
               </label>
@@ -115,7 +125,10 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
       ))}
 
       {stock !== null && stock > 0 && stock <= LOW_STOCK && (
-        <p className="sf-bad mt-6 font-semibold">{f(st.left, { n: num(stock, locale) })}</p>
+        <p className="sf-bad mt-6 flex items-center gap-2 text-sm font-semibold">
+          <span className="w-2 h-2 rounded-full" style={{ background: "currentColor" }} aria-hidden />
+          {f(st.left, { n: num(stock, locale) })}
+        </p>
       )}
 
       {soldOut ? (
@@ -128,25 +141,26 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
           <button type="button" className="sf-btn w-full text-lg" disabled style={{ cursor: "not-allowed" }}>
             {st.soldOut}
           </button>
-          <a href={ask} target="_blank" rel="noopener" className="sf-btn sf-btn-outline w-full">
+          <a href={ask} target="_blank" rel="noopener" className="sf-btn sf-btn-outline w-full py-2.5">
+            <WhatsAppIcon />
             {t.ask}
           </a>
         </div>
       ) : (
         <>
-          <div className="mt-6 flex items-center gap-3">
-            <span className="font-semibold" id="qty-label">
+          <div className="mt-6 flex items-center justify-between gap-3">
+            <span className="sf-label" id="qty-label">
               {t.qty}
             </span>
-            <div role="group" aria-labelledby="qty-label" className="flex items-center sf-pill p-0 h-12">
-              <button type="button" className="w-12 h-12 text-xl disabled:opacity-40" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label={t.less}>
-                −
+            <div role="group" aria-labelledby="qty-label" className="sf-stepper">
+              <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} disabled={qty <= 1} aria-label={t.less}>
+                <MinusIcon className="w-[18px] h-[18px]" />
               </button>
-              <output className="w-8 text-center font-semibold tabular-nums" aria-live="polite">
+              <output className="w-9 text-center font-semibold tabular-nums" aria-live="polite">
                 {num(qty, locale)}
               </output>
-              <button type="button" className="w-12 h-12 text-xl disabled:opacity-40" onClick={() => setQty(Math.min(room, qty + 1))} disabled={qty >= room} aria-label={t.more}>
-                +
+              <button type="button" onClick={() => setQty(Math.min(room, qty + 1))} disabled={qty >= room} aria-label={t.more}>
+                <PlusIcon className="w-[18px] h-[18px]" />
               </button>
             </div>
           </div>
@@ -156,32 +170,35 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
             </p>
           )}
 
-          <div ref={actions} className="mt-8 grid gap-3">
+          <div ref={actions} className="mt-6 grid gap-3">
             <button type="button" className="sf-btn w-full text-lg" onClick={buyNow}>
               {t.buyNow}
             </button>
             <button type="button" className="sf-btn sf-btn-outline w-full" onClick={addToCart} disabled={full} style={full ? { cursor: "not-allowed" } : undefined}>
               {added ? (
                 <>
-                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="m5 12 5 5 9-10" />
-                  </svg>
+                  <CheckIcon className="sf-tick w-5 h-5" />
                   {t.added}
                 </>
               ) : (
-                t.addToCart
+                <>
+                  <BagIcon />
+                  {t.addToCart}
+                </>
               )}
             </button>
-            <p className="min-h-6 text-center text-sm" aria-live="polite">
-              {added && (
-                <Link href={`/s/${slug}/cart`} className="font-semibold underline underline-offset-4">
+            {/* One quiet line under the buttons: the cart link right after adding, otherwise the WhatsApp question. */}
+            <p className="min-h-11 grid place-items-center text-center text-sm" aria-live="polite">
+              {added ? (
+                <Link href={`/s/${slug}/cart`} className="sf-link font-semibold inline-flex items-center min-h-11">
                   {t.viewCart}
                 </Link>
+              ) : (
+                <a href={ask} target="_blank" rel="noopener" className="sf-muted sf-link inline-flex items-center min-h-11">
+                  {t.ask}
+                </a>
               )}
             </p>
-            <a href={ask} target="_blank" rel="noopener" className="sf-muted text-center text-sm underline underline-offset-4 py-2">
-              {t.ask}
-            </a>
           </div>
         </>
       )}
@@ -189,9 +206,13 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
       {/* Phones: price + buy pinned to the bottom while the main buttons are scrolled away (not when sold out). */}
       {!soldOut && (
         <div className="sf-bar sf-bar-phone" data-show={barVisible || undefined} aria-hidden={!barVisible || undefined} inert={!barVisible}>
+          {product.image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={imgUrl(product.image, 160)!} width={40} height={48} alt="" decoding="async" className="w-10 h-12 shrink-0 object-cover" style={{ borderRadius: "min(var(--sf-radius), 8px)" }} />
+          )}
           <div className="min-w-0 flex-1">
-            <p className="sf-muted text-xs truncate">{product.name}</p>
-            <p className="sf-display font-bold whitespace-nowrap">{money(product.price * qty, locale)}</p>
+            <p className="sf-muted text-xs leading-tight truncate">{product.name}</p>
+            <p className="sf-price leading-snug">{money(product.price * qty, locale)}</p>
           </div>
           <button
             type="button"
@@ -201,17 +222,9 @@ export function ProductBuy({ slug, storeName, whatsapp, product }: Props) {
             style={full ? { cursor: "not-allowed" } : undefined}
             aria-label={added ? t.added : t.addToCart}
           >
-            {added ? (
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="m5 12 5 5 9-10" />
-              </svg>
-            ) : (
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
-                <path d="M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0M12 11v5M9.5 13.5h5" />
-              </svg>
-            )}
+            {added ? <CheckIcon className="sf-tick w-5 h-5" /> : <BagIcon />}
           </button>
-          <button type="button" className="sf-btn shrink-0" onClick={buyNow}>
+          <button type="button" className="sf-btn shrink-0 !px-6" onClick={buyNow}>
             {t.buyNow}
           </button>
         </div>

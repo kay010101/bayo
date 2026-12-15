@@ -239,6 +239,12 @@ const en: typeof ar = {
   },
   footer: {
     made: "Made in Iraq for Iraqi pages",
+    about: "A store for Instagram pages in Iraq: customers order on their own, and the order reaches you ready on WhatsApp.",
+    product: "Product",
+    account: "Your account",
+    help: "Help",
+    whatsapp: "Message us on WhatsApp",
+    copyright: "© {year} Bayo",
   },
 };
 

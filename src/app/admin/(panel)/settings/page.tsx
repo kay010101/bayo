@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/admin";
 import { sql } from "@/lib/db";
 import { getSettings } from "@/lib/platform";
 import { AddAdminForm, ChangePasswordForm, SettingsForm } from "../../forms";
+import { PageHeader } from "../../ui";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -21,27 +22,30 @@ export default async function Settings() {
   ]);
   return (
     <div className="grid gap-6 max-w-3xl">
-      <header>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="text-muted mt-1">{t.sub}</p>
-      </header>
-      <section className="panel p-5 md:p-6">
+      <PageHeader title={t.title} sub={t.sub} />
+      <section className="panel p-5 md:p-7">
         <SettingsForm s={s} />
       </section>
-      <section className="panel p-5 md:p-6" aria-labelledby="admins">
+      <section className="panel p-5 md:p-7" aria-labelledby="admins">
         <h2 id="admins" className="text-lg font-bold">{t.admins}</h2>
         <ul className="mt-3 divide-y divide-line text-sm">
           {admins.map((a) => (
-            <li key={a.id} className="py-2.5 flex flex-wrap items-center gap-x-3">
-              <span className="font-medium">{a.name}{a.id === me.id && <span className="text-muted"> {t.you}</span>}</span>
-              <span className="text-muted" dir="ltr">{a.email}</span>
-              <span className="ms-auto text-xs text-muted">{a.last_login_at ? f(t.lastLogin, { date: fmtDateTime.format(new Date(a.last_login_at)) }) : t.never}</span>
+            <li key={a.id} className="py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="grid place-items-center w-9 h-9 shrink-0 rounded-full bg-chip text-sm font-semibold" aria-hidden>{a.name.trim().charAt(0).toUpperCase()}</span>
+              <span className="min-w-0 flex-1 basis-40">
+                <span className="flex flex-wrap items-center gap-x-2 font-medium">
+                  {a.name}
+                  {a.id === me.id && <span className="text-muted font-normal">{t.you}</span>}
+                </span>
+                <span className="block text-xs text-muted truncate"><bdi dir="ltr">{a.email}</bdi></span>
+              </span>
+              <span className="text-xs text-muted tabular-nums">{a.last_login_at ? f(t.lastLogin, { date: fmtDateTime.format(new Date(a.last_login_at)) }) : t.never}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-5"><AddAdminForm /></div>
+        <div className="mt-5 pt-5 border-t border-line"><AddAdminForm /></div>
       </section>
-      <section className="panel p-5 md:p-6" aria-labelledby="pw">
+      <section className="panel p-5 md:p-7" aria-labelledby="pw">
         <h2 id="pw" className="text-lg font-bold">{t.myPassword}</h2>
         <div className="mt-4"><ChangePasswordForm /></div>
       </section>

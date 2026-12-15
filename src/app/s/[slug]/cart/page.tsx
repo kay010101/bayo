@@ -35,8 +35,8 @@ export default async function CartPage({ params }: P) {
     ) as "hasCoupons"`;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8">
-      <h1 className="sf-display text-3xl font-bold">{m.store.cart.title}</h1>
+    <div className="mx-auto max-w-5xl px-4 pt-8 pb-10 md:pt-12">
+      <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight">{m.store.cart.title}</h1>
       <Checkout slug={slug} zones={zones} cod={store.cod_enabled} online={canPayOnline} coupons={hasCoupons} transfer={store.transfer_enabled && store.transfer_accounts.length > 0} />
     </div>
   );

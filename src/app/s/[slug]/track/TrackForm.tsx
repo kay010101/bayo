@@ -3,6 +3,7 @@
 import { useActionState, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { displayPhone, normalizeIraqiPhone } from "@/lib/iraq";
+import { SearchIcon } from "../_ui/icons";
 import { listPlaced, readPlacedRaw } from "../_ui/orderMemory";
 import { lookupOrders, type LookupState } from "./actions";
 import { OrderList } from "./OrderList";
@@ -24,7 +25,7 @@ export function TrackForm({ slug }: { slug: string }) {
   return (
     <section aria-labelledby="track-form-h">
       <form action={action} className="sf-card p-5 grid gap-3" noValidate>
-        <label id="track-form-h" htmlFor="track-phone" className="font-semibold">
+        <label id="track-form-h" htmlFor="track-phone" className="sf-label">
           {t.phone}
         </label>
         <input
@@ -44,17 +45,18 @@ export function TrackForm({ slug }: { slug: string }) {
           aria-invalid={state?.error ? true : undefined}
           aria-describedby={state?.error ? "track-err" : "track-privacy"}
         />
-        <button type="submit" className="sf-btn w-full" disabled={pending}>
+        <button type="submit" className="sf-btn w-full mt-1" disabled={pending} aria-busy={pending}>
+          {pending ? <span className="sf-spin" aria-hidden /> : <SearchIcon />}
           {pending ? t.searching : t.submit}
         </button>
-        <p id="track-privacy" className="sf-muted text-sm">
+        <p id="track-privacy" className="sf-muted text-sm text-pretty">
           {t.privacy}
         </p>
       </form>
 
       <div aria-live="polite" className="mt-6">
         {state?.error && (
-          <p id="track-err" role="alert" className="sf-bad font-semibold">
+          <p id="track-err" role="alert" className="sf-bad sf-card px-4 py-3 font-medium text-pretty">
             {state.error}
           </p>
         )}
@@ -65,7 +67,12 @@ export function TrackForm({ slug }: { slug: string }) {
               <OrderList slug={slug} orders={state.orders} />
             </>
           ) : (
-            <p className="sf-muted">{t.none}</p>
+            <div className="sf-card px-6 py-10 text-center grid justify-items-center">
+              <span className="sf-icon-well" aria-hidden>
+                <SearchIcon className="w-6 h-6" />
+              </span>
+              <p className="sf-muted mt-4 max-w-xs text-pretty">{t.none}</p>
+            </div>
           ))}
       </div>
     </section>

@@ -12,6 +12,7 @@ import { storeAccess } from "@/lib/platform";
 import { planFeatures } from "@/lib/plan";
 import { CartLink } from "./CartLink";
 import { Beacon } from "./_ui/Beacon";
+import { InstagramIcon, PauseIcon, PinIcon, WhatsAppIcon } from "./_ui/icons";
 import { Pixels } from "./_ui/Pixels";
 import { loadStore, storeI18n, storeLanguages } from "./store";
 
@@ -79,9 +80,9 @@ export default async function StoreLayout({ children, params }: P & { children: 
         dir={DIR[locale]}
         style={style}
       >
-        <header className="sf-line border-b">
+        <header className="sf-header sf-line border-b">
           <div className="mx-auto max-w-6xl px-4 h-16 flex items-center justify-between gap-3">
-            <Link href={`/s/${slug}`} className="flex items-center gap-2.5 min-w-0" aria-label={f(t.header.home, { store: store.name })}>
+            <Link href={`/s/${slug}`} className="flex items-center gap-3 min-w-0 rounded-full" aria-label={f(t.header.home, { store: store.name })}>
               {logo ? (
                 // A white plate keeps dark logos visible in dark mode too.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -94,11 +95,15 @@ export default async function StoreLayout({ children, params }: P & { children: 
                   className="w-10 h-10 shrink-0 rounded-full object-contain bg-white ring-1 ring-black/5"
                 />
               ) : (
-                <span className="w-10 h-10 shrink-0 rounded-full grid place-items-center font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
+                <span
+                  className="w-10 h-10 shrink-0 rounded-full grid place-items-center font-bold"
+                  style={{ background: "var(--accent)", color: "var(--accent-fg)", boxShadow: "0 0 0 1px var(--sf-btn-edge)" }}
+                  aria-hidden
+                >
                   {store.name.slice(0, 1)}
                 </span>
               )}
-              <span className="sf-display text-lg font-bold truncate">{store.name}</span>
+              <span className="sf-display text-lg font-bold leading-tight truncate">{store.name}</span>
             </Link>
             <div className="flex items-center gap-2 shrink-0">
               <LangSwitcher options={storeLanguages(store)} className="max-sm:[&_select]:w-28" />
@@ -113,12 +118,18 @@ export default async function StoreLayout({ children, params }: P & { children: 
 
         <main className="flex-1">
           {paused ? (
-            <div className="mx-auto max-w-md px-4 py-24 text-center">
-              <h1 className="sf-display text-2xl font-bold">{access.state === "suspended" ? t.paused.suspended : t.paused.title}</h1>
-              <p className="sf-muted mt-2">{t.paused.body}</p>
-              <a href={`https://wa.me/${store.whatsapp}`} className="sf-btn mt-6">
-                {t.paused.contact}
-              </a>
+            <div className="mx-auto max-w-md px-4 py-16 md:py-24">
+              <div className="sf-card px-6 py-12 text-center grid justify-items-center">
+                <span className="sf-icon-well" aria-hidden>
+                  <PauseIcon className="w-7 h-7" />
+                </span>
+                <h1 className="sf-display mt-5 text-2xl font-bold text-balance">{access.state === "suspended" ? t.paused.suspended : t.paused.title}</h1>
+                <p className="sf-muted mt-2 max-w-xs text-pretty">{t.paused.body}</p>
+                <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="sf-btn sf-wa mt-7 w-full sm:w-auto">
+                  <WhatsAppIcon />
+                  {t.paused.contact}
+                </a>
+              </div>
             </div>
           ) : (
             children
@@ -126,28 +137,49 @@ export default async function StoreLayout({ children, params }: P & { children: 
         </main>
 
         {/* Pages keep a WhatsApp button (and, on phones, a buy/checkout bar) fixed at the bottom: leave room for it. */}
-        <footer className="sf-line border-t mt-16 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-16">
-          <div className="mx-auto max-w-6xl px-4 py-8 flex flex-wrap items-center justify-between gap-4 text-sm">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline">
-                {t.footer.whatsapp}
-              </a>
-              <Link href={`/s/${slug}/track`} className="underline-offset-4 hover:underline">
-                {t.track.link}
-              </Link>
-              {store.instagram && (
-                <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener" className="underline-offset-4 hover:underline" dir="ltr">
-                  @{store.instagram}
-                </a>
-              )}
+        <footer className="sf-line border-t mt-20 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-10">
+          <div className="mx-auto max-w-6xl px-4 pt-10 grid gap-6 md:grid-cols-[1fr_auto] md:items-start">
+            <div className="min-w-0">
+              <p className="sf-display text-lg font-bold leading-tight">{store.name}</p>
+              {store.tagline && <p className="sf-muted mt-1 text-sm max-w-sm text-pretty">{store.tagline}</p>}
             </div>
-            {/* Pro (and trial) stores hide the "made with Bayo" line. */}
-            {!planFeatures(store).hideBranding && (
-              <Link href="/" className="sf-muted hover:underline underline-offset-4">
-                {t.footer.madeWith}
-              </Link>
-            )}
+            <nav aria-label={store.name} className="text-sm">
+              <ul className="flex flex-wrap items-center gap-x-6 gap-y-1">
+                <li>
+                  <a href={`https://wa.me/${store.whatsapp}`} target="_blank" rel="noopener" className="sf-foot-link">
+                    <WhatsAppIcon className="" />
+                    {t.footer.whatsapp}
+                  </a>
+                </li>
+                {store.instagram && (
+                  <li>
+                    <a href={`https://instagram.com/${store.instagram}`} target="_blank" rel="noopener" className="sf-foot-link">
+                      <InstagramIcon className="" />
+                      <span dir="ltr">@{store.instagram}</span>
+                    </a>
+                  </li>
+                )}
+                {!paused && (
+                  <li>
+                    <Link href={`/s/${slug}/track`} className="sf-foot-link">
+                      <PinIcon className="" />
+                      {t.track.link}
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </nav>
           </div>
+          {/* Pro (and trial) stores hide the "made with Bayo" line. */}
+          {!planFeatures(store).hideBranding && (
+            <div className="mx-auto max-w-6xl px-4 mt-8">
+              <p className="sf-line border-t pt-5 text-xs">
+                <Link href="/" className="sf-muted sf-link">
+                  {t.footer.madeWith}
+                </Link>
+              </p>
+            </div>
+          )}
         </footer>
       </div>
     </I18nProvider>

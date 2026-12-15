@@ -4,6 +4,7 @@ import { requireStore } from "@/lib/auth";
 import { pushPublicKey } from "@/lib/push";
 import { logout } from "../../(auth)/actions";
 import { NotificationsCard } from "../settings/NotificationsCard";
+import { Icon, PageHeader } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -19,15 +20,15 @@ export default async function AppPage() {
   const { m } = await getI18n();
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-3xl font-bold">{m.merchant.push.title}</h1>
-        <p className="text-muted mt-1 max-w-2xl">{m.merchant.push.note}</p>
-      </div>
+      <PageHeader title={m.merchant.push.title} sub={m.merchant.push.note} />
       <NotificationsCard publicKey={pushPublicKey()} titled={false} />
       {/* Phones have no sidebar: staff have no settings page, so logging out is offered here too. */}
       <section aria-label={m.dashboard.shell.account} className="md:hidden panel p-5 flex justify-end">
         <form action={logout}>
-          <button className="btn btn-sm btn-quiet min-h-11">{m.dashboard.shell.logout}</button>
+          <button className="btn btn-sm btn-quiet min-h-11">
+            <Icon name="logout" flip />
+            {m.dashboard.shell.logout}
+          </button>
         </form>
       </section>
     </div>

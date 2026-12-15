@@ -18,10 +18,10 @@ export function LoginForm() {
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{t.title}</h1>
-      <p className="mt-2 text-muted">{t.sub}</p>
+      <h1 className="text-[2rem] sm:text-4xl font-bold">{t.title}</h1>
+      <p className="mt-3 text-muted">{t.sub}</p>
 
-      <form ref={formRef} action={action} className="mt-8 grid gap-5" noValidate>
+      <form ref={formRef} action={action} className="mt-9 grid gap-6" noValidate>
         {live}
         <div className="field">
           <label htmlFor="login-phone" className={labelCls}>{m.auth.phone}</label>
@@ -52,12 +52,12 @@ export function LoginForm() {
           <FieldMsg id="pw-err" message={err("password") ? state?.error : undefined} />
         </div>
         <FieldMsg id="form-err" message={formErr} />
-        <SubmitButton pending={t.pending}>{t.submit}</SubmitButton>
+        <SubmitButton className="btn btn-primary w-full mt-1 active:scale-[0.98] motion-reduce:active:scale-100" pending={t.pending}>{t.submit}</SubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-muted">
+      <p className="mt-7 text-center text-muted">
         {t.noStore}{" "}
-        <Link href="/signup" className="text-bayo font-medium underline underline-offset-4 decoration-1 hover:decoration-2">
+        <Link href="/signup" className="inline-flex items-center min-h-11 text-bayo font-medium underline underline-offset-4 decoration-1 hover:decoration-2">
           {t.openFree}
         </Link>
       </p>

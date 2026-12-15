@@ -160,6 +160,7 @@ const en: typeof ar = {
     logTitle: "This store's log",
     noLog: "No changes by admins.",
     dangerTitle: "Delete store",
+    dangerZone: "Danger zone",
   },
   payments: {
     title: "Subscriptions",

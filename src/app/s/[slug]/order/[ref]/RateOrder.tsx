@@ -6,6 +6,7 @@ import { useI18n } from "@/i18n/client";
 import { f } from "@/i18n/format";
 import { imgUrl } from "@/lib/img";
 import { normalizeIraqiPhone } from "@/lib/iraq";
+import { CameraIcon, CheckIcon } from "../../_ui/icons";
 import { findPlaced, readPlacedRaw } from "../../_ui/orderMemory";
 
 const noop = () => () => {};
@@ -33,14 +34,14 @@ export function RateOrder({ slug, orderRef, items, reviewed }: { slug: string; o
   const name = typedName ?? (mine?.name ?? "").trim().split(/\s+/)[0] ?? "";
 
   return (
-    <section className="sf-card mt-8 p-5 text-start" aria-labelledby="rate-title">
-      <h2 id="rate-title" className="sf-display text-xl font-bold">{t.title}</h2>
+    <section className="sf-card mt-6 p-5 text-start" aria-labelledby="rate-title">
+      <h2 id="rate-title" className="sf-display text-lg font-bold">{t.title}</h2>
       <p className="sf-muted mt-1 text-sm text-pretty">{t.intro}</p>
 
       <div className="mt-4 grid gap-3">
         {!knownPhone && (
           <label className="grid gap-1.5">
-            <span className="font-medium">{t.phone}</span>
+            <span className="sf-label">{t.phone}</span>
             <input
               id="review-phone"
               className={`sf-input ${dir === "rtl" ? "text-end" : ""}`}
@@ -66,7 +67,7 @@ export function RateOrder({ slug, orderRef, items, reviewed }: { slug: string; o
           </label>
         )}
         <label className="grid gap-1.5">
-          <span className="font-medium">{t.name}</span>
+          <span className="sf-label">{t.name}</span>
           <input
             className="sf-input"
             type="text"
@@ -155,7 +156,10 @@ function ProductReview({
     return (
       <div>
         {head}
-        <p role="status" className="mt-3 font-medium">{done === "thanks" ? t.thanks : t.done}</p>
+        <p role="status" className="mt-3 font-medium flex items-center gap-2">
+          <CheckIcon className="sf-tick w-[18px] h-[18px]" />
+          {done === "thanks" ? t.thanks : t.done}
+        </p>
       </div>
     );
   }
@@ -269,7 +273,7 @@ function ProductReview({
       {rating > 0 && (
         <div className="mt-3 grid gap-3">
           <label className="grid gap-1.5">
-            <span className="font-medium">{t.body}</span>
+            <span className="sf-label">{t.body}</span>
             <textarea
               className="sf-input min-h-24 resize-y"
               dir="auto"
@@ -302,12 +306,13 @@ function ProductReview({
                 disabled={!!phase}
                 onChange={(e) => onPhoto(e.target.files?.[0])}
               />
+              <CameraIcon className="w-[18px] h-[18px]" />
               {phase === "preparing" ? t.preparing : photo ? t.photoChange : t.photo}
             </label>
             {photo && !phase && (
               <button
                 type="button"
-                className="sf-muted min-h-11 px-2 text-sm underline underline-offset-4"
+                className="sf-muted sf-link min-h-11 px-2 text-sm"
                 onClick={() => {
                   setPhoto(null);
                   setPreview(null);
@@ -319,6 +324,7 @@ function ProductReview({
           </div>
 
           <button type="submit" className="sf-btn w-full" disabled={!!phase}>
+            {phase === "sending" && <span className="sf-spin" aria-hidden />}
             {phase === "sending" ? t.sending : t.submit}
           </button>
         </div>

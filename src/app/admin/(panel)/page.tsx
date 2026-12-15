@@ -5,7 +5,8 @@ import { getI18n } from "@/i18n/server";
 import { sql, type Store } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { getSettings } from "@/lib/platform";
-import { DailyBars, Empty, Stat, StoreBadge } from "../ui";
+import { iconProps, rowLink } from "../tones";
+import { DailyBars, Empty, PageHeader, SectionHead, Stat, StoreBadge } from "../ui";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -62,49 +63,64 @@ export default async function Overview() {
 
   const mrr = c.paid_basic * settings.price_basic + c.paid_pro * settings.price_pro;
 
-  return (
-    <div className="grid gap-8">
-      <header>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="text-muted mt-1">{t.sub}</p>
-      </header>
+  const waIcon = (
+    <svg {...iconProps} className="w-[18px] h-[18px]">
+      <path d="M4 20l1.3-4A8 8 0 1 1 8.2 19z" />
+      <path d="M9.5 9.5c0 2.5 2.5 5 5 5" />
+    </svg>
+  );
 
-      <section aria-label={t.statsLabel} className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label={t.allStores} value={n(c.total)} sub={f(t.newThisWeek, { n: n(c.new7) })} />
+  return (
+    <div className="grid gap-10">
+      <PageHeader title={t.title} sub={t.sub} />
+
+      {/* Money is the headline (dark tile), platform counts follow; two rows of four columns with nothing left over. */}
+      <section aria-label={t.statsLabel} className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Stat featured wide label={t.mrr} value={money(mrr, locale)} sub={f(t.received, { amount: money(Number(rev.month), locale) })} />
         <Stat label={t.subscribers} value={n(c.paid_basic + c.paid_pro)} sub={`${n(c.paid_basic)} ${m.common.plans.basic} · ${n(c.paid_pro)} ${m.common.plans.pro}`} />
         <Stat label={t.inTrial} value={n(c.trial)} sub={f(t.trialSub, { expired: n(c.expired), suspended: n(c.suspended) })} />
-        <Stat label={t.mrr} value={money(mrr, locale)} sub={f(t.received, { amount: money(Number(rev.month), locale) })} />
+        <Stat label={t.allStores} value={n(c.total)} sub={f(t.newThisWeek, { n: n(c.new7) })} />
         <Stat label={t.ordersToday} value={n(o.today)} sub={f(t.orders30, { n: n(o.d30) })} />
-        <Stat label={t.gmv} value={money(Number(o.gmv30), locale)} sub={t.gmvSub} />
+        <Stat wide label={t.gmv} value={money(Number(o.gmv30), locale)} sub={t.gmvSub} />
       </section>
 
-      <section aria-label={`${t.chartSignups} · ${t.chartOrders}`} className="grid lg:grid-cols-2 gap-4">
+      <section aria-label={`${t.chartSignups} · ${t.chartOrders}`} className="grid lg:grid-cols-2 gap-3 sm:gap-4">
         <DailyBars title={t.chartSignups} data={signups} unit={m.admin.count.stores} />
         <DailyBars title={t.chartOrders} data={orders} unit={m.admin.count.orders} />
       </section>
 
       <section aria-labelledby="follow">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="follow" className="text-xl font-bold">{t.followTitle}</h2>
+        <SectionHead id="follow" title={t.followTitle}>
           <span className="text-sm text-muted">{t.followSub}</span>
-        </div>
+        </SectionHead>
         <div className="mt-4">
           {followUp.length === 0 ? (
-            <Empty>{t.followEmpty}</Empty>
+            <Empty icon="check">{t.followEmpty}</Empty>
           ) : (
             <ul className="panel divide-y divide-line">
               {followUp.map((s) => {
                 // Written in the admin's current language (Iraqi Arabic by default).
                 const msg = f(s.plan === "trial" ? t.waTrial : t.waPlan, { owner: s.owner ?? "", store: s.name });
                 return (
-                  <li key={s.id} className="flex flex-wrap items-center gap-3 p-4">
-                    <Link href={`/admin/stores/${s.id}`} className="inline-flex items-center min-h-11 font-semibold hover:underline underline-offset-4 min-w-0 truncate">
-                      {s.name}
-                    </Link>
-                    <StoreBadge store={s} />
-                    {s.phone && <span className="text-sm text-muted" dir="ltr">{displayPhone(s.phone)}</span>}
+                  <li key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 sm:px-5 py-3">
+                    <div className="min-w-0 flex-1 basis-56">
+                      <div className="flex flex-wrap items-center gap-x-3">
+                        <Link href={`/admin/stores/${s.id}`} className={`inline-flex items-center min-h-11 min-w-0 truncate ${rowLink}`}>
+                          {s.name}
+                        </Link>
+                        <StoreBadge store={s} />
+                      </div>
+                      {(s.owner || s.phone) && (
+                        <p className="-mt-1 pb-1 text-sm text-muted">
+                          {s.owner}
+                          {s.owner && s.phone && " · "}
+                          {s.phone && <span dir="ltr" className="tabular-nums">{displayPhone(s.phone)}</span>}
+                        </p>
+                      )}
+                    </div>
                     {s.phone && (
-                      <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost min-h-11 ms-auto">
+                      <a href={`https://wa.me/${s.phone}?text=${encodeURIComponent(msg)}`} target="_blank" rel="noopener" className="btn btn-sm btn-quiet min-h-11 ms-auto active:scale-[0.98] motion-reduce:active:scale-100">
+                        {waIcon}
                         {t.whatsapp}
                         <span className="sr-only"> {m.admin.newTab}</span>
                       </a>
@@ -118,18 +134,24 @@ export default async function Overview() {
       </section>
 
       <section aria-labelledby="recent">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 id="recent" className="text-xl font-bold">{t.recentTitle}</h2>
-          <Link href="/admin/stores" className="inline-flex items-center min-h-11 text-sm font-medium text-bayo underline underline-offset-4">{t.allStoresLink}</Link>
-        </div>
-        <ul className="mt-4 panel divide-y divide-line">
+        <SectionHead id="recent" title={t.recentTitle}>
+          <Link href="/admin/stores" className="inline-flex items-center gap-1 min-h-11 text-sm font-medium text-bayo underline decoration-transparent hover:decoration-current underline-offset-4 transition-[text-decoration-color] duration-(--dur-fast)">
+            {t.allStoresLink}
+            <svg {...iconProps} className="w-4 h-4 rtl:-scale-x-100">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </Link>
+        </SectionHead>
+        <ul className="mt-4 panel divide-y divide-line overflow-hidden">
           {recent.map((s) => (
             <li key={s.id}>
-              <Link href={`/admin/stores/${s.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-paper/60">
-                <span className="font-semibold min-w-0 truncate">{s.name}</span>
-                <span className="text-sm text-muted" dir="ltr">/s/{s.slug}</span>
-                <StoreBadge store={s} />
-                <span className="ms-auto text-sm text-muted">{fmtDate.format(new Date(s.created_at))}</span>
+              <Link href={`/admin/stores/${s.id}`} className="grid grid-cols-[1fr_auto] sm:flex sm:flex-wrap items-center gap-x-4 gap-y-1 px-4 sm:px-5 py-3.5 transition-colors duration-(--dur-fast) hover:bg-chip/50 focus-visible:-outline-offset-2 motion-reduce:transition-none">
+                <span className="min-w-0">
+                  <span className="block font-semibold truncate">{s.name}</span>
+                  <span className="block text-xs text-muted truncate"><bdi dir="ltr">/s/{s.slug}</bdi></span>
+                </span>
+                <span className="justify-self-end"><StoreBadge store={s} /></span>
+                <span className="sm:ms-auto text-xs sm:text-sm text-muted tabular-nums col-span-2">{fmtDate.format(new Date(s.created_at))}</span>
               </Link>
             </li>
           ))}

@@ -26,15 +26,16 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
   const [slug, setSlug] = useState(state?.values?.slug ?? "");
   const err = (f: string) => state?.field === f;
   const msg = (f: string) => (err(f) ? state?.error : undefined);
+  const slugShapeOk = /^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$/.test(slug);
   // An error that is not about one field (sign-ups were just closed): shown above the button.
   const formErr = state?.error && !state.field ? state.error : undefined;
 
   return (
     <>
-      <h1 className="text-3xl font-bold">{t.title}</h1>
-      <p className="mt-2 text-muted">{f(t.sub, { days: trialDays })}</p>
+      <h1 className="text-[2rem] sm:text-4xl font-bold">{t.title}</h1>
+      <p className="mt-3 text-muted">{f(t.sub, { days: trialDays })}</p>
 
-      <form ref={formRef} action={action} className="mt-8 grid gap-5" noValidate>
+      <form ref={formRef} action={action} className="mt-9 grid gap-6" noValidate>
         {live}
         <div className="field">
           <label htmlFor="su-name" className={labelCls}>{t.name}</label>
@@ -53,18 +54,21 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
 
         <div className="field">
           <label htmlFor="su-slug" className={labelCls}>{t.slug}</label>
-          {/* The prefix and the input read as one field; the ring matches .input:focus. */}
+          {/* The prefix and the input read as one field: the address is its own live preview while they type.
+              Border and ring match .input (and .input:focus), red when the server refused the link. */}
           <div
-            className={`flex items-stretch rounded-[12px] border bg-surface overflow-hidden focus-within:border-bayo focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-bayo)_22%,transparent)] ${
-              err("slug") ? "border-bad" : "border-line"
+            className={`flex items-stretch rounded-[12px] border bg-surface overflow-hidden transition-[border-color,box-shadow] duration-(--dur-fast) motion-reduce:transition-none ${
+              err("slug")
+                ? "border-bad shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-bad)_14%,transparent)]"
+                : "border-field focus-within:border-bayo focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-bayo)_22%,transparent)]"
             }`}
             dir="ltr"
           >
-            <span className="px-3 grid place-items-center text-muted bg-paper text-sm border-e border-line" aria-hidden>bayo/s/</span>
+            <span className="ps-3.5 pe-1 grid place-items-center text-muted select-none" aria-hidden>bayo/s/</span>
             <input
               id="su-slug"
               name="slug"
-              className="flex-1 min-w-0 min-h-[48px] px-3 outline-none bg-transparent"
+              className="flex-1 min-w-0 min-h-[46px] ps-0 pe-3 outline-none bg-transparent font-medium placeholder:font-normal"
               required
               value={slug}
               onChange={(e) => setSlug(toSlug(e.target.value))}
@@ -75,6 +79,15 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
               spellCheck={false}
               {...errProps(err("slug"), "slug-err", "slug-help")}
             />
+            {/* The link has the right shape (3 to 30 letters, digits or dashes). Whether it is free is the server's answer. */}
+            {slugShapeOk && !err("slug") && (
+              <span className="grid place-items-center pe-3.5 text-ok transition-[opacity,scale] duration-(--dur-base) ease-(--ease-soft) starting:opacity-0 starting:scale-75 motion-reduce:transition-none" aria-hidden>
+                <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M8 12.5l2.7 2.7L16 9.8" />
+                </svg>
+              </span>
+            )}
           </div>
           <small id="slug-help">{t.slugHelp}</small>
           <FieldMsg id="slug-err" message={msg("slug")} />
@@ -113,12 +126,12 @@ export function SignupForm({ trialDays }: { trialDays: number }) {
         </div>
 
         <FieldMsg id="form-err" message={formErr} />
-        <SubmitButton pending={t.pending}>{t.submit}</SubmitButton>
+        <SubmitButton className="btn btn-primary w-full mt-1 active:scale-[0.98] motion-reduce:active:scale-100" pending={t.pending}>{t.submit}</SubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-muted">
+      <p className="mt-7 text-center text-muted">
         {t.haveAccount}{" "}
-        <Link href="/login" className="text-bayo font-medium underline underline-offset-4 decoration-1 hover:decoration-2">
+        <Link href="/login" className="inline-flex items-center min-h-11 text-bayo font-medium underline underline-offset-4 decoration-1 hover:decoration-2">
           {t.login}
         </Link>
       </p>

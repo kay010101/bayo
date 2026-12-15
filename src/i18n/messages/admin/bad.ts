@@ -160,6 +160,7 @@ const bad: typeof ar = {
     logTitle: "تۆمارا ڤێ فرۆشگەهێ",
     noLog: "ئەدمینی چ گوهۆڕین نەکرینە.",
     dangerTitle: "ژێبرنا فرۆشگەهێ",
+    dangerZone: "دەڤەرا مەترسیێ",
   },
   payments: {
     title: "ئابوونە",

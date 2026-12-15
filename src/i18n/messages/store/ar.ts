@@ -281,6 +281,10 @@ const ar = {
       failed: "ما وصل التقييم. تأكد من الإنترنت وجرّب مرة ثانية",
     },
   },
+  /** Wave 6 storefront polish. */
+  polish: {
+    trustWa: "بعد الطلب تبعثه للمتجر على الواتساب ويأكّده وياك",
+  },
   courier: {
     title: "طلبات المندوب",
     hello: "هلا {name}",

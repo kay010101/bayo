@@ -7,6 +7,7 @@ import { useI18n } from "@/i18n/client";
 import { f } from "@/i18n/format";
 import { displayPhone } from "@/lib/iraq";
 import { addStaff, removeStaff, resetStaffPassword, type Credentials, type TeamState } from "./actions";
+import { BTN_WHATSAPP, CARD, H2, Icon } from "../_ui/kit";
 
 function Result({ state }: { state: TeamState }) {
   const { m } = useI18n();
@@ -31,7 +32,7 @@ function CredentialsCard({ creds, storeName, loginUrl, onDone }: {
   const message = f(t.message, { name: creds.name, store: storeName, url: loginUrl, phone, password: creds.password });
   const wa = `https://wa.me/${creds.phone}?text=${encodeURIComponent(message)}`;
   return (
-    <div role="status" className="rounded-[18px] bg-paper ring-2 ring-bayo p-4 sm:p-5 grid gap-4">
+    <div role="status" className="rounded-[20px] bg-paper ring-2 ring-bayo p-4 sm:p-5 grid gap-4 motion-safe:animate-[bubble-in_var(--dur-base)_var(--ease-soft)]">
       <div>
         <p className="font-semibold">{f(creds.kind === "reset" ? t.resetTitle : t.title, { name: creds.name })}</p>
         <p className="text-sm text-muted mt-1">{t.body}</p>
@@ -54,11 +55,12 @@ function CredentialsCard({ creds, storeName, loginUrl, onDone }: {
         </div>
       </dl>
       <div className="flex flex-wrap gap-2">
-        <a href={wa} target="_blank" rel="noopener" className="btn btn-primary max-sm:w-full">
+        <a href={wa} target="_blank" rel="noopener" className={`btn ${BTN_WHATSAPP} max-sm:w-full`}>
+          <Icon name="chat" />
           {t.whatsapp}
         </a>
         <CopyButton text={message} label={t.copyMessage} done={t.copied} className="btn btn-quiet max-sm:w-full" />
-        <button type="button" onClick={onDone} className="btn btn-ghost max-sm:w-full sm:ms-auto">
+        <button type="button" onClick={onDone} className="btn btn-quiet max-sm:w-full sm:ms-auto">
           {t.done}
         </button>
       </div>
@@ -73,8 +75,8 @@ export function AddStaffForm({ storeName, loginUrl }: { storeName: string; login
   const t = m.dashboard.team.add;
   const creds = state?.creds && state.nonce !== dismissed ? state.creds : null;
   return (
-    <section aria-labelledby="team-add" className="panel p-5 md:p-7 grid gap-5">
-      <h2 id="team-add" className="text-xl font-semibold">{t.title}</h2>
+    <section aria-labelledby="team-add" className={`${CARD} grid gap-5`}>
+      <h2 id="team-add" className={H2}>{t.title}</h2>
       {creds ? (
         <CredentialsCard creds={creds} storeName={storeName} loginUrl={loginUrl} onDone={() => setDismissed(state?.nonce)} />
       ) : (

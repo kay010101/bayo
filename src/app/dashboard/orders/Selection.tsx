@@ -5,6 +5,8 @@ import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { bulkAssignCourier, bulkSetStatus } from "./actions";
 import { STATUSES } from "./filters";
+import { Spinner } from "@/components/FormBits";
+import { Icon } from "../_ui/kit";
 
 type Ctx = {
   selected: string[];
@@ -58,12 +60,13 @@ export function SelectionTools() {
   const { selected, set, allIds, newIds } = useSelection();
   const { m } = useI18n();
   const t = m.merchant.orderTools.select;
-  const chip = "rounded-full px-3 h-9 max-sm:h-11 text-sm font-medium bg-surface ring-1 ring-line hover:bg-chip disabled:opacity-50";
+  const chip =
+    "inline-flex items-center gap-1.5 rounded-full px-3.5 h-9 max-sm:h-11 text-sm font-medium text-muted hover:text-ink ring-1 ring-line hover:ring-field active:bg-chip transition-colors duration-(--dur-fast) disabled:opacity-50";
   return (
     <div role="group" aria-label={t.tools} className="flex flex-wrap items-center gap-2">
       {newIds.length > 0 && (
         <button type="button" className={chip} onClick={() => set(newIds)}>
-          {t.allNew} ({newIds.length})
+          {t.allNew} <span className="tabular-nums">({newIds.length})</span>
         </button>
       )}
       <button type="button" className={chip} onClick={() => set(allIds)}>
@@ -103,16 +106,17 @@ export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name:
       {n > 0 && (
         <div
           className="fixed inset-x-3 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 md:inset-x-auto md:start-[calc(250px+2.5rem)] md:w-[min(calc(100vw-250px-5rem),59rem)]
-            rounded-[22px] bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line shadow-[0_10px_30px_rgba(28,20,51,0.25)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)]
-            p-3 flex flex-wrap items-center gap-2"
+            rounded-[24px] bg-ink text-paper dark:bg-surface dark:text-ink shadow-float
+            p-3 ps-4 flex flex-wrap items-center gap-2 motion-safe:animate-[bubble-in_var(--dur-base)_var(--ease-soft)]"
         >
-          <span className="font-semibold px-1 me-auto">{f(t.count, { n: num(n, locale) })}</span>
+          <span className="font-semibold tabular-nums me-auto">{f(t.count, { n: num(n, locale) })}</span>
           <a
             href={`/dashboard/orders/print?ids=${selected.join(",")}`}
             target="_blank"
             rel="noopener"
             className="btn btn-sm btn-primary max-sm:min-h-11"
           >
+            <Icon name="printer" />
             {t.print}
           </a>
           <form
@@ -140,7 +144,8 @@ export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name:
               ))}
             </select>
             <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending} aria-busy={pending}>
-              {pending ? m.common.loading : t.apply}
+              {pending && <Spinner className="w-4 h-4" />}
+              {t.apply}
             </button>
           </form>
           {couriers.length > 0 && (
@@ -172,15 +177,17 @@ export function SelectionBar({ couriers = [] }: { couriers?: { id: string; name:
                 ))}
               </select>
               <button className="btn btn-sm btn-quiet shrink-0 max-sm:min-h-11" disabled={pending || !courier} aria-busy={pending}>
-                {pending ? m.common.loading : tb.apply}
+                {pending && <Spinner className="w-4 h-4" />}
+                {tb.apply}
               </button>
             </form>
           )}
-          {msg?.error && <p role="alert" className="basis-full text-sm px-1">{msg.error}</p>}
+          {msg?.error && <p role="alert" className="basis-full text-sm font-medium">{msg.error}</p>}
         </div>
       )}
       {n === 0 && msg?.ok && (
-        <p aria-hidden className="fixed inset-x-3 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 md:inset-x-auto md:start-[calc(250px+2.5rem)] rounded-full bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line px-5 py-3 text-sm text-center">
+        <p aria-hidden className="fixed inset-x-3 z-30 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-5 md:inset-x-auto md:start-[calc(250px+2.5rem)] rounded-full bg-ink text-paper dark:bg-surface dark:text-ink shadow-float px-5 py-3 text-sm font-medium flex items-center justify-center gap-2 motion-safe:animate-[bubble-in_var(--dur-base)_var(--ease-soft)]">
+          <Icon name="check" />
           {msg.ok}
         </p>
       )}

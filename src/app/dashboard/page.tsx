@@ -7,14 +7,10 @@ import { requireStore } from "@/lib/auth";
 import { sql, type Order } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
 import { DayBars, type DayPoint } from "./analytics/_ui/DayBars";
+import { Badge, CARD, EmptyState, H2, Icon, PageHeader, pill, toneOf } from "./_ui/kit";
 
 const PERIODS = [7, 30] as const;
 type Period = (typeof PERIODS)[number];
-
-const pill = (on: boolean) =>
-  `shrink-0 rounded-full px-4 h-11 md:h-10 grid place-items-center text-sm font-medium whitespace-nowrap ${
-    on ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white" : "bg-surface ring-1 ring-line hover:bg-chip"
-  }`;
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const { store, role } = await requireStore();
@@ -131,13 +127,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
   return (
     <div className="grid gap-8">
-      <div>
-        <h1 className="text-3xl font-bold">{f(t.helloTitle, { name: store.name })}</h1>
-        <p className="mt-1 text-muted">{a.sub}</p>
-      </div>
+      <PageHeader title={f(t.helloTitle, { name: store.name })} sub={a.sub} />
 
       {/* Store link: the thing they came for */}
-      <section className="panel p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+      <section className={`${CARD} flex flex-col md:flex-row md:items-center gap-4 justify-between`}>
         <div className="min-w-0">
           <h2 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>
             {t.linkTitle}
@@ -153,33 +146,34 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           <CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-sm btn-primary max-md:min-h-11" />
           <Link href={`/s/${store.slug}`} target="_blank" className="btn btn-sm btn-quiet max-md:min-h-11">
             {t.open}
+            <Icon name="external" className="w-4 h-4 text-muted" flip />
           </Link>
         </div>
       </section>
 
       {doneCount < steps.length && (
-        <section className="panel p-5 md:p-6" aria-labelledby="setup">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="setup" className="text-xl font-semibold">
+        <section className={CARD} aria-labelledby="setup">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="setup" className={H2}>
               {t.setup.title}
             </h2>
-            <span className="text-sm text-muted">
+            <span className="text-sm text-muted tabular-nums shrink-0">
               {f(t.setup.progress, { done: num(doneCount, locale), total: num(steps.length, locale) })}
             </span>
           </div>
-          <div className="mt-3 h-2 rounded-full bg-line overflow-hidden" aria-hidden>
+          <div className="mt-4 h-1.5 rounded-full bg-line overflow-hidden" aria-hidden>
             <div className="h-full bg-bayo rounded-full" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
           </div>
-          <ol className="mt-5 grid gap-4">
+          <ol className="mt-5 grid divide-y divide-line">
             {steps.map((s, i) => (
-              <li key={s.key} className="flex gap-3 sm:gap-4 items-start">
+              <li key={s.key} className="flex gap-3 sm:gap-4 items-start py-3.5 first:pt-0 last:pb-0">
                 <span
-                  className={`mt-0.5 w-8 h-8 shrink-0 rounded-full grid place-items-center text-sm font-bold ${
+                  className={`w-8 h-8 shrink-0 rounded-full grid place-items-center text-sm font-semibold tabular-nums ${
                     s.done ? "bg-ok text-white dark:text-paper" : "ring-1 ring-line bg-surface"
                   }`}
                   aria-hidden
                 >
-                  {s.done ? "✓" : num(i + 1, locale)}
+                  {s.done ? <Icon name="check" className="w-4 h-4" /> : num(i + 1, locale)}
                 </span>
                 {/* Phones: the button goes under the text so the step keeps the full width of the card. */}
                 <div className="flex-1 min-w-0 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
@@ -202,7 +196,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       {/* ---- Analytics: one period switch scopes every figure under it. */}
       <section aria-labelledby="perf" className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="perf" className="text-xl font-semibold">
+          <h2 id="perf" className={H2}>
             {a.title}
           </h2>
           <nav aria-label={a.periodLabel} className="flex gap-2">
@@ -224,10 +218,10 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         {/* Phones: three short counts in a row, the two money figures under them. */}
         <div aria-label={a.tiles.label} role="group" className="grid grid-cols-6 lg:grid-cols-5 gap-3">
           {tiles.map((s) => (
-            <div key={s.key} className={`panel p-4 md:p-5 min-w-0 ${s.cls} lg:col-span-1`}>
+            <div key={s.key} className={`panel p-4 md:p-5 min-w-0 flex flex-col ${s.cls} lg:col-span-1`}>
               <div className="text-sm text-muted leading-snug">{s.label}</div>
               <div
-                className={`display mt-1 font-bold [overflow-wrap:anywhere] ${
+                className={`display mt-auto pt-2 font-bold tabular-nums leading-tight [overflow-wrap:anywhere] ${
                   s.money ? "text-xl md:text-2xl" : "text-2xl md:text-3xl"
                 }`}
               >
@@ -240,24 +234,18 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <p className="text-xs text-muted">{a.note}</p>
 
         {nothingYet ? (
-          <div className="panel px-6 py-10 md:p-12 text-center">
-            <span aria-hidden className="mx-auto w-14 h-14 rounded-full bg-chip text-bayo grid place-items-center">
-              <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
-                <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
-              </svg>
-            </span>
-            <h3 className="mt-4 text-lg font-semibold">{a.empty.title}</h3>
-            <p className="mt-1 text-muted leading-relaxed max-w-md mx-auto">{a.empty.body}</p>
-            <div className="mt-5 flex justify-center">
-              <CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-primary min-h-11" />
-            </div>
-          </div>
+          <EmptyState
+            icon="link"
+            title={a.empty.title}
+            action={<CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-primary min-h-11" />}
+          >
+            {a.empty.body}
+          </EmptyState>
         ) : (
           <>
             {/* Two measures of different size: two charts, never one with two axes. */}
             <div className="grid gap-4 lg:grid-cols-5">
-              <div className="panel p-5 md:p-6 lg:col-span-3 min-w-0">
+              <div className={`${CARD} lg:col-span-3 min-w-0`}>
                 {orders > 0 ? (
                   <DayBars
                     title={a.charts.orders}
@@ -273,7 +261,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   </>
                 )}
               </div>
-              <div className="panel p-5 md:p-6 lg:col-span-2 min-w-0">
+              <div className={`${CARD} lg:col-span-2 min-w-0`}>
                 {visits > 0 ? (
                   <DayBars
                     title={a.charts.visits}
@@ -294,7 +282,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
             <div className="grid gap-4 lg:grid-cols-5">
               {/* Top products: a ranked list with units and views (numbers in columns, so tabular). */}
-              <div className="panel p-5 md:p-6 lg:col-span-3 min-w-0">
+              <div className={`${CARD} lg:col-span-3 min-w-0`}>
                 <h3 className="font-semibold">{a.products.title}</h3>
                 {topProducts.length === 0 ? (
                   <div className="mt-2">{hint(a.empty.noProducts)}</div>
@@ -316,9 +304,9 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                               <div className="flex items-center gap-3 min-w-0">
                                 {src ? (
                                   // eslint-disable-next-line @next/next/no-img-element
-                                  <img src={src} alt="" width={40} height={40} loading="lazy" className="w-10 h-10 shrink-0 rounded-lg object-cover bg-chip" />
+                                  <img src={src} alt="" width={40} height={40} loading="lazy" className="w-10 h-10 shrink-0 rounded-[12px] object-cover bg-chip" />
                                 ) : (
-                                  <span aria-hidden className="w-10 h-10 shrink-0 rounded-lg bg-chip" />
+                                  <span aria-hidden className="w-10 h-10 shrink-0 rounded-[12px] bg-chip" />
                                 )}
                                 <span className="font-medium line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span>
                               </div>
@@ -334,7 +322,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
               </div>
 
               {/* Governorates: thin bars, every value labelled at the tip, so no hover is needed. */}
-              <div className="panel p-5 md:p-6 lg:col-span-2 min-w-0">
+              <div className={`${CARD} lg:col-span-2 min-w-0`}>
                 <h3 className="font-semibold">{a.places.title}</h3>
                 {places.length === 0 ? (
                   <div className="mt-2">{hint(a.empty.noPlaces)}</div>
@@ -371,26 +359,33 @@ export default async function Overview({ searchParams }: { searchParams: Promise
 
       <section>
         <div className="flex items-center justify-between gap-4">
-          <h2 className="text-xl font-semibold">{t.recent.title}</h2>
+          <h2 className={H2}>{t.recent.title}</h2>
           {recent.length > 0 && (
-            <Link href="/dashboard/orders" className="text-bayo font-medium shrink-0 min-h-11 inline-flex items-center px-1">
+            <Link href="/dashboard/orders" className="text-bayo text-sm font-medium shrink-0 min-h-11 inline-flex items-center gap-1 px-1 hover:underline underline-offset-4">
               {t.recent.all}
+              <Icon name="chevron" className="w-4 h-4" flip />
             </Link>
           )}
         </div>
         {recent.length === 0 ? (
-          <p className="mt-4 panel p-6 text-muted leading-relaxed">{t.recent.empty}</p>
+          <EmptyState
+            icon="receipt"
+            className="mt-3"
+            action={<CopyButton text={link} label={t.copyLink} done={t.linkCopied} className="btn btn-sm btn-quiet min-h-11" />}
+          >
+            {t.recent.empty}
+          </EmptyState>
         ) : (
-          <ul className="mt-4 panel divide-y divide-line overflow-hidden">
+          <ul className="mt-3 panel divide-y divide-line overflow-hidden">
             {recent.map((o) => (
               <li key={o.id}>
                 <Link
                   href={`/dashboard/orders#${o.ref}`}
-                  className="flex items-center gap-3 sm:gap-4 p-4 hover:bg-paper/60"
+                  className="flex items-center gap-3 sm:gap-4 px-5 py-4 transition-colors duration-(--dur-fast) hover:bg-paper/60 active:bg-paper focus-visible:-outline-offset-2"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="font-medium truncate">{o.customer_name}</div>
-                    <div className="text-sm text-muted">
+                    <div className="text-sm text-muted truncate">
                       {f(t.recent.line, {
                         place: m.common.governorates[o.governorate] ?? o.governorate,
                         items: plural(t.recent.items, o.items.reduce((a, i) => a + i.qty, 0)),
@@ -399,7 +394,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
                   </div>
                   {/* Phones: price over status at the end, so the name keeps its room. */}
                   <div className="shrink-0 flex flex-col-reverse items-end gap-1.5 sm:flex-row sm:items-center sm:gap-4">
-                    <span className="chip">{m.common.orderStatus[o.status] ?? o.status}</span>
+                    <Badge tone={toneOf("order", o.status)} dot={o.status === "new"}>{m.common.orderStatus[o.status] ?? o.status}</Badge>
                     <span className="tag tag-flat text-sm">{money(o.total, locale)}</span>
                   </div>
                 </Link>

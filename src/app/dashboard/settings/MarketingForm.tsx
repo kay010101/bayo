@@ -43,8 +43,8 @@ export function MarketingForm({ meta, tiktok }: { meta: string; tiktok: string }
   );
 
   return (
-    <section className="panel p-5 md:p-7">
-      <h2 className="text-xl font-semibold">{t.title}</h2>
+    <section id="set-marketing" aria-labelledby="set-marketing-title" className="panel p-5 md:p-6 scroll-mt-32 lg:scroll-mt-24">
+      <h2 id="set-marketing-title" className="text-lg md:text-xl font-semibold">{t.title}</h2>
       <p className="text-sm text-muted mt-1">{t.note}</p>
       {/* Keyed by the saved IDs: after saving, the inputs show the clean ID even if the whole code was pasted. */}
       <form key={`${meta}|${tiktok}`} action={action} onReset={keepFormValues} className="mt-5 grid gap-5" noValidate>
@@ -58,7 +58,7 @@ export function MarketingForm({ meta, tiktok }: { meta: string; tiktok: string }
         <p className="text-sm text-muted">
           {t.privacy} {t.clearHint}
         </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-5">
           <SubmitButton className="btn btn-primary max-sm:w-full" pending={m.common.loading}>
             {t.save}
           </SubmitButton>

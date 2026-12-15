@@ -242,6 +242,13 @@ const ar = {
   },
   footer: {
     made: "صُنع بالعراق لبيجات العراق",
+    /** One honest line about what Bayo is. */
+    about: "متجر لبيجات الإنستا بالعراق: الزبون يطلب بنفسه، والطلب يوصلك جاهز على الواتساب.",
+    product: "المنتج",
+    account: "حسابك",
+    help: "المساعدة",
+    whatsapp: "راسلنا على الواتساب",
+    copyright: "© {year} بايو",
   },
 };
 

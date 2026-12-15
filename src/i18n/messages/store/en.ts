@@ -276,6 +276,10 @@ const en: typeof ar = {
       failed: "Your review didn't send. Check your internet and try again",
     },
   },
+  /** Wave 6 storefront polish. */
+  polish: {
+    trustWa: "After ordering, you send it to the store on WhatsApp and they confirm it with you",
+  },
   courier: {
     title: "Courier orders",
     hello: "Hi {name}",

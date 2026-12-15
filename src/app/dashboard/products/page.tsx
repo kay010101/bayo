@@ -10,6 +10,8 @@ import { sql, type Product } from "@/lib/db";
 import { adjustStock, toggleProduct } from "../actions";
 import { logout } from "../../(auth)/actions";
 import { Drafts } from "./bulk/Drafts";
+import { SubmitButton } from "@/components/FormBits";
+import { Badge, EmptyState, Icon, Notice, PageHeader } from "../_ui/kit";
 
 /** At or below this count a product shows the "low" badge (same threshold as the storefront). */
 const LOW_STOCK = 3;
@@ -44,42 +46,45 @@ export default async function Products({ searchParams }: { searchParams: Promise
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold">{t.title}</h1>
-          <p className="text-muted">
+      <PageHeader
+        title={t.title}
+        sub={
+          <span className="tabular-nums">
             {products.length
               ? f(products.length === 1 ? t.count.one : t.count.other, { n: num(products.length, locale) })
               : t.none}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 shrink-0">
-          <Link href="/dashboard/reviews" className="btn btn-quiet">
-            {pendingReviews > 0 ? f(m.dashboard.reviews.linkPending, { n: num(pendingReviews, locale) }) : m.dashboard.reviews.link}
-          </Link>
-          <Link href="/dashboard/products/bulk" className="btn btn-ghost">
-            {m.dashboard.bulk.open}
-          </Link>
-          <Link href="/dashboard/products/new" className="btn btn-primary">
-            {t.add}
-          </Link>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <Link href="/dashboard/reviews" className="btn btn-sm btn-quiet">
+              <Icon name="star" />
+              {pendingReviews > 0 ? f(m.dashboard.reviews.linkPending, { n: num(pendingReviews, locale) }) : m.dashboard.reviews.link}
+            </Link>
+            <Link href="/dashboard/products/bulk" className="btn btn-sm btn-quiet">
+              <Icon name="photos" />
+              {m.dashboard.bulk.open}
+            </Link>
+            <Link href="/dashboard/products/new" className="btn btn-sm btn-primary max-sm:basis-full">
+              <Icon name="plus" />
+              {t.add}
+            </Link>
+          </>
+        }
+      />
 
       {/* Staff sent here from an owner-only page (settings, team, billing). On phones logging out lives in settings, so it is offered here too. */}
       {sp.owner_only && (
-        <div role="status" className="mt-6 rounded-[12px] bg-[#ebe6ff] text-[#2c1499] dark:bg-[#231a4d] dark:text-[#d6ccff] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="font-medium">{m.dashboard.team.ownerOnly}</p>
+        <Notice tone="info" className="mt-6 justify-between">
+          <p>{m.dashboard.team.ownerOnly}</p>
           <form action={logout} className="md:hidden">
             <button className="btn btn-sm btn-quiet min-h-11">{m.dashboard.shell.logout}</button>
           </form>
-        </div>
+        </Notice>
       )}
 
       {(sp.saved || sp.deleted) && (
-        <p role="status" className="mt-6 rounded-[12px] bg-ok/10 text-ok px-4 py-3 font-medium">
-          {sp.saved ? t.saved : t.deleted}
-        </p>
+        <Notice className="mt-6">{sp.saved ? t.saved : t.deleted}</Notice>
       )}
 
       {drafts.length > 0 && (
@@ -90,55 +95,60 @@ export default async function Products({ searchParams }: { searchParams: Promise
       )}
 
       {products.length === 0 && drafts.length === 0 ? (
-        <div className="mt-8 panel p-8 md:p-12 text-center">
-          <span className="tag text-lg">{money(25000, locale)}</span>
-          <h2 className="mt-5 text-2xl font-bold">{t.emptyTitle}</h2>
-          <p className="mt-2 text-muted max-w-md mx-auto">{t.emptyBody}</p>
-          <Link href="/dashboard/products/new" className="btn btn-primary mt-6">
-            {t.emptyCta}
-          </Link>
-        </div>
+        <EmptyState
+          icon="bag"
+          title={t.emptyTitle}
+          className="mt-6"
+          action={
+            <Link href="/dashboard/products/new" className="btn btn-primary">
+              <Icon name="plus" />
+              {t.emptyCta}
+            </Link>
+          }
+        >
+          {t.emptyBody}
+        </EmptyState>
       ) : (
-        <ul className="mt-8 grid gap-3">
+        <ul className="mt-6 grid gap-3">
           {products.map((p) => {
             const url = `${base}/s/${store.slug}/p/${p.id}`;
             const reply = f(replyTemplate, { name: p.name, price: money(p.price, replyLocale), url });
             return (
               // Phones: photo and details on top, the two actions as an even row under them (side buttons squeezed the name).
-              <li key={p.id} className="panel p-3 md:p-4 grid gap-3 sm:flex sm:items-center sm:gap-4">
+              <li key={p.id} className="panel p-4 grid gap-3 sm:flex sm:items-center sm:gap-4">
                 <div className="flex items-center gap-3 sm:gap-4 flex-1 min-w-0">
                   <Link href={`/dashboard/products/${p.id}`} className="shrink-0 rounded-[12px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={`/img/${p.images[0]}`}
                       alt=""
-                      className={`w-16 h-16 md:w-20 md:h-20 rounded-[12px] object-cover bg-paper ${p.is_visible ? "" : "opacity-50"}`}
+                      className={`w-16 h-16 md:w-20 md:h-20 rounded-[12px] object-cover bg-chip ${p.is_visible ? "" : "opacity-50"}`}
                     />
                   </Link>
                   <div className="flex-1 min-w-0">
-                    <Link href={`/dashboard/products/${p.id}`} className="font-semibold leading-snug hover:text-bayo line-clamp-2 sm:line-clamp-1">
+                    <Link href={`/dashboard/products/${p.id}`} className="font-semibold leading-snug transition-colors duration-(--dur-fast) hover:text-bayo line-clamp-2 sm:line-clamp-1">
                       {p.name}
                     </Link>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2">
                       <span className="tag tag-flat text-sm">{money(p.price, locale)}</span>
                       {p.category && <span className="chip max-w-full truncate">{p.category}</span>}
-                      {!p.is_visible && <span className="chip bg-bad/10 text-bad">{t.hidden}</span>}
-                      {p.stock !== null && p.stock <= 0 && <span className="chip bg-bad/10 text-bad">{s.soldOut}</span>}
-                      {p.stock !== null && p.stock > 0 && p.stock <= LOW_STOCK && <span className="chip bg-tag text-on-tag">{s.low}</span>}
+                      {!p.is_visible && <Badge tone="neutral">{t.hidden}</Badge>}
+                      {p.stock !== null && p.stock <= 0 && <Badge tone="bad">{s.soldOut}</Badge>}
+                      {p.stock !== null && p.stock > 0 && p.stock <= LOW_STOCK && <Badge tone="warn">{s.low}</Badge>}
                     </div>
                     {p.stock !== null && (
                       // Quick count fix after a sale in the shop or a new delivery; full edit is in the product form.
-                      <div className="mt-2 inline-flex items-center rounded-full border border-line bg-surface">
+                      <div className="mt-2.5 inline-flex items-center rounded-full border border-line bg-surface">
                         <form action={adjustStock} className="contents">
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="delta" value="-1" />
-                          <button
-                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-lg hover:bg-chip disabled:opacity-40"
+                          <SubmitButton
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) disabled:opacity-40"
                             disabled={p.stock <= 0}
                             aria-label={f(s.less, { name: p.name })}
                           >
-                            −
-                          </button>
+                            <Icon name="minus" className="w-4 h-4" />
+                          </SubmitButton>
                         </form>
                         <span className="min-w-16 px-1 text-center text-sm font-semibold tabular-nums" aria-live="polite">
                           {f(s.left, { n: num(p.stock, locale) })}
@@ -146,13 +156,13 @@ export default async function Products({ searchParams }: { searchParams: Promise
                         <form action={adjustStock} className="contents">
                           <input type="hidden" name="id" value={p.id} />
                           <input type="hidden" name="delta" value="1" />
-                          <button
-                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-lg hover:bg-chip disabled:opacity-40"
+                          <SubmitButton
+                            className="w-11 h-11 sm:w-9 sm:h-9 grid place-items-center rounded-full text-muted hover:text-ink hover:bg-chip active:scale-95 transition-colors duration-(--dur-fast) disabled:opacity-40"
                             disabled={p.stock >= 100_000}
                             aria-label={f(s.more, { name: p.name })}
                           >
-                            +
-                          </button>
+                            <Icon name="plus" className="w-4 h-4" />
+                          </SubmitButton>
                         </form>
                       </div>
                     )}
@@ -162,7 +172,7 @@ export default async function Products({ searchParams }: { searchParams: Promise
                   <CopyButton text={reply} label={t.replyLabel} done={t.replyCopied} className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3" />
                   <form action={toggleProduct} className="grid">
                     <input type="hidden" name="id" value={p.id} />
-                    <button className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3">{p.is_visible ? t.hide : t.show}</button>
+                    <SubmitButton className="btn btn-sm btn-quiet max-sm:min-h-11 max-sm:px-3">{p.is_visible ? t.hide : t.show}</SubmitButton>
                   </form>
                 </div>
               </li>

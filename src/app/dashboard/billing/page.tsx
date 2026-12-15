@@ -10,6 +10,7 @@ import { getSettings, storeAccess } from "@/lib/platform";
 import { cancelRequest } from "./actions";
 import { Checkout } from "./BillingParts";
 import { bayoTransferAccounts, platformWayl, type SubscriptionRequest } from "./platform";
+import { Badge, CARD, EmptyState, H2, Icon, Notice, PageHeader, STATE_TONE, type Tone } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -19,21 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** `fresh`: an unpaid Wayl link is offered again for a day. `just_decided`: decided within the last hour. */
 type Row = SubscriptionRequest & { reason: string | null; fresh: boolean; just_decided: boolean };
 
-const TONE = {
-  good: "bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6]",
-  warn: "bg-[#fff3c4] text-[#5c4300] dark:bg-[#33290a] dark:text-[#ffe08a]",
-  bad: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
-  info: "bg-[#ebe6ff] text-[#2c1499] dark:bg-[#231a4d] dark:text-[#d6ccff]",
-  quiet: "bg-chip text-muted",
-} as const;
-
-const STATUS_TONE: Record<SubscriptionRequest["status"], keyof typeof TONE> = {
-  pending: "warn",
-  paid: "good",
-  failed: "bad",
-  rejected: "bad",
-  cancelled: "quiet",
-};
+const STATUS_TONE: Record<SubscriptionRequest["status"], Tone> = STATE_TONE.request;
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
   // Owner only, like settings and team: staff go to the products page with the owner-only notice.
@@ -69,7 +56,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
     : access.state === "plan_expired" ? "planExpired"
     : access.kind === "trial" ? "trial"
     : "active";
-  const stateTone: keyof typeof TONE =
+  const stateTone: Tone =
     stateKey === "suspended" ? "bad" : stateKey === "active" ? "good" : stateKey === "trial" ? "info" : "warn";
   const isTrial = store.plan === "trial";
   const endsAt = isTrial ? store.trial_ends_at : store.plan_ends_at;
@@ -101,30 +88,26 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="grid gap-8">
-      <div>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="mt-2 text-muted max-w-2xl leading-relaxed">{t.intro}</p>
-      </div>
+      <PageHeader title={t.title} sub={t.intro} />
 
       {paid === "1" &&
         (justPaid ? (
-          <p role="status" className={`rounded-[20px] p-4 font-medium ${TONE.good}`}>
-            {t.back.done}
-          </p>
+          <Notice>{t.back.done}</Notice>
         ) : (
-          <div role="status" className={`rounded-[20px] p-4 flex flex-wrap items-center gap-3 text-sm ${TONE.info}`}>
+          <Notice tone="info">
             <p className="flex-1 min-w-[14rem]">{t.back.waiting}</p>
             <Link href="/dashboard/billing?paid=1" className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11">
+              <Icon name="refresh" />
               {t.back.refresh}
             </Link>
-          </div>
+          </Notice>
         ))}
 
-      <section aria-labelledby="current-title" className="panel p-5 md:p-6">
-        <h2 id="current-title" className="text-xl font-semibold">
+      <section aria-labelledby="current-title" className={CARD}>
+        <h2 id="current-title" className={H2}>
           {t.current.title}
         </h2>
-        <dl className="mt-4 grid sm:grid-cols-3 gap-4">
+        <dl className="mt-4 grid sm:grid-cols-3 gap-x-6 gap-y-4">
           <div>
             <dt className="text-sm text-muted">{t.current.plan}</dt>
             <dd className="mt-1 text-lg font-bold">{planName(isTrial ? "trial" : store.plan)}</dd>
@@ -132,14 +115,12 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           <div>
             <dt className="text-sm text-muted">{t.current.status}</dt>
             <dd className="mt-1">
-              <span className={`inline-flex items-center rounded-full px-3 py-1 text-sm font-medium ${TONE[stateTone]}`}>
-                {t.current.states[stateKey]}
-              </span>
+              <Badge tone={stateTone} dot>{t.current.states[stateKey]}</Badge>
             </dd>
           </div>
           <div>
             <dt className="text-sm text-muted">{t.current.ends}</dt>
-            <dd className="mt-1 font-medium">
+            <dd className="mt-1 font-medium tabular-nums">
               {endsAt ? fmtDate.format(new Date(endsAt)) : t.current.noEnd}
               {daysLeft != null && (
                 <span className="tag tag-flat text-xs ms-2">
@@ -163,37 +144,35 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           pendingTransfer={pendingTransfer}
         />
       ) : (
-        <p className="panel p-6 text-muted">{t.pay.noneNoSupport}</p>
+        <p className={`${CARD} text-muted`}>{t.pay.noneNoSupport}</p>
       )}
 
       <section aria-labelledby="history-title">
-        <h2 id="history-title" className="text-xl font-semibold">
+        <h2 id="history-title" className={H2}>
           {t.history.title}
         </h2>
         {rows.length === 0 ? (
-          <p className="mt-4 panel p-6 text-muted">{t.history.empty}</p>
+          <EmptyState icon="card" className="mt-3">{t.history.empty}</EmptyState>
         ) : (
-          <ul className="mt-4 grid gap-3">
+          <ul className="mt-3 grid gap-3">
             {rows.map((r) => {
               const created = new Date(r.created_at);
               const waitingPay = r.method === "wayl" && r.status === "pending";
               const canContinue = waitingPay && !!r.wayl_url && r.fresh;
               const label = waitingPay ? t.history.waitingPay : (t.history.status[r.status] ?? r.status);
               return (
-                <li key={r.id} className="panel p-4 sm:p-5">
+                <li key={r.id} className="panel p-5 md:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold">
                         {f(t.history.line, { plan: planName(r.plan), months: monthLabel(r.months) })}
-                        <span className="text-muted font-normal"> · {money(r.amount, locale)}</span>
+                        <span className="text-muted font-normal tabular-nums"> · {money(r.amount, locale)}</span>
                       </p>
                       <p className="mt-1 text-sm text-muted">
                         {t.history.method[r.method] ?? r.method} · <time dateTime={created.toISOString()}>{fmtDateTime.format(created)}</time>
                       </p>
                     </div>
-                    <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${TONE[waitingPay ? "info" : STATUS_TONE[r.status]]}`}>
-                      {label}
-                    </span>
+                    <Badge tone={waitingPay ? "info" : STATUS_TONE[r.status]}>{label}</Badge>
                   </div>
                   {r.status === "rejected" && r.reason && <p className="mt-3 text-sm">{f(t.history.reason, { reason: r.reason })}</p>}
                   {(r.receipt_image_id || r.status === "pending") && (

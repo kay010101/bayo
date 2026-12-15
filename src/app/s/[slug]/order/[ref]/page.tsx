@@ -5,6 +5,7 @@ import { f, money } from "@/i18n/format";
 import { sql, type Order } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { loadStore, storeI18n } from "../../store";
+import { ClockIcon } from "../../_ui/icons";
 import { TrackPurchase } from "../../_ui/pixel";
 import { LiveStatus } from "./LiveStatus";
 import { MyDetails } from "./MyDetails";
@@ -97,23 +98,28 @@ export default async function OrderPage({ params }: P) {
   }
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-12 text-center">
-      <div className="mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
-        <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-          <path d="m5 12.5 4.5 4.5L19 7.5" />
-        </svg>
-      </div>
-      <h1 className="sf-display mt-5 text-3xl font-bold">{online && !paid ? t.pendingTitle : t.doneTitle}</h1>
-      <p className="sf-muted mt-2">
-        {t.ref}{" "}
-        <span dir="ltr" className="font-semibold">
-          {order.ref}
-        </span>
+    <div className="mx-auto max-w-xl px-4 pt-10 pb-12 md:pt-14 text-center">
+      {online && !paid ? (
+        // Not placed yet: a clock, not a tick.
+        <div className="sf-icon-well mx-auto !w-16 !h-16" aria-hidden>
+          <ClockIcon className="w-8 h-8" />
+        </div>
+      ) : (
+        <div className="sf-success mx-auto w-16 h-16 rounded-full grid place-items-center" style={{ background: "var(--accent)", color: "var(--accent-fg)" }} aria-hidden>
+          <svg viewBox="0 0 24 24" className="w-8 h-8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path className="sf-draw" d="m5 12.5 4.5 4.5L19 7.5" />
+          </svg>
+        </div>
+      )}
+      <h1 className="sf-display mt-6 text-3xl font-bold leading-tight text-balance">{online && !paid ? t.pendingTitle : t.doneTitle}</h1>
+      <p className="sf-ref sf-muted mt-4">
+        {t.ref}
+        <b dir="ltr">{order.ref}</b>
       </p>
 
       {online && !paid ? (
         <div className="mt-8 grid gap-3">
-          <p>{t.resumeHint}</p>
+          <p className="text-pretty">{t.resumeHint}</p>
           {order.wayl_url && (
             <a href={order.wayl_url} className="sf-btn w-full">
               {f(t.resumePay, { total: cur(order.total) })}
@@ -122,7 +128,7 @@ export default async function OrderPage({ params }: P) {
         </div>
       ) : (
         <div className="mt-8 grid gap-3">
-          <p>{online ? t.paidHint : t.codHint}</p>
+          <p className="text-pretty max-w-md mx-auto">{online ? t.paidHint : t.codHint}</p>
           <SendOrder slug={slug} orderRef={order.ref} whatsapp={store.whatsapp} head={head} gov={gov} maskedPhone={maskedPhone} label={t.sendWa} />
         </div>
       )}
@@ -154,12 +160,15 @@ export default async function OrderPage({ params }: P) {
         <TrackPurchase slug={slug} orderRef={order.ref} value={order.total} items={order.items.map((i) => ({ id: i.productId, qty: i.qty, price: i.price }))} />
       )}
 
-      <div className="sf-card mt-6 p-5 text-start">
-        <ul className="grid gap-2">
+      <section className="sf-card mt-6 p-5 text-start" aria-labelledby="order-sum-h">
+        <h2 id="order-sum-h" className="sf-display text-lg font-bold">
+          {m.store.cart.summary}
+        </h2>
+        <ul className="sf-rows mt-4 grid gap-2.5 text-[0.95rem]">
           {order.items.map((i, k) => (
             <li key={k} className="flex justify-between gap-3">
-              <span>
-                {i.name} {Object.values(i.choices).length > 0 && <span className="sf-muted">({choicesOf(i.choices)})</span>} × {i.qty}
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                {i.name} {Object.values(i.choices).length > 0 && <span className="sf-muted">({choicesOf(i.choices)})</span>} <span className="sf-muted whitespace-nowrap">× {i.qty}</span>
               </span>
               <span className="whitespace-nowrap">{cur(i.price * i.qty)}</span>
             </li>
@@ -185,19 +194,19 @@ export default async function OrderPage({ params }: P) {
               <span className="whitespace-nowrap">−{cur(order.discount)}</span>
             </li>
           )}
-          <li className="flex justify-between gap-3 font-bold text-lg border-t sf-line pt-2 mt-1">
-            <span>{t.total}</span>
-            <span className="whitespace-nowrap">{cur(order.total)}</span>
+          <li className="flex items-baseline justify-between gap-3 border-t sf-line pt-3 mt-1">
+            <span className="font-bold">{t.total}</span>
+            <span className="sf-price text-xl">{cur(order.total)}</span>
           </li>
         </ul>
         <MyDetails slug={slug} orderRef={order.ref} gov={gov} />
-      </div>
+      </section>
 
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6">
-        <Link href={`/s/${slug}`} className="sf-muted inline-flex items-center min-h-11 underline underline-offset-4">
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8">
+        <Link href={`/s/${slug}`} className="sf-muted sf-link inline-flex items-center min-h-11 text-sm">
           {t.back}
         </Link>
-        <Link href={`/s/${slug}/track`} className="sf-muted inline-flex items-center min-h-11 underline underline-offset-4">
+        <Link href={`/s/${slug}/track`} className="sf-muted sf-link inline-flex items-center min-h-11 text-sm">
           {tr.link}
         </Link>
       </div>

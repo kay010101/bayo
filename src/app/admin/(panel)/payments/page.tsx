@@ -3,7 +3,8 @@ import Link from "next/link";
 import { dateFmt, money } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { sql } from "@/lib/db";
-import { Empty, plural, Stat } from "../../ui";
+import { rowLink, tableCls, tableWrap, tdCls, thCls, trCls } from "../../tones";
+import { Empty, PageHeader, plural, Stat } from "../../ui";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -31,42 +32,47 @@ export default async function Payments() {
   const monthFmt = dateFmt(locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const fmtDate = dateFmt(locale);
 
+  const maxMonth = Math.max(1, ...months.map((r) => Number(r.total)));
+
   return (
-    <div className="grid gap-6">
-      <header>
-        <h1 className="text-3xl font-bold">{tx.title}</h1>
-        <p className="text-muted mt-1">{tx.sub}</p>
-      </header>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-        <Stat label={tx.thisMonth} value={money(Number(t.month), locale)} />
-        <Stat label={tx.allTime} value={money(Number(t.all_time), locale)} sub={plural(t.count, c.payments, locale)} />
+    <div className="grid gap-8">
+      <PageHeader title={tx.title} sub={tx.sub} />
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Stat featured wide label={tx.thisMonth} value={money(Number(t.month), locale)} />
+        <Stat wide label={tx.allTime} value={money(Number(t.all_time), locale)} sub={plural(t.count, c.payments, locale)} />
       </div>
       {months.length > 0 && (
-        <section className="panel p-5" aria-labelledby="by-month">
-          <h2 id="by-month" className="font-bold">{tx.byMonth}</h2>
-          <ul className="mt-3 divide-y divide-line text-sm">
+        <section className="panel p-5 sm:p-6" aria-labelledby="by-month">
+          <h2 id="by-month" className="text-lg font-bold">{tx.byMonth}</h2>
+          {/* Each month's bar is its share of the best month: a quick read of the trend, the numbers stay exact. */}
+          <ul className="mt-4 grid gap-3.5 text-sm">
             {months.map((row) => (
-              <li key={row.m} className="py-2.5 flex justify-between gap-3">
-                <span>{monthFmt.format(new Date(`${row.m}-01`))}</span>
-                <span>{money(Number(row.total), locale)} <span className="text-muted">· {plural(row.n, c.payments, locale)}</span></span>
+              <li key={row.m} className="grid gap-1.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-medium">{monthFmt.format(new Date(`${row.m}-01`))}</span>
+                  <span className="tabular-nums"><span className="font-semibold">{money(Number(row.total), locale)}</span> <span className="text-muted">· {plural(row.n, c.payments, locale)}</span></span>
+                </div>
+                <div className="h-1.5 rounded-full bg-chip overflow-hidden" aria-hidden>
+                  <div className="h-full rounded-full bg-bayo" style={{ width: `${Math.max(2, (Number(row.total) / maxMonth) * 100)}%` }} />
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
       {rows.length === 0 ? (
-        <Empty>{tx.empty}</Empty>
+        <Empty action={<Link href="/admin/stores" className="btn btn-sm btn-quiet min-h-11">{m.admin.nav.stores}</Link>}>{tx.empty}</Empty>
       ) : (
         <>
           {/* Phones: one card per payment, every value labelled. */}
           <ul className="md:hidden grid gap-3" aria-label={tx.title}>
             {rows.map((p) => (
               <li key={p.id} className="panel p-4 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                  <Link href={`/admin/stores/${p.store_id}`} className="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">{p.store}</Link>
-                  <span className="font-semibold whitespace-nowrap">{money(p.amount, locale)}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <Link href={`/admin/stores/${p.store_id}`} className={`inline-flex items-center min-h-11 min-w-0 ${rowLink}`}><span className="truncate">{p.store}</span></Link>
+                  <span className="text-base font-bold whitespace-nowrap tabular-nums">{money(p.amount, locale)}</span>
                 </div>
-                <dl className="mt-1 grid grid-cols-2 gap-x-4 gap-y-2">
+                <dl className="mt-2 pt-3 border-t border-line grid grid-cols-2 gap-x-4 gap-y-3">
                   <div>
                     <dt className="text-xs text-muted">{tx.cols.plan}</dt>
                     <dd>{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</dd>
@@ -77,34 +83,34 @@ export default async function Payments() {
                   </div>
                   <div className="col-span-2">
                     <dt className="text-xs text-muted">{tx.cols.date}</dt>
-                    <dd>{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</dd>
+                    <dd className="tabular-nums">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</dd>
                   </div>
                 </dl>
-                {p.note && <p className="mt-2 text-xs text-muted">{p.note}</p>}
+                {p.note && <p className="mt-3 rounded-[12px] bg-chip px-3 py-2 text-xs text-muted">{p.note}</p>}
               </li>
             ))}
           </ul>
 
-          <div className="hidden md:block panel overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className={tableWrap}>
+            <table className={tableCls}>
               <caption className="sr-only">{tx.title}</caption>
-              <thead className="text-muted">
-                <tr className="border-b border-line">
-                  <th scope="col" className="text-start font-medium p-4">{tx.cols.store}</th>
-                  <th scope="col" className="text-end font-medium p-4">{tx.cols.amount}</th>
-                  <th scope="col" className="text-start font-medium p-4">{tx.cols.plan}</th>
-                  <th scope="col" className="text-start font-medium p-4">{tx.cols.method}</th>
-                  <th scope="col" className="text-start font-medium p-4">{tx.cols.date}</th>
+              <thead>
+                <tr>
+                  <th scope="col" className={`${thCls} text-start`}>{tx.cols.store}</th>
+                  <th scope="col" className={`${thCls} text-end`}>{tx.cols.amount}</th>
+                  <th scope="col" className={`${thCls} text-start`}>{tx.cols.plan}</th>
+                  <th scope="col" className={`${thCls} text-start`}>{tx.cols.method}</th>
+                  <th scope="col" className={`${thCls} text-start`}>{tx.cols.date}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {rows.map((p) => (
-                  <tr key={p.id}>
-                    <th scope="row" className="p-4 text-start font-normal"><Link href={`/admin/stores/${p.store_id}`} className="hover:underline underline-offset-4">{p.store}</Link>{p.note && <div className="text-xs text-muted">{p.note}</div>}</th>
-                    <td className="p-4 text-end whitespace-nowrap font-medium">{money(p.amount, locale)}</td>
-                    <td className="p-4 whitespace-nowrap">{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</td>
-                    <td className="p-4 whitespace-nowrap">{m.admin.methods[p.method] ?? p.method}</td>
-                    <td className="p-4 whitespace-nowrap text-muted">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</td>
+                  <tr key={p.id} className={trCls}>
+                    <th scope="row" className={`${tdCls} text-start font-normal`}><Link href={`/admin/stores/${p.store_id}`} className={rowLink}>{p.store}</Link>{p.note && <div className="text-xs text-muted">{p.note}</div>}</th>
+                    <td className={`${tdCls} text-end whitespace-nowrap font-semibold tabular-nums`}>{money(p.amount, locale)}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{m.common.plans[p.plan] ?? p.plan} · {plural(p.months, c.months, locale)}</td>
+                    <td className={`${tdCls} whitespace-nowrap`}>{m.admin.methods[p.method] ?? p.method}</td>
+                    <td className={`${tdCls} whitespace-nowrap text-muted tabular-nums`}>{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</td>
                   </tr>
                 ))}
               </tbody>

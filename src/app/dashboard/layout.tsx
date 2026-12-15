@@ -10,6 +10,7 @@ import { getSettings, storeAccess } from "@/lib/platform";
 import { logout } from "../(auth)/actions";
 import { Nav } from "./Nav";
 import { PwaRegister } from "./PwaRegister";
+import { Icon, TONE } from "./_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -32,11 +33,7 @@ export const viewport: Viewport = {
   ],
 };
 
-const BANNER_TONE = {
-  bad: "bg-[#fbe4e8] text-[#7d1426] dark:bg-[#3a1520] dark:text-[#ffc2cb]",
-  warn: "bg-[#fff3c4] text-[#5c4300] dark:bg-[#33290a] dark:text-[#ffe08a]",
-  info: "bg-[#ebe6ff] text-[#2c1499] dark:bg-[#231a4d] dark:text-[#d6ccff]",
-} as const;
+const BANNER_TONE = { bad: TONE.bad, warn: TONE.warn, info: TONE.info } as const;
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { store, role } = await requireStore();
@@ -70,39 +67,58 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[250px_1fr]">
-      <aside className="hidden md:flex flex-col gap-8 p-5 border-e border-line sticky top-0 h-dvh">
-        <Logo href="/dashboard" />
+      <aside className="hidden md:flex flex-col gap-7 px-4 py-5 border-e border-line sticky top-0 h-dvh overflow-y-auto">
+        <div className="px-2">
+          <Logo href="/dashboard" />
+        </div>
         <Nav newOrders={count} variant="side" role={role} />
-        <div className="mt-auto grid gap-4 text-sm">
-          {access.state === "open" && access.daysLeft != null && (
-            <p className="text-muted">
-              {access.kind === "trial" ? t.trialLeft : t.planLeft}{" "}
-              <span className="tag tag-flat text-xs">{count1(t.days, access.daysLeft)}</span>
-            </p>
+        <div className="mt-auto grid gap-3 text-sm">
+          {/* Plan card: days left and the way to renew, in one quiet block. */}
+          {((access.state === "open" && access.daysLeft != null) || role === "owner") && (
+            <div className="rounded-[20px] bg-surface border border-line p-4 grid gap-2.5 shadow-soft">
+              {access.state === "open" && access.daysLeft != null && (
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-muted leading-snug">
+                  {access.kind === "trial" ? t.trialLeft : t.planLeft}
+                  <span className="tag tag-flat text-xs tabular-nums">{count1(t.days, access.daysLeft)}</span>
+                </p>
+              )}
+              {role === "owner" && (
+                <Link
+                  href="/dashboard/billing"
+                  className="inline-flex items-center gap-1.5 min-h-9 text-bayo font-medium hover:underline underline-offset-4"
+                >
+                  <Icon name="card" />
+                  {m.dashboard.billing.nav}
+                </Link>
+              )}
+            </div>
           )}
-          {role === "owner" && (
-            <Link href="/dashboard/billing" className="text-bayo font-medium hover:underline underline-offset-4">
-              {m.dashboard.billing.nav}
-            </Link>
-          )}
-          <section aria-label={t.preferences}>
+          <section aria-label={t.preferences} className="px-2">
             <Preferences />
           </section>
-          <form action={logout}>
-            <button className="text-muted hover:text-ink min-h-9">{t.logout}</button>
+          <form action={logout} className="px-2">
+            <button className="inline-flex items-center gap-2 min-h-10 text-muted hover:text-ink transition-colors duration-(--dur-fast)">
+              <Icon name="logout" flip />
+              {t.logout}
+            </button>
           </form>
         </div>
       </aside>
 
       {/* Phones: leave room for the fixed bottom nav (h-16) and the home-indicator inset under it. */}
       <div className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
-        <header className="flex items-center justify-between gap-2 px-4 md:px-10 py-3 md:py-4 border-b border-line bg-paper/90 backdrop-blur sticky top-0 z-20">
+        <header className="flex items-center justify-between gap-2 px-4 md:px-10 h-16 md:h-[72px] border-b border-line bg-paper/90 backdrop-blur sticky top-0 z-20">
           <div className="flex items-center gap-3 min-w-0">
             {/* On narrow phones keep just the tag mark so language, theme and store link still fit. */}
             <span className="md:hidden shrink-0 max-[400px]:[&_.display]:hidden">
               <Logo href="/dashboard" />
             </span>
-            <span className="hidden md:block font-semibold truncate">{store.name}</span>
+            <span className="hidden md:flex items-center gap-2.5 min-w-0">
+              <span aria-hidden className="w-8 h-8 shrink-0 rounded-full bg-surface border border-line grid place-items-center text-sm font-semibold">
+                {store.name.trim().slice(0, 1)}
+              </span>
+              <span className="font-semibold truncate">{store.name}</span>
+            </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {/* Mobile has no sidebar: language and theme live in the header. */}
@@ -116,9 +132,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               aria-label={m.dashboard.nav.appLong}
               title={m.dashboard.nav.appLong}
             >
-              <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />
-              </svg>
+              <Icon name="bell" />
             </Link>
             <Link
               href={`/s/${store.slug}`}
@@ -127,21 +141,20 @@ export default async function DashboardLayout({ children }: { children: React.Re
               aria-label={t.openStore}
               title={t.openStore}
             >
-              <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px] md:hidden" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 9h16l-1 11H5zM4 9l2-5h12l2 5M9 13a3 3 0 0 0 6 0" />
-              </svg>
+              <Icon name="store" className="w-[18px] h-[18px] md:hidden" />
               <span className="max-md:sr-only">{t.openStore}</span>
+              <Icon name="external" className="w-4 h-4 max-md:hidden text-muted" flip />
             </Link>
           </div>
         </header>
         {(banner || (settings.announcement.active && settings.announcement.text)) && (
-          <div className="px-5 md:px-10 pt-5 grid gap-3 max-w-5xl">
+          <div className="px-5 md:px-10 pt-6 grid gap-3 max-w-5xl">
             {banner && (
               <div
                 role={banner.tone === "info" ? "status" : "alert"}
-                className={`rounded-[20px] p-4 flex flex-wrap items-center gap-3 text-sm ${BANNER_TONE[banner.tone]}`}
+                className={`rounded-[20px] px-4 py-3.5 flex flex-wrap items-center gap-3 text-sm ${BANNER_TONE[banner.tone]}`}
               >
-                <p className="flex-1 min-w-[14rem]">{banner.text}</p>
+                <p className="flex-1 min-w-[14rem] font-medium leading-relaxed">{banner.text}</p>
                 {/* Suspension is decided by Bayo: only support can help. Every other banner renews on /dashboard/billing,
                     with WhatsApp support kept as a secondary link. */}
                 {access.state === "suspended" ? (
@@ -169,14 +182,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
             )}
             {settings.announcement.active && settings.announcement.text && (
               // A dark strip in both modes: bg-ink alone would turn into a bright panel in dark mode.
-              <p role="status" className="rounded-[20px] bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line p-4 text-sm">
+              <p role="status" className="rounded-[20px] bg-ink text-paper dark:bg-surface dark:text-ink dark:ring-1 dark:ring-line px-4 py-3.5 text-sm leading-relaxed">
                 <span className="tag text-xs me-2">{t.announcementBadge}</span>
                 {settings.announcement.text}
               </p>
             )}
           </div>
         )}
-        <main className="px-5 md:px-10 py-8 max-w-5xl">{children}</main>
+        <main className="px-5 md:px-10 py-6 md:py-8 max-w-5xl">{children}</main>
       </div>
       <Nav newOrders={count} variant="bottom" role={role} />
       <PwaRegister />

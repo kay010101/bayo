@@ -19,7 +19,7 @@ export function MyDetails({ slug, orderRef, gov }: { slug: string; orderRef: str
   if (!mine || !(mine.address || mine.landmark)) return null;
 
   return (
-    <div className="border-t sf-line mt-4 pt-3 text-sm">
+    <div className="border-t sf-line mt-4 pt-4 text-sm leading-relaxed">
       <p className="font-semibold">{t.yourDetails}</p>
       <p className="mt-1 break-words">{mine.address ? `${gov}${m.store.listSep}${mine.address}` : gov}</p>
       {mine.landmark && <p className="sf-muted break-words">{f(t.landmark, { v: mine.landmark })}</p>}

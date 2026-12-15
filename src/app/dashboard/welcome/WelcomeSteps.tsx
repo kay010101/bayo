@@ -8,6 +8,7 @@ import { ImageUploader } from "@/components/ImageUploader";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { finishWelcome, saveFirstProduct, saveLook, type WelcomeState } from "./actions";
+import { CARD, H2, Icon, Notice, PageHeader } from "../_ui/kit";
 
 export type WelcomeStore = {
   name: string;
@@ -53,7 +54,7 @@ function Actions({ primary, onBack, onSkip }: { primary: React.ReactNode; onBack
   const { m } = useI18n();
   const t = m.dashboard.welcome;
   return (
-    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center border-t border-line pt-5">
       <div className="flex gap-2">
         {onBack && (
           <button type="button" onClick={onBack} className="btn btn-quiet flex-1 sm:flex-none min-h-12">
@@ -61,7 +62,7 @@ function Actions({ primary, onBack, onSkip }: { primary: React.ReactNode; onBack
           </button>
         )}
         {onSkip && (
-          <button type="button" onClick={onSkip} className="btn btn-ghost flex-1 sm:flex-none min-h-12">
+          <button type="button" onClick={onSkip} className="btn btn-quiet text-muted flex-1 sm:flex-none min-h-12">
             {t.skip}
           </button>
         )}
@@ -102,7 +103,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
                 className="sr-only peer"
               />
               <div
-                className="rounded-[14px] p-2.5 ring-1 ring-line peer-checked:ring-2 peer-checked:ring-bayo peer-focus-visible:ring-2 peer-focus-visible:ring-bayo"
+                className="rounded-[20px] p-2.5 ring-1 ring-line transition-shadow duration-(--dur-fast) peer-checked:ring-2 peer-checked:ring-bayo peer-focus-visible:ring-2 peer-focus-visible:ring-bayo"
                 style={{ background: x.bg }}
                 aria-hidden
               >
@@ -130,7 +131,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
               onClick={() => setAccent(c)}
               aria-label={f(a.pickColor, { color: c })}
               aria-pressed={accent.toLowerCase() === c.toLowerCase()}
-              className="w-11 h-11 rounded-full ring-1 ring-line aria-pressed:ring-[3px] aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
+              className="w-11 h-11 rounded-full ring-1 ring-line transition-transform duration-(--dur-fast) motion-reduce:transition-none active:scale-95 aria-pressed:ring-[3px] aria-pressed:ring-ink aria-pressed:ring-offset-2 aria-pressed:ring-offset-surface"
               style={{ background: c }}
             />
           ))}
@@ -144,7 +145,7 @@ function LookStep({ store, onDone, onSkip }: { store: WelcomeStore; onDone: () =
       {/* Live preview in the store's own fixed colours (it shows the store, not the dashboard, so it does not follow dark mode). */}
       <figure>
         <figcaption className="text-sm text-muted mb-2">{t.look.preview}</figcaption>
-        <div aria-hidden className="rounded-[22px] ring-1 ring-line p-3 max-w-xs" style={{ background: th.bg, color: th.fg }}>
+        <div aria-hidden className="rounded-[20px] ring-1 ring-line p-3 max-w-xs shadow-soft" style={{ background: th.bg, color: th.fg }}>
           <div className="flex items-center gap-2">
             <span
               className="w-8 h-8 rounded-full grid place-items-center text-sm font-bold overflow-hidden shrink-0"
@@ -211,11 +212,11 @@ function ProductStep({
   return (
     <form action={action} onReset={keepFormValues} className="grid gap-5">
       {added ? (
-        <p role="status" className="rounded-[16px] bg-ok/10 text-ok font-medium p-3.5 text-sm">
+        <p role="status" className="rounded-[20px] bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6] font-medium px-4 py-3 text-sm">
           {f(t.product.added, { name: added })}
         </p>
       ) : (
-        hasProducts && <p className="rounded-[16px] bg-chip p-3.5 text-sm">{t.product.has}</p>
+        hasProducts && <p className="rounded-[20px] bg-chip px-4 py-3 text-sm">{t.product.has}</p>
       )}
       <label className="field">
         <span>{t.product.name}</span>
@@ -258,15 +259,15 @@ function ShareStep({ link, empty, onBack, onAddProduct }: { link: string; empty:
   return (
     <div className="grid gap-5">
       {empty && (
-        <div role="status" className="rounded-[16px] bg-[#fff3c4] text-[#5c4300] dark:bg-[#33290a] dark:text-[#ffe08a] p-4 text-sm flex flex-wrap items-center gap-3">
+        <Notice tone="warn">
           <p className="flex-1 min-w-[12rem]">{t.empty}</p>
           <button type="button" onClick={onAddProduct} className="btn btn-sm btn-primary max-sm:w-full max-sm:min-h-11">
             {t.emptyCta}
           </button>
-        </div>
+        </Notice>
       )}
 
-      <section className="rounded-[20px] bg-paper p-4 grid gap-3">
+      <section className="rounded-[20px] bg-paper/70 p-4 grid gap-3">
         <h3 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>
           {t.link}
         </h3>
@@ -282,12 +283,13 @@ function ShareStep({ link, empty, onBack, onAddProduct }: { link: string; empty:
             className="btn btn-sm btn-quiet min-h-11"
           >
             {t.openInstagram}
+            <Icon name="external" className="w-4 h-4 text-muted" flip />
           </a>
         </div>
         <p className="text-sm text-muted">{t.how}</p>
       </section>
 
-      <section className="rounded-[20px] bg-paper p-4 grid gap-3">
+      <section className="rounded-[20px] bg-paper/70 p-4 grid gap-3">
         <h3 className="text-sm text-muted font-normal" style={{ fontFamily: "var(--font-sans)" }}>
           {t.bioTitle}
         </h3>
@@ -353,19 +355,19 @@ export function WelcomeSteps({
 
   return (
     <div className="max-w-2xl grid gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl md:text-3xl font-bold leading-snug">{f(t.title, { name: store.name })}</h1>
-          <p className="mt-1 text-muted">{t.sub}</p>
-        </div>
-        <Link href="/dashboard" className="btn btn-sm btn-quiet shrink-0 min-h-11">
-          {t.later}
-        </Link>
-      </div>
+      <PageHeader
+        title={f(t.title, { name: store.name })}
+        sub={t.sub}
+        actions={
+          <Link href="/dashboard" className="btn btn-sm btn-quiet shrink-0 min-h-11">
+            {t.later}
+          </Link>
+        }
+      />
 
       {/* Progress: tappable so any step can be reached directly; nothing is locked. */}
       <nav aria-label={t.stepsLabel}>
-        <p className="text-sm text-muted mb-2">{f(t.progress, { n: num(step + 1, locale), total: num(STEPS.length, locale) })}</p>
+        <p className="text-sm text-muted tabular-nums mb-2">{f(t.progress, { n: num(step + 1, locale), total: num(STEPS.length, locale) })}</p>
         <ol className="grid grid-cols-3 gap-2">
           {STEPS.map((s, i) => {
             const isDone = done[i] || (s === "product" && (productCount > 0 || !!added));
@@ -375,17 +377,15 @@ export function WelcomeSteps({
                   type="button"
                   onClick={() => go(i)}
                   aria-current={i === step ? "step" : undefined}
-                  className="w-full text-start group"
+                  className="w-full text-start group rounded-[12px]"
                 >
                   <span
-                    className={`block h-1.5 rounded-full ${i === step ? "bg-bayo" : isDone || i < step ? "bg-bayo/45" : "bg-line"}`}
+                    className={`block h-1.5 rounded-full transition-colors duration-(--dur-base) motion-reduce:transition-none ${i === step ? "bg-bayo" : isDone || i < step ? "bg-bayo/45" : "bg-line"}`}
                     aria-hidden
                   />
                   <span className={`mt-2 flex items-center gap-1.5 text-sm leading-snug min-h-9 ${i === step ? "font-semibold" : "text-muted group-hover:text-ink"}`}>
                     {isDone && (
-                      <span aria-hidden className="text-ok">
-                        ✓
-                      </span>
+                      <Icon name="check" className="w-4 h-4 text-ok" />
                     )}
                     {t.steps[s]}
                   </span>
@@ -396,8 +396,8 @@ export function WelcomeSteps({
         </ol>
       </nav>
 
-      <section className="panel p-5 md:p-7" aria-labelledby="welcome-step">
-        <h2 id="welcome-step" ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none scroll-mt-24">
+      <section className={CARD} aria-labelledby="welcome-step">
+        <h2 id="welcome-step" ref={headingRef} tabIndex={-1} className={`${H2} outline-none scroll-mt-24`}>
           {stepTitle}
         </h2>
         <p className="mt-1 text-sm text-muted">{stepBody}</p>

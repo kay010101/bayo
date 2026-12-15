@@ -8,6 +8,7 @@ import { f, num } from "@/i18n/format";
 import type { Product, ProductOption } from "@/lib/db";
 import { saveProduct, type ActionState } from "../actions";
 import { AiDescribe } from "./AiDescribe";
+import { CARD, H2, Icon, Notice } from "../_ui/kit";
 
 export function ProductForm({ product, categories, aiEnabled }: { product?: Product; categories: string[]; aiEnabled?: boolean }) {
   const { m, locale } = useI18n();
@@ -29,14 +30,12 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
       <input type="hidden" name="options" value={JSON.stringify(options)} />
 
       {state?.error && (
-        <p role="alert" className="rounded-[12px] bg-bad/10 text-bad px-4 py-3 font-medium">
-          {state.error}
-        </p>
+        <Notice tone="bad">{state.error}</Notice>
       )}
 
-      <section className="panel p-5 md:p-6 grid gap-5">
+      <section className={`${CARD} grid gap-5`}>
         <ImageUploader name="images" initial={product?.images ?? []} label={t.images} />
-        {err("images") && <p className="text-sm text-bad -mt-3">{t.imagesRequired}</p>}
+        {err("images") && <p role="alert" className="text-sm font-medium text-bad -mt-3">{t.imagesRequired}</p>}
 
         <label className="field">
           <span>{t.name}</span>
@@ -75,14 +74,14 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
         </div>
       </section>
 
-      <section className="panel p-5 md:p-6 grid gap-4">
+      <section className={`${CARD} grid gap-4`}>
         <div>
-          <h2 className="text-lg font-semibold">{t.optionsTitle}</h2>
-          <p className="text-sm text-muted">{t.optionsHelp}</p>
+          <h2 className={H2}>{t.optionsTitle}</h2>
+          <p className="mt-1 text-sm text-muted">{t.optionsHelp}</p>
         </div>
         {options.map((o, i) => (
           // Phones: each option is its own card so name, values and remove read as one group.
-          <div key={i} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end rounded-[18px] bg-paper p-3 sm:p-0 sm:bg-transparent sm:rounded-none">
+          <div key={i} className="grid sm:grid-cols-[180px_1fr_auto] gap-3 items-end rounded-[20px] bg-paper/70 p-4 sm:p-0 sm:bg-transparent sm:rounded-none">
             <label className="field">
               <span className="text-sm">{t.optionName}</span>
               <input className="input" value={o.name} onChange={(e) => updateOption(i, { name: e.target.value })} />
@@ -97,7 +96,7 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
             </label>
             <button
               type="button"
-              className="btn btn-sm btn-quiet justify-self-start sm:justify-self-auto max-sm:min-h-11 sm:mb-1"
+              className="btn btn-sm btn-quiet text-bad justify-self-start sm:justify-self-auto max-sm:min-h-11 sm:mb-1"
               onClick={() => setOptions((p) => p.filter((_, j) => j !== i))}
             >
               {t.removeOption}
@@ -109,17 +108,17 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
             .filter((p) => !options.some((o) => o.name === p.name))
             .map((p) => (
               <button key={p.name} type="button" className="btn btn-sm btn-quiet max-sm:min-h-11" onClick={() => setOptions((prev) => [...prev, p])}>
-                <span aria-hidden>+</span> {p.name}
+                <Icon name="plus" className="w-4 h-4" /> {p.name}
               </button>
             ))}
           <button type="button" className="btn btn-sm btn-quiet max-sm:min-h-11" onClick={() => setOptions((prev) => [...prev, { name: "", values: [] }])}>
-            <span aria-hidden>+</span> {t.addOption}
+            <Icon name="plus" className="w-4 h-4" /> {t.addOption}
           </button>
         </div>
       </section>
 
       {/* Stock: off = unlimited (stock null). On + a number = orders take from it; blank still means not tracked. */}
-      <section className="panel p-5 grid gap-4">
+      <section className={`${CARD} grid gap-4`}>
         <label className="flex items-center gap-3 cursor-pointer">
           <input
             type="checkbox"
@@ -150,7 +149,7 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
         </label>
       </section>
 
-      <label className="panel p-5 flex items-center gap-3 cursor-pointer">
+      <label className={`${CARD} flex items-center gap-3 cursor-pointer`}>
         <input type="checkbox" name="is_visible" defaultChecked={product?.is_draft || (product?.is_visible ?? true)} className="w-5 h-5 shrink-0 accent-[var(--color-bayo)]" />
         <span>
           <span className="font-semibold">{t.visible}</span>
@@ -162,7 +161,7 @@ export function ProductForm({ product, categories, aiEnabled }: { product?: Prod
       <div className="sticky z-10 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-5">
         <SubmitButton
           pending={t.saving}
-          className="btn btn-primary w-full md:w-auto md:min-w-56 min-h-[52px] shadow-[0_12px_32px_-10px_rgba(79,43,245,0.55)] dark:shadow-[0_12px_32px_-10px_rgba(0,0,0,0.8)]"
+          className="btn btn-primary w-full md:w-auto md:min-w-56 min-h-[52px] shadow-lift"
         >
           {product ? t.saveChanges : t.addProduct}
         </SubmitButton>

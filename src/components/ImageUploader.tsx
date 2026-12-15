@@ -144,7 +144,7 @@ export function ImageUploader({
       <input type="hidden" name={name} value={ids.join(",")} />
       <div className="flex flex-wrap gap-3">
         {ids.map((id, i) => (
-          <div key={id} className={`relative ${TILE} rounded-[14px] overflow-hidden ring-1 ring-line bg-surface group`}>
+          <div key={id} className={`relative ${TILE} rounded-[12px] overflow-hidden ring-1 ring-line bg-surface group`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/img/${id}`} alt="" className={`w-full h-full ${kind === "logo" ? "object-contain p-2" : "object-cover"}`} />
             {i === 0 && max > 1 && (
@@ -162,7 +162,7 @@ export function ImageUploader({
                   title={t.moveEarlierLabel}
                 >
                   {/* Earlier = toward where the row starts: left in English, right in RTL. */}
-                  <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px] rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M19 12H5M11 6l-6 6 6 6" />
                   </svg>
                 </button>
@@ -174,7 +174,7 @@ export function ImageUploader({
                 aria-label={t.removeLabel}
                 title={t.removeLabel}
               >
-                <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
                 </svg>
               </button>
@@ -185,7 +185,7 @@ export function ImageUploader({
         {Array.from({ length: busy }).map((_, i) => (
           <div
             key={`b${i}`}
-            className={`${TILE} rounded-[14px] bg-line/60 animate-pulse grid place-items-center text-center text-xs leading-snug text-muted p-2`}
+            className={`${TILE} rounded-[12px] bg-line/60 motion-safe:animate-pulse grid place-items-center text-center text-xs leading-snug text-muted p-2`}
             role={i === 0 ? "status" : undefined}
             aria-live={i === 0 ? "polite" : undefined}
           >
@@ -194,7 +194,7 @@ export function ImageUploader({
         ))}
         {ids.length + busy < max && (
           <label
-            className={`${TILE} rounded-[14px] border-2 border-dashed border-line grid place-items-center text-center text-sm leading-snug p-1.5 text-muted cursor-pointer hover:border-bayo hover:text-bayo has-[:focus-visible]:border-bayo has-[:focus-visible]:text-bayo`}
+            className={`${TILE} rounded-[12px] border-2 border-dashed border-line grid place-items-center text-center text-sm leading-snug p-1.5 text-muted cursor-pointer transition-colors duration-(--dur-fast) hover:border-bayo hover:text-bayo has-[:focus-visible]:border-bayo has-[:focus-visible]:text-bayo`}
           >
             <input
               ref={inputRef}
@@ -205,14 +205,16 @@ export function ImageUploader({
               onChange={(e) => onFiles(e.target.files)}
             />
             <span>
-              <span className="block text-2xl leading-none">+</span>
+              <svg viewBox="0 0 24 24" aria-hidden className="mx-auto mb-1 w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               {ids.length ? t.another : t.add}
             </span>
           </label>
         )}
       </div>
       {error && (
-        <p role="alert" className="text-sm text-bad">
+        <p role="alert" className="text-sm font-medium text-bad">
           {error}
         </p>
       )}

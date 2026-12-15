@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { aiStatus, writeDescription, type AiStatus } from "./ai-actions";
+import { Spinner } from "@/components/FormBits";
+import { Icon } from "../_ui/kit";
 
 /** "Size: S, M; Color: Red" from the form's hidden options JSON. */
 function optionsText(raw: string): string {
@@ -109,9 +111,10 @@ export function AiDescribe({ textareaId, enabled }: { textareaId: string; enable
           title={t.hint}
           className="btn btn-sm btn-quiet max-sm:min-h-11"
         >
-          <span aria-hidden>✨</span> {pending ? t.writing : t.button}
+          {pending ? <Spinner className="w-4 h-4" /> : <Icon name="sparkle" className="w-4 h-4 text-bayo" />}
+          {pending ? t.writing : t.button}
         </button>
-        {remaining != null && <span className="text-sm text-muted">{f(t.remaining, { n: num(remaining, locale) })}</span>}
+        {remaining != null && <span className="text-sm text-muted tabular-nums">{f(t.remaining, { n: num(remaining, locale) })}</span>}
       </div>
       <div id={msgId}>
         {error ? (
@@ -131,7 +134,7 @@ export function AiDescribe({ textareaId, enabled }: { textareaId: string; enable
             </Link>
           </p>
         ) : null}
-        <p role="status" aria-live="polite" className={done ? "text-sm text-ok" : "sr-only"}>
+        <p role="status" aria-live="polite" className={done ? "text-sm font-medium text-ok" : "sr-only"}>
           {done}
         </p>
       </div>

@@ -161,6 +161,7 @@ const ar = {
     logTitle: "سجل هذا المتجر",
     noLog: "ماكو تغييرات من الأدمن.",
     dangerTitle: "حذف المتجر",
+    dangerZone: "منطقة الخطر",
   },
   payments: {
     title: "الاشتراكات",

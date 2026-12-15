@@ -121,16 +121,16 @@ export function DayBars({
                     {d.value > 0 && (
                       <span
                         aria-hidden
-                        className={`block w-full max-w-6 rounded-t-[4px] bg-bayo transition-opacity ${active != null && !on ? "opacity-60" : ""}`}
+                        className={`block w-full max-w-6 rounded-t-[4px] bg-bayo transition-opacity duration-(--dur-fast) motion-reduce:transition-none ${active != null && !on ? "opacity-60" : ""}`}
                         style={{ height: `max(${h}%, 3px)` }}
                       />
                     )}
                     {on && (
                       <span
                         aria-hidden
-                        className={`pointer-events-none absolute top-0 z-10 ${pos} whitespace-nowrap rounded-lg bg-surface px-2.5 py-1.5 text-start shadow-md ring-1 ring-line`}
+                        className={`pointer-events-none absolute top-0 z-10 ${pos} whitespace-nowrap rounded-[12px] bg-surface px-3 py-2 text-start shadow-float ring-1 ring-line`}
                       >
-                        <span className="block font-semibold leading-tight">{d.text}</span>
+                        <span className="block font-semibold leading-tight tabular-nums">{d.text}</span>
                         <span className="block text-xs text-muted leading-tight">{d.date}</span>
                       </span>
                     )}
@@ -158,8 +158,8 @@ export function DayBars({
       </div>
 
       <details className="mt-3 text-sm">
-        <summary className="inline-flex min-h-11 items-center cursor-pointer text-bayo font-medium">{tableLabel}</summary>
-        <div className="mt-1 max-h-72 overflow-auto rounded-xl ring-1 ring-line">
+        <summary className="inline-flex min-h-11 items-center cursor-pointer text-bayo font-medium hover:underline underline-offset-4">{tableLabel}</summary>
+        <div className="mt-1 max-h-72 overflow-auto rounded-[12px] ring-1 ring-line">
           <table className="w-full text-start">
             <thead className="sticky top-0 bg-chip text-muted">
               <tr>

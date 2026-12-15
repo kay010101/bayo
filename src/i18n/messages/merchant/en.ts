@@ -381,6 +381,27 @@ const en: typeof ar = {
       error: "Couldn't assign. Try again",
     },
   },
+  /** Settings page: the in-page section nav (sticky list on desktop, jump chips on phones). */
+  settingsNav: {
+    label: "Settings sections",
+    groups: {
+      store: "Store",
+      selling: "Selling & delivery",
+      alerts: "Alerts & marketing",
+      plan: "Plan & team",
+    },
+    items: {
+      info: "Info",
+      look: "Look",
+      languages: "Language",
+      delivery: "Delivery",
+      payments: "Payments",
+      telegram: "Telegram",
+      app: "App",
+      marketing: "Marketing",
+      plan: "Plan & team",
+    },
+  },
 };
 
 export default en;

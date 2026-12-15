@@ -389,6 +389,27 @@ const ar = {
       error: "ما صار التعيين. جرّب مرة ثانية",
     },
   },
+  /** Settings page: the in-page section nav (sticky list on desktop, jump chips on phones). */
+  settingsNav: {
+    label: "أقسام الإعدادات",
+    groups: {
+      store: "المتجر",
+      selling: "البيع والتوصيل",
+      alerts: "الإشعارات والتسويق",
+      plan: "الباقة والفريق",
+    },
+    items: {
+      info: "المعلومات",
+      look: "الشكل",
+      languages: "اللغة والمظهر",
+      delivery: "التوصيل",
+      payments: "الدفع",
+      telegram: "تيليغرام",
+      app: "التطبيق",
+      marketing: "التسويق",
+      plan: "الباقة والفريق",
+    },
+  },
 };
 
 export default ar;

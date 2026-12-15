@@ -46,7 +46,7 @@ export function SendOrder({ slug, orderRef, whatsapp, head, gov, maskedPhone, la
 
   return (
     // WhatsApp green, dark enough for white text (5:1).
-    <a href={href} target="_blank" rel="noopener" className="sf-btn sf-wa w-full text-lg">
+    <a href={href} target="_blank" rel="noopener" className="sf-btn sf-wa w-full text-lg min-h-14">
       <WhatsAppIcon />
       {label}
     </a>

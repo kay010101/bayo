@@ -2,6 +2,8 @@ import type { Order } from "@/lib/db";
 import { f } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { setTransferPayment } from "./actions";
+import { SubmitButton } from "@/components/FormBits";
+import { Badge } from "../_ui/kit";
 
 type O = Pick<Order, "id" | "ref" | "payment_method" | "payment_status" | "receipt_image_id">;
 type Messages = Awaited<ReturnType<typeof getI18n>>["m"];
@@ -20,20 +22,20 @@ export async function TransferReceipt({ o }: { o: O }) {
   const { m } = await getI18n();
   const t = m.merchant.transfer;
   const pending = o.payment_status === "pending";
-  const tone = o.payment_status === "paid" ? "text-ok" : o.payment_status === "failed" ? "text-bad" : "text-muted";
+  const tone = o.payment_status === "paid" ? "good" : o.payment_status === "failed" ? "bad" : o.receipt_image_id ? "warn" : "neutral";
   const src = `/dashboard/orders/receipt/${o.id}?v=${o.receipt_image_id ?? ""}`;
   const decide = (to: "paid" | "failed" | "pending", label: string, cls: string) => (
     <form action={setTransferPayment}>
       <input type="hidden" name="id" value={o.id} />
       <input type="hidden" name="to" value={to} />
-      <button className={`btn btn-sm max-sm:min-h-11 max-sm:w-full ${cls}`}>{label}</button>
+      <SubmitButton className={`btn btn-sm max-sm:min-h-11 w-full ${cls}`}>{label}</SubmitButton>
     </form>
   );
 
   return (
     <section
       aria-label={t.receipt}
-      className={`mt-4 flex flex-wrap items-center gap-3 rounded-[16px] ring-1 p-3 sm:p-4 ${
+      className={`mt-4 flex flex-wrap items-center gap-4 rounded-[20px] ring-1 p-4 ${
         pending && o.receipt_image_id ? "ring-bayo/40 bg-chip" : "ring-line"
       }`}
     >
@@ -52,8 +54,10 @@ export async function TransferReceipt({ o }: { o: O }) {
       )}
       <div className="min-w-0 flex-1 basis-40">
         <p className="font-semibold">{t.receipt}</p>
-        <p className={`text-sm ${tone}`}>{transferStatus(o, m)}</p>
-        {pending && !o.receipt_image_id && <p className="text-sm text-muted mt-0.5">{t.noReceipt}</p>}
+        <p className="mt-1">
+          <Badge tone={tone}>{transferStatus(o, m)}</Badge>
+        </p>
+        {pending && !o.receipt_image_id && <p className="text-sm text-muted mt-1.5">{t.noReceipt}</p>}
       </div>
       <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
         {pending ? (

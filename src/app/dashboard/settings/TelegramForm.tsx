@@ -113,7 +113,7 @@ export function TelegramForm({ available, connected }: { available: boolean; con
           </a>
           <button
             type="button"
-            className="btn btn-ghost max-sm:w-full"
+            className="btn btn-quiet max-sm:w-full"
             disabled={pending}
             aria-busy={pending && busy === "check"}
             onClick={() => {
@@ -148,8 +148,8 @@ export function TelegramForm({ available, connected }: { available: boolean; con
   }
 
   return (
-    <section className="panel p-5 md:p-7">
-      <h2 className="text-xl font-semibold">{t.title}</h2>
+    <section id="set-telegram" aria-labelledby="set-telegram-title" className="panel p-5 md:p-6 scroll-mt-32 lg:scroll-mt-24">
+      <h2 id="set-telegram-title" className="text-lg md:text-xl font-semibold">{t.title}</h2>
       <p className="text-sm text-muted mt-1">{t.note}</p>
       <div className="mt-5 grid gap-3">
         {body}

@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { addCourier, type CourierState } from "./actions";
+import { CARD, H2 } from "../_ui/kit";
 
 /** Name + phone. On success the fields clear (React resets the form) and the new courier shows in the list above. */
 export function AddCourierForm() {
@@ -11,8 +12,8 @@ export function AddCourierForm() {
   const { m } = useI18n();
   const t = m.merchant.couriers.add;
   return (
-    <section aria-labelledby="couriers-add" className="panel p-5 md:p-7 grid gap-5">
-      <h2 id="couriers-add" className="text-xl font-semibold">{t.title}</h2>
+    <section aria-labelledby="couriers-add" className={`${CARD} grid gap-5 scroll-mt-24`}>
+      <h2 id="couriers-add" className={`${H2} scroll-mt-24`}>{t.title}</h2>
       <form
         action={action}
         // Keep what was typed when the server refuses it; a saved courier clears the form.

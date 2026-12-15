@@ -5,6 +5,8 @@ import { useRef, useState, useTransition } from "react";
 import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { deleteDraft, publishDraft, type DraftResult } from "./actions";
+import { Spinner } from "@/components/FormBits";
+import { H2, Icon, Notice } from "../../_ui/kit";
 
 export type DraftRow = { id: string; image: string | null; name: string; price: number };
 
@@ -35,12 +37,18 @@ export function Drafts({ drafts, created }: { drafts: DraftRow[]; created?: stri
 
   return (
     <section id="drafts" aria-labelledby="drafts-title" className="mt-8 scroll-mt-24">
-      <p role="status" aria-live="polite" className={flash ? "mb-3 rounded-[12px] bg-ok/10 text-ok px-4 py-3 font-medium" : "sr-only"}>
+      {/* The live region stays mounted so the message is announced; the strip only shows while there is one. */}
+      <p role="status" aria-live="polite" className="sr-only">
         {flash}
       </p>
+      {flash && (
+        <Notice role="note" className="mb-3">
+          <span aria-hidden>{flash}</span>
+        </Notice>
+      )}
       {visible.length > 0 && (
-        <div className="panel p-4 md:p-5 ring-2 ring-tag/70">
-          <h2 id="drafts-title" className="text-xl font-bold">
+        <div className="panel p-5 md:p-6 ring-2 ring-tag/70">
+          <h2 id="drafts-title" className={H2}>
             {f(t.title, { n: num(visible.length, locale) })}
           </h2>
           <p className="mt-1 text-sm text-muted">{t.help}</p>
@@ -110,10 +118,10 @@ function DraftCard({
 
   const busy = pending || deleting;
   return (
-    <li className="rounded-[18px] border border-line bg-surface p-3 flex gap-3 items-start">
+    <li className="rounded-[20px] border border-line bg-surface p-4 flex gap-3 items-start">
       {draft.image ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/img/${draft.image}?w=160`} alt={t.photo} className="w-20 h-20 shrink-0 rounded-[12px] object-cover bg-paper" />
+        <img src={`/img/${draft.image}?w=160`} alt={t.photo} className="w-20 h-20 shrink-0 rounded-[12px] object-cover bg-chip" />
       ) : (
         <div className="w-20 h-20 shrink-0 rounded-[12px] bg-chip" aria-hidden />
       )}
@@ -160,30 +168,29 @@ function DraftCard({
             aria-invalid={state?.field === "price" || undefined}
             aria-describedby={state?.error ? errId : undefined}
           />
-          <button type="submit" className="btn btn-primary shrink-0 min-h-11" disabled={busy} aria-busy={pending}>
+          <button type="submit" className="btn btn-primary shrink-0 min-h-12" disabled={busy} aria-busy={pending}>
+            {pending && <Spinner className="w-4 h-4" />}
             {pending ? t.publishing : t.publish}
           </button>
         </div>
         {state?.error && (
-          <p id={errId} role="alert" className="text-sm text-bad">
+          <p id={errId} role="alert" className="text-sm font-medium text-bad">
             {state.error}
           </p>
         )}
         <div className="flex items-center justify-between gap-2 text-sm">
-          <Link href={`/dashboard/products/${draft.id}`} className="inline-flex items-center min-h-11 text-bayo hover:underline">
+          <Link href={`/dashboard/products/${draft.id}`} className="inline-flex items-center min-h-11 font-medium text-bayo hover:underline underline-offset-4">
             {t.edit}
           </Link>
           <button
             type="button"
             onClick={remove}
             disabled={busy}
-            className="w-11 h-11 grid place-items-center rounded-full text-muted hover:text-bad hover:bg-bad/10 disabled:opacity-40"
+            className="w-11 h-11 grid place-items-center rounded-full text-muted hover:text-bad hover:bg-bad/10 transition-colors duration-(--dur-fast) disabled:opacity-40"
             aria-label={t.delete}
             title={t.delete}
           >
-            <svg viewBox="0 0 24 24" aria-hidden className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3" />
-            </svg>
+            {deleting ? <Spinner /> : <Icon name="trash" />}
           </button>
         </div>
       </form>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CopyButton } from "@/components/CopyButton";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
@@ -8,6 +7,8 @@ import { sql } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
 import { regenerateCourierLink, setCourierActive } from "./actions";
 import { AddCourierForm } from "./CourierParts";
+import { SubmitButton } from "@/components/FormBits";
+import { Avatar, Badge, BTN_WHATSAPP, CARD, EmptyState, H2, Icon, PageHeader } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -81,37 +82,27 @@ export default async function Couriers({ searchParams }: { searchParams: Promise
 
   return (
     <div className="grid gap-6">
-      <div>
-        <Link href="/dashboard/orders" className="inline-flex min-h-11 items-center gap-1 text-sm text-bayo">
-          {/* Points "back" in both directions: flipped for RTL. */}
-          <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-          {t.back}
-        </Link>
-        <h1 className="mt-2 text-3xl font-bold">{t.title}</h1>
-        <p className="mt-2 text-muted max-w-prose">{t.sub}</p>
-      </div>
+      <PageHeader title={t.title} sub={t.sub} back={{ href: "/dashboard/orders", label: t.back }} />
 
       {/* Daily cash: what each courier delivered and collected on one day. */}
       {summary.length > 0 && (
-        <section aria-labelledby="couriers-day" className="panel p-5 md:p-7 grid gap-4">
+        <section aria-labelledby="couriers-day" className={`${CARD} grid gap-4`}>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="couriers-day" className="text-xl font-semibold">{t.summary.title}</h2>
-              <p className="text-sm text-muted">{isToday ? `${t.summary.today} · ${dayLabel}` : dayLabel}</p>
+              <h2 id="couriers-day" className={H2}>{t.summary.title}</h2>
+              <p className="mt-1 text-sm text-muted">{isToday ? `${t.summary.today} · ${dayLabel}` : dayLabel}</p>
             </div>
             <form action="/dashboard/couriers" className="flex items-end gap-2 max-sm:w-full">
               <label className="field flex-1 min-w-0">
                 <span className="text-sm">{t.summary.pick}</span>
-                <input type="date" name="day" defaultValue={day} max={today} min={minDay} className="input min-h-11" dir="ltr" />
+                <input type="date" name="day" defaultValue={day} max={today} min={minDay} className="input" dir="ltr" />
               </label>
-              <button className="btn btn-sm btn-quiet min-h-11 shrink-0">{t.summary.show}</button>
+              <button className="btn btn-sm btn-quiet min-h-12 shrink-0">{t.summary.show}</button>
             </form>
           </div>
 
           <div className="overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0">
-            <table className="w-full text-sm min-w-[30rem]">
+            <table className="w-full text-sm tabular-nums min-w-[30rem]">
               <thead>
                 <tr className="text-muted text-start border-b border-line">
                   <th scope="col" className="py-2 pe-3 text-start font-medium">{t.summary.courier}</th>
@@ -157,30 +148,38 @@ export default async function Couriers({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      <section aria-labelledby="couriers-list" className="panel p-5 md:p-7">
-        <h2 id="couriers-list" className="text-xl font-semibold">{t.listTitle}</h2>
+      <section aria-labelledby="couriers-list" className={CARD}>
+        <h2 id="couriers-list" className={H2}>{t.listTitle}</h2>
         {couriers.length === 0 ? (
-          <p className="mt-3 text-muted">{t.empty}</p>
+          <EmptyState
+            icon="truck"
+            bare
+            action={
+              <a href="#couriers-add" className="btn btn-sm btn-quiet min-h-11">
+                {t.add.title}
+              </a>
+            }
+          >
+            {t.empty}
+          </EmptyState>
         ) : (
           <ul className="mt-5 grid gap-3">
             {couriers.map((c) => {
               const url = `${appUrl}/c/${c.token}`;
               const wa = `https://wa.me/${c.phone}?text=${encodeURIComponent(f(t.shareMessage, { name: c.name, store: store.name, url }))}`;
               return (
-                <li key={c.id} className={`rounded-[18px] ring-1 ring-line bg-surface p-3 md:p-4 grid gap-3 ${c.active ? "" : "opacity-75"}`}>
+                <li key={c.id} className="rounded-[20px] border border-line bg-surface p-4 grid gap-3">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <span aria-hidden className="w-11 h-11 shrink-0 rounded-full grid place-items-center font-bold bg-chip text-ink">
-                      {c.name.slice(0, 1)}
-                    </span>
+                    <Avatar name={c.name} dim={!c.active} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold truncate">{c.name}</p>
                       {c.phone && (
-                        <p className="text-sm text-muted">
+                        <p className="text-sm text-muted tabular-nums">
                           <span dir="ltr">{displayPhone(c.phone)}</span>
                         </p>
                       )}
                     </div>
-                    {!c.active && <span className="chip text-sm">{t.inactive}</span>}
+                    {!c.active && <Badge tone="neutral">{t.inactive}</Badge>}
                   </div>
 
                   {c.active ? (
@@ -191,30 +190,32 @@ export default async function Couriers({ searchParams }: { searchParams: Promise
                       </div>
                       <div className="flex flex-wrap gap-2">
                         {c.phone && (
-                          <a href={wa} target="_blank" rel="noopener" className="btn btn-sm bg-[#16794a] text-white hover:bg-[#11643c] max-sm:w-full max-sm:min-h-11">
+                          <a href={wa} target="_blank" rel="noopener" className={`btn btn-sm ${BTN_WHATSAPP} max-sm:w-full max-sm:min-h-11`}>
+                            <Icon name="chat" />
                             {t.share}
                           </a>
                         )}
                         <CopyButton text={url} label={t.copy} done={t.copied} className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11" />
-                        <a href={`/c/${c.token}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost max-sm:w-full max-sm:min-h-11">
+                        <a href={`/c/${c.token}`} target="_blank" rel="noopener" className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11">
                           {t.open}
+                          <Icon name="external" className="w-4 h-4 text-muted" flip />
                         </a>
                       </div>
                       <details className="group">
-                        <summary className="inline-flex min-h-11 items-center cursor-pointer text-sm text-muted font-medium list-none [&::-webkit-details-marker]:hidden hover:text-ink">
+                        <summary className="inline-flex min-h-11 items-center cursor-pointer text-sm text-muted font-medium list-none [&::-webkit-details-marker]:hidden hover:text-ink hover:underline underline-offset-4">
                           {t.more}
                         </summary>
                         <div className="mt-2 grid sm:grid-cols-2 gap-3">
-                          <form action={regenerateCourierLink} className="grid gap-2 rounded-[16px] bg-paper/70 ring-1 ring-line p-3">
+                          <form action={regenerateCourierLink} className="grid gap-3 rounded-[20px] bg-paper/70 ring-1 ring-line p-4">
                             <input type="hidden" name="id" value={c.id} />
                             <p className="text-sm">{t.regenerateNote}</p>
-                            <button className="btn btn-sm btn-quiet justify-self-start max-sm:w-full max-sm:min-h-11">{t.regenerate}</button>
+                            <SubmitButton className="btn btn-sm btn-quiet justify-self-start max-sm:w-full max-sm:min-h-11">{t.regenerate}</SubmitButton>
                           </form>
-                          <form action={setCourierActive} className="grid gap-2 rounded-[16px] bg-bad/5 ring-1 ring-bad/25 p-3">
+                          <form action={setCourierActive} className="grid gap-3 rounded-[20px] bg-bad/5 ring-1 ring-bad/25 p-4">
                             <input type="hidden" name="id" value={c.id} />
                             <input type="hidden" name="active" value="0" />
                             <p className="text-sm">{t.deactivateNote}</p>
-                            <button className="btn btn-sm btn-quiet text-bad justify-self-start max-sm:w-full max-sm:min-h-11">{t.deactivate}</button>
+                            <SubmitButton className="btn btn-sm btn-quiet text-bad justify-self-start max-sm:w-full max-sm:min-h-11">{t.deactivate}</SubmitButton>
                           </form>
                         </div>
                       </details>
@@ -223,7 +224,7 @@ export default async function Couriers({ searchParams }: { searchParams: Promise
                     <form action={setCourierActive}>
                       <input type="hidden" name="id" value={c.id} />
                       <input type="hidden" name="active" value="1" />
-                      <button className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11">{t.activate}</button>
+                      <SubmitButton className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11">{t.activate}</SubmitButton>
                     </form>
                   )}
                 </li>

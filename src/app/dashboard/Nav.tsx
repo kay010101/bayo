@@ -44,15 +44,17 @@ export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number;
             key={it.href}
             href={it.href}
             aria-current={active(it.href) ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-full px-4 h-11 font-medium ${
+            className={`flex items-center gap-3 rounded-full px-4 h-11 font-medium transition-colors duration-(--dur-fast) motion-reduce:transition-none ${
               // bg-ink flips to a bright pill in dark mode; use the violet fill there instead.
-              active(it.href) ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white" : "hover:bg-surface"
+              active(it.href)
+                ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white"
+                : "text-ink/80 hover:text-ink hover:bg-surface active:bg-chip"
             }`}
           >
-            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+            <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d={it.icon} />
             </svg>
-            {label(it.key)}
+            <span className="truncate">{label(it.key)}</span>
             {it.href === "/dashboard/orders" && newOrders > 0 && (
               <span className="ms-auto tag tag-flat text-xs px-2 py-0" title={badgeLabel}>
                 <span aria-hidden>{num(newOrders, locale)}</span>
@@ -67,23 +69,30 @@ export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number;
   return (
     <nav
       aria-label={t.label}
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
     >
       {shown.map((it) => (
         <Link
           key={it.href}
           href={it.href}
           aria-current={active(it.href) ? "page" : undefined}
-          className={`relative flex flex-col items-center justify-center gap-0.5 h-16 px-0.5 text-[0.7rem] min-[400px]:text-[0.75rem] leading-tight text-center ${
+          className={`group relative flex flex-col items-center justify-center gap-0.5 h-16 px-0.5 text-[0.7rem] min-[400px]:text-[0.75rem] leading-tight text-center focus-visible:-outline-offset-4 ${
             active(it.href) ? "text-bayo font-semibold" : "text-muted"
           }`}
         >
-          <svg viewBox="0 0 24 24" className="w-6 h-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden>
+          {/* The current tab gets a soft pill behind its icon; pressing any tab shows it briefly. */}
+          <span
+            aria-hidden
+            className={`absolute top-2 left-1/2 -translate-x-1/2 w-14 h-8 rounded-full transition-colors duration-(--dur-fast) motion-reduce:transition-none ${
+              active(it.href) ? "bg-bayo/10 dark:bg-bayo/20" : "group-active:bg-chip"
+            }`}
+          />
+          <svg viewBox="0 0 24 24" className="relative w-6 h-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d={it.icon} />
           </svg>
-          <span className="max-w-full truncate">{label(it.key)}</span>
+          <span className="relative mt-0.5 max-w-full truncate">{label(it.key)}</span>
           {it.href === "/dashboard/orders" && newOrders > 0 && (
-            <span className="absolute top-2 start-[calc(50%+6px)] min-w-5 h-5 px-1 rounded-full bg-bayo-solid text-white text-[0.7rem] grid place-items-center">
+            <span className="absolute top-1.5 start-[calc(50%+8px)] min-w-5 h-5 px-1 rounded-full bg-bayo-solid text-white text-[0.7rem] font-semibold tabular-nums grid place-items-center ring-2 ring-surface">
               <span aria-hidden>{num(newOrders, locale)}</span>
               <span className="sr-only">{badgeLabel}</span>
             </span>

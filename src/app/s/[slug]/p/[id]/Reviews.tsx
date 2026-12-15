@@ -14,7 +14,7 @@ export function RatingLine({ summary, m, locale, href }: { summary: RatingSummar
   const avg = avgText(summary.avg, locale);
   const count = countText(t.count, summary.count, locale);
   return (
-    <a href={href} className="mt-1 inline-flex items-center gap-2 min-h-11 hover:underline underline-offset-4">
+    <a href={href} className="mt-1 inline-flex items-center gap-2 min-h-11 text-sm tabular-nums hover:underline underline-offset-4">
       <Stars value={summary.avg} />
       <span aria-hidden className="font-semibold">{avg}</span>
       <span aria-hidden className="sf-muted">· {count}</span>
@@ -44,10 +44,10 @@ export function ReviewList({
   const count = countText(t.count, summary.count, locale);
 
   return (
-    <section id="reviews" aria-labelledby="reviews-title" className="mt-12 border-t sf-line pt-8 scroll-mt-6">
+    <section id="reviews" aria-labelledby="reviews-title" className="mt-14 md:mt-20 border-t sf-line pt-10 scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h2 id="reviews-title" className="sf-display text-2xl font-bold">{t.listTitle}</h2>
-        <p className="flex items-center gap-2">
+        <p className="flex items-center gap-2 tabular-nums">
           <Stars value={summary.avg} size="w-5 h-5" />
           <span aria-hidden className="sf-display text-xl font-bold">{avg}</span>
           <span aria-hidden className="sf-muted">· {count}</span>
@@ -61,7 +61,7 @@ export function ReviewList({
           const full = imgUrl(r.image_id);
           const thumb = imgUrl(r.image_id, 320);
           return (
-            <li key={r.id} className="sf-card p-4 md:p-5">
+            <li key={r.id} className="sf-card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-semibold [overflow-wrap:anywhere]">
@@ -69,7 +69,7 @@ export function ReviewList({
                   </p>
                   <p className="sf-muted text-sm flex flex-wrap items-center gap-x-2">
                     <span className="inline-flex items-center gap-1">
-                      <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                         <path d="M20 6 9 17l-5-5" />
                       </svg>
                       {t.verified}

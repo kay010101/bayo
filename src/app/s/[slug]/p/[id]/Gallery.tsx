@@ -67,14 +67,14 @@ export function Gallery({ name, images }: Props) {
   const many = total > 1;
 
   return (
-    <div className="md:sticky md:top-6">
+    <div className="md:sticky md:top-20 max-md:-mx-4">
       <section aria-roledescription="carousel" aria-label={t.gallery} className="relative group/gal">
         <ul
           ref={track}
           // Focusable so keyboard users can use the arrow keys.
           tabIndex={many ? 0 : undefined}
           onKeyDown={many ? onKey : undefined}
-          className="sf-gallery sf-card sf-ph aspect-[4/5] flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain"
+          className="sf-gallery sf-card sf-ph aspect-[4/5] flex overflow-x-auto snap-x snap-mandatory overscroll-x-contain max-md:!rounded-none"
         >
           {images.map((img, i) => (
             <li
@@ -104,7 +104,7 @@ export function Gallery({ name, images }: Props) {
 
         {many && (
           <>
-            <span className="sf-count absolute bottom-3 start-3 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums md:hidden" aria-hidden>
+            <span className="sf-count absolute bottom-3 end-3 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums md:hidden" dir="ltr" aria-hidden>
               {num(active + 1, locale)} / {num(total, locale)}
             </span>
             <button
@@ -114,7 +114,7 @@ export function Gallery({ name, images }: Props) {
               aria-label={t.prev}
               className="sf-gal-btn absolute top-1/2 -translate-y-1/2 start-3"
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg viewBox="0 0 24 24" className="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="m15 6-6 6 6 6" />
               </svg>
             </button>
@@ -125,7 +125,7 @@ export function Gallery({ name, images }: Props) {
               aria-label={t.next}
               className="sf-gal-btn absolute top-1/2 -translate-y-1/2 end-3"
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg viewBox="0 0 24 24" className="w-5 h-5 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="m9 6 6 6-6 6" />
               </svg>
             </button>
@@ -137,7 +137,7 @@ export function Gallery({ name, images }: Props) {
       </section>
 
       {many && (
-        <ul className="mt-3 flex gap-2 overflow-x-auto pb-1" aria-label={t.gallery}>
+        <ul className="mt-3 flex gap-2.5 overflow-x-auto px-4 md:px-1 py-1.5" aria-label={t.gallery}>
           {images.map((img, i) => (
             <li key={img.id} className="shrink-0">
               <button

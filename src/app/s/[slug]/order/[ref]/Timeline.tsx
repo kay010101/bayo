@@ -93,22 +93,27 @@ type Props = {
 export function Timeline({ steps, locale, labels, title, hint, autoUpdate }: Props) {
   const when = dateFmt(locale, { dateStyle: "medium", timeStyle: "short" });
   return (
-    <section className="sf-card mt-8 p-5 text-start" aria-labelledby="order-status-h">
+    <section className="sf-card mt-6 p-5 text-start" aria-labelledby="order-status-h">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 id="order-status-h" className="sf-display text-lg font-bold">
           {title}
         </h2>
-        {autoUpdate && <span className="sf-muted text-sm">{autoUpdate}</span>}
+        {autoUpdate && (
+          <span className="sf-muted text-xs inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ background: "currentColor" }} aria-hidden />
+            {autoUpdate}
+          </span>
+        )}
       </div>
       {/* role=status: when the auto-refresh brings a new status, screen readers hear the new sentence. */}
-      <p role="status" className="mt-1">
+      <p role="status" className="mt-1.5 text-pretty">
         {hint}
       </p>
-      <ol className="mt-5">
+      <ol className="mt-6">
         {steps.map((s, i) => {
           const last = i === steps.length - 1;
           return (
-            <li key={s.status} className={`relative flex gap-3 ${last ? "" : "pb-5"}`} aria-current={s.state === "current" ? "step" : undefined}>
+            <li key={s.status} className={`relative flex gap-3.5 ${last ? "" : "pb-6"}`} aria-current={s.state === "current" ? "step" : undefined}>
               {!last && (
                 <span
                   aria-hidden
@@ -122,7 +127,7 @@ export function Timeline({ steps, locale, labels, title, hint, autoUpdate }: Pro
                   {labels[s.status] ?? s.status}
                 </p>
                 {s.at && (
-                  <p className="sf-muted text-sm">
+                  <p className="sf-muted text-sm tabular-nums">
                     <time dateTime={s.at.toISOString()}>{when.format(s.at)}</time>
                   </p>
                 )}

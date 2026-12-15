@@ -13,6 +13,8 @@ import { AppearanceForm, DeliveryForm, LanguagesForm, PaymentsForm, StoreInfoFor
 import { TelegramForm } from "./TelegramForm";
 import { MarketingForm } from "./MarketingForm";
 import { telegramEnabled } from "@/lib/telegram";
+import { SectionNav, type NavGroup } from "./SectionNav";
+import { H2, Icon, PageHeader } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -51,70 +53,125 @@ export default async function Settings() {
     allowDark: store.allow_dark,
   };
 
+  const nav = m.merchant.settingsNav;
+  const card = "panel p-5 md:p-6 scroll-mt-32 lg:scroll-mt-24";
+  const groups: NavGroup[] = [
+    {
+      label: nav.groups.store,
+      items: [
+        { id: "set-info", label: nav.items.info },
+        { id: "set-look", label: nav.items.look },
+        { id: "set-lang", label: nav.items.languages },
+      ],
+    },
+    {
+      label: nav.groups.selling,
+      items: [
+        { id: "set-delivery", label: nav.items.delivery },
+        { id: "set-pay", label: nav.items.payments },
+      ],
+    },
+    {
+      label: nav.groups.alerts,
+      items: [
+        { id: "set-telegram", label: nav.items.telegram },
+        { id: "set-app", label: nav.items.app },
+        { id: "set-marketing", label: nav.items.marketing },
+      ],
+    },
+    { label: nav.groups.plan, items: [{ id: "set-plan", label: nav.items.plan }] },
+  ];
+  /** A quiet label above each group of cards (the same groups as the section nav). */
+  const groupTitle = (text: string) => (
+    <p className="px-1 pt-2 first:pt-0 text-sm font-semibold text-muted">{text}</p>
+  );
+
   return (
-    <div className="grid gap-6">
-      <h1 className="text-3xl font-bold">{m.merchant.settings.title}</h1>
-      <StoreInfoForm s={s} />
-      <AppearanceForm s={s} />
-      <LanguagesForm s={s} />
-      <DeliveryForm zones={zones} />
-      <PaymentsForm s={s} />
-      <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
-      {/* Install + notifications live on their own page so staff (who can't open settings) reach them too. */}
-      <section className="panel p-5 md:p-7 grid gap-3 justify-items-start">
-        <h2 className="text-xl font-semibold">{m.merchant.push.title}</h2>
-        <p className="text-sm text-muted">{m.merchant.push.note}</p>
-        <Link href="/dashboard/app" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
-          {m.dashboard.nav.appOpen}
-        </Link>
-      </section>
-      <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
+    <div>
+      <PageHeader title={m.merchant.settings.title} />
+      {/* Desktop: cards on the start side, a sticky section list on the end side. Phones: jump chips under the header. */}
+      <div className="mt-4 lg:mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_11rem] lg:gap-8 lg:items-start">
+        <div className="lg:order-2 lg:self-stretch max-lg:contents">
+          <SectionNav label={nav.label} groups={groups} />
+        </div>
+        <div className="grid gap-5 min-w-0 lg:order-1">
+          {groupTitle(nav.groups.store)}
+          <StoreInfoForm s={s} />
+          <AppearanceForm s={s} />
+          <LanguagesForm s={s} />
 
-      {/* Pro perks: the storefront's "made with Bayo" line and staff logins. */}
-      <section className="panel p-5 md:p-7 grid gap-5 md:grid-cols-2">
-        <div className="grid gap-2 content-start justify-items-start">
-          <h2 className="text-xl font-semibold">{m.dashboard.plan.brandingTitle}</h2>
-          <p className="text-sm text-muted">
-            {f(
-              !planFeatures(store).hideBranding
-                ? m.dashboard.plan.brandingShown
-                : store.plan === "trial"
-                  ? m.dashboard.plan.brandingTrial
-                  : m.dashboard.plan.brandingHidden,
-              { line: m.store.footer.madeWith },
-            )}
-          </p>
-          {store.plan !== "pro" && (
-            <Link href="/dashboard/billing" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
-              {m.dashboard.plan.plans}
+          {groupTitle(nav.groups.selling)}
+          <DeliveryForm zones={zones} />
+          <PaymentsForm s={s} />
+
+          {groupTitle(nav.groups.alerts)}
+          <TelegramForm available={telegramEnabled()} connected={!!store.telegram_chat_id} />
+          {/* Install + notifications live on their own page so staff (who can't open settings) reach them too. */}
+          <section id="set-app" aria-labelledby="set-app-title" className={`${card} flex flex-wrap items-center justify-between gap-4`}>
+            <div className="min-w-0 flex-1 basis-64">
+              <h2 id="set-app-title" className={H2}>{m.merchant.push.title}</h2>
+              <p className="mt-1 text-sm text-muted">{m.merchant.push.note}</p>
+            </div>
+            <Link href="/dashboard/app" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 max-sm:w-full">
+              <Icon name="bell" />
+              {m.dashboard.nav.appOpen}
             </Link>
-          )}
-        </div>
-        <div className="grid gap-2 content-start justify-items-start md:border-s md:border-line md:ps-5">
-          <h2 className="text-xl font-semibold">{m.dashboard.plan.teamTitle}</h2>
-          <p className="text-sm text-muted">{m.dashboard.plan.teamBody}</p>
-          <Link href="/dashboard/team" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10">
-            {m.dashboard.plan.teamOpen}
-          </Link>
-        </div>
-      </section>
+          </section>
+          <MarketingForm meta={store.meta_pixel_id} tiktok={store.tiktok_pixel_id} />
 
-      {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
-      <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">
-        {access.state === "open" && access.daysLeft != null ? (
-          <p className="text-sm text-muted">
-            {access.kind === "trial" ? shell.trialLeft : shell.planLeft}{" "}
-            <span className="tag tag-flat text-xs">
-              {f(access.daysLeft === 1 ? shell.days.one : shell.days.other, { n: num(access.daysLeft, locale) })}
-            </span>
-          </p>
-        ) : (
-          <span />
-        )}
-        <form action={logout}>
-          <button className="btn btn-sm btn-quiet min-h-11">{shell.logout}</button>
-        </form>
-      </section>
+          {groupTitle(nav.groups.plan)}
+          {/* Pro perks: the storefront's "made with Bayo" line and staff logins. */}
+          <section id="set-plan" className={`${card} grid gap-6 md:grid-cols-2`}>
+            <div className="grid gap-2 content-start justify-items-start">
+              <h2 className={H2}>{m.dashboard.plan.brandingTitle}</h2>
+              <p className="text-sm text-muted">
+                {f(
+                  !planFeatures(store).hideBranding
+                    ? m.dashboard.plan.brandingShown
+                    : store.plan === "trial"
+                      ? m.dashboard.plan.brandingTrial
+                      : m.dashboard.plan.brandingHidden,
+                  { line: m.store.footer.madeWith },
+                )}
+              </p>
+              {store.plan !== "pro" && (
+                <Link href="/dashboard/billing" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 mt-1">
+                  <Icon name="card" />
+                  {m.dashboard.plan.plans}
+                </Link>
+              )}
+            </div>
+            <div className="grid gap-2 content-start justify-items-start max-md:border-t max-md:border-line max-md:pt-6 md:border-s md:border-line md:ps-6">
+              <h2 className={H2}>{m.dashboard.plan.teamTitle}</h2>
+              <p className="text-sm text-muted">{m.dashboard.plan.teamBody}</p>
+              <Link href="/dashboard/team" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 mt-1">
+                <Icon name="users" />
+                {m.dashboard.plan.teamOpen}
+              </Link>
+            </div>
+          </section>
+
+          {/* Phones have no sidebar, so the plan days and logging out live at the end of settings. */}
+          <section aria-label={shell.account} className="md:hidden panel p-5 flex flex-wrap items-center justify-between gap-3">
+            {access.state === "open" && access.daysLeft != null ? (
+              <p className="text-sm text-muted">
+                {access.kind === "trial" ? shell.trialLeft : shell.planLeft}{" "}
+                <span className="tag tag-flat text-xs tabular-nums">
+                  {f(access.daysLeft === 1 ? shell.days.one : shell.days.other, { n: num(access.daysLeft, locale) })}
+                </span>
+              </p>
+            ) : (
+              <span />
+            )}
+            <form action={logout}>
+              <button className="btn btn-sm btn-quiet min-h-11">
+                <Icon name="logout" flip />
+                {shell.logout}
+              </button>
+            </form>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

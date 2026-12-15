@@ -6,6 +6,8 @@ import { useI18n } from "@/i18n/client";
 import { f, num } from "@/i18n/format";
 import { createDrafts } from "./actions";
 import { BULK_MAX } from "./limits";
+import { Spinner } from "@/components/FormBits";
+import { Icon, Notice } from "../../_ui/kit";
 
 /** At most this many photos are prepared/uploaded at the same time (phones on slow data choke on more). */
 const CONCURRENCY = 2;
@@ -178,7 +180,7 @@ export function BulkUploader() {
     <div className="grid gap-5">
       {!full && (
         <label
-          className={`panel grid place-items-center gap-3 text-center p-8 md:p-12 border-2 border-dashed cursor-pointer transition-colors has-[:focus-visible]:border-bayo ${
+          className={`panel grid place-items-center gap-3 text-center p-8 md:p-12 border-2 border-dashed cursor-pointer transition-colors duration-(--dur-fast) motion-reduce:transition-none has-[:focus-visible]:border-bayo ${
             dragging ? "border-bayo bg-bayo/5" : "border-line hover:border-bayo"
           }`}
           onDragEnter={(e) => {
@@ -199,7 +201,7 @@ export function BulkUploader() {
           }}
         >
           <input ref={inputRef} type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => addFiles(e.target.files)} />
-          <svg viewBox="0 0 24 24" aria-hidden className="w-10 h-10 text-bayo" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" aria-hidden className="w-10 h-10 text-bayo" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="3" y="4" width="18" height="16" rx="3" />
             <circle cx="9" cy="10" r="1.8" />
             <path d="M21 16l-5-5-9 9" />
@@ -211,9 +213,7 @@ export function BulkUploader() {
       )}
 
       {notice && (
-        <p role="status" className="rounded-[12px] bg-tag text-on-tag px-4 py-3 text-sm font-medium">
-          {notice}
-        </p>
+        <Notice tone="warn">{notice}</Notice>
       )}
 
       {items.length > 0 && (
@@ -227,7 +227,7 @@ export function BulkUploader() {
 
           <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
             {items.map((it, i) => (
-              <li key={it.key} className="relative aspect-square rounded-[14px] overflow-hidden ring-1 ring-line bg-surface">
+              <li key={it.key} className="relative aspect-square rounded-[12px] overflow-hidden ring-1 ring-line bg-surface">
                 {/* Server thumbnail once uploaded (much lighter than the phone original). */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -263,10 +263,8 @@ export function BulkUploader() {
                   </div>
                 )}
                 {it.status === "done" && (
-                  <span className="absolute bottom-1.5 start-1.5 w-6 h-6 rounded-full grid place-items-center bg-ok text-white" aria-label={t.status.done}>
-                    <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12l5 5 9-10" />
-                    </svg>
+                  <span className="absolute bottom-1.5 start-1.5 w-6 h-6 rounded-full grid place-items-center bg-ok text-white dark:text-paper" aria-label={t.status.done}>
+                    <Icon name="check" className="w-4 h-4" />
                   </span>
                 )}
                 <button
@@ -277,34 +275,31 @@ export function BulkUploader() {
                   aria-label={`${t.remove} (${f(t.photoLabel, { n: num(i + 1, locale) })})`}
                   title={t.remove}
                 >
-                  <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  </svg>
+                  <Icon name="close" className="w-4 h-4" />
                 </button>
               </li>
             ))}
           </ul>
 
           {failed > 0 && !busy && (
-            <p role="alert" className="text-sm text-bad">
+            <p role="alert" className="text-sm font-medium text-bad">
               {t.someFailed}
             </p>
           )}
           {error && (
-            <p role="alert" className="rounded-[12px] bg-bad/10 text-bad px-4 py-3 font-medium">
-              {error}
-            </p>
+            <Notice tone="bad">{error}</Notice>
           )}
 
           {/* Sticky so the thumb reaches it without scrolling past 30 photos; on phones it sits above the fixed bottom nav. */}
           <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-4 z-10 grid gap-1.5">
             <button
               type="button"
-              className="btn btn-primary w-full min-h-12 shadow-lg"
+              className="btn btn-primary w-full min-h-[52px] shadow-lift"
               disabled={busy || creating || ready.length === 0}
               aria-busy={creating}
               onClick={create}
             >
+              {creating && <Spinner />}
               {creating
                 ? t.creating
                 : f(ready.length === 1 ? t.create.one : t.create.other, { n: num(ready.length, locale) })}

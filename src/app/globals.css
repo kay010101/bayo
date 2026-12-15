@@ -178,7 +178,7 @@ p {
   cursor: pointer;
 }
 .btn:active {
-  transform: translateY(1px);
+  transform: scale(0.98);
 }
 .btn-primary {
   background: var(--color-bayo-solid);
@@ -241,6 +241,9 @@ p {
   border: 1px solid var(--color-field);
   font: inherit;
   color: inherit;
+}
+.input {
+  transition: border-color var(--dur-fast) var(--ease-soft), box-shadow var(--dur-fast) var(--ease-soft);
 }
 .input:focus {
   outline: none;

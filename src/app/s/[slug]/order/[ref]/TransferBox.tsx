@@ -5,6 +5,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/i18n/client";
 import { f } from "@/i18n/format";
 import { normalizeIraqiPhone } from "@/lib/iraq";
+import { CameraIcon, CheckIcon, CopyIcon } from "../../_ui/icons";
 import { findPlaced, readPlacedRaw } from "../../_ui/orderMemory";
 import { prepareReceipt } from "./receiptImage";
 
@@ -19,7 +20,7 @@ function Copy({ text, label, done, aria }: { text: string; label: string; done: 
     <button
       type="button"
       aria-label={aria}
-      className="sf-btn sf-btn-outline shrink-0 min-h-11 px-4 text-sm"
+      className="sf-btn sf-btn-outline shrink-0 !min-h-11 !px-3.5 text-sm"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -35,6 +36,7 @@ function Copy({ text, label, done, aria }: { text: string; label: string; done: 
         setTimeout(() => setCopied(false), 1800);
       }}
     >
+      {copied ? <CheckIcon className="sf-tick w-4 h-4" /> : <CopyIcon className="w-4 h-4" />}
       <span aria-live="polite">{copied ? done : label}</span>
     </button>
   );
@@ -117,23 +119,23 @@ export function TransferBox({
   const phoneErr = !knownPhone && error?.field === "phone" ? error.message : "";
 
   return (
-    <section className="sf-card mt-8 p-5 text-start" aria-labelledby="transfer-title">
-      <h2 id="transfer-title" className="sf-display text-xl font-bold">{t.title}</h2>
+    <section className="sf-card mt-6 p-5 text-start" aria-labelledby="transfer-title">
+      <h2 id="transfer-title" className="sf-display text-lg font-bold">{t.title}</h2>
 
       <p className="sf-muted text-sm mt-4">{t.amount}</p>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-        <p className="sf-display text-3xl sm:text-4xl font-bold whitespace-nowrap">{total}</p>
+        <p className="sf-price text-3xl sm:text-4xl leading-tight">{total}</p>
         <Copy text={amount} label={t.copy} done={t.copied} aria={`${t.copy}: ${t.amount}`} />
       </div>
 
       {accounts.length > 0 && state !== "paid" && state !== "closed" && (
         <>
-          <p className="mt-5 font-medium">{t.to}</p>
+          <p className="sf-label mt-6">{t.to}</p>
           <ul className="mt-2 grid gap-2">
             {accounts.map((a, i) => {
               const kind = t.kinds[a.kind] ?? a.kind;
               return (
-                <li key={i} className="flex items-center gap-3 p-3" style={{ background: "var(--sf-bg)", borderRadius: "var(--sf-radius)" }}>
+                <li key={i} className="flex items-center gap-3 px-4 py-3" style={{ background: "var(--sf-bg)", borderRadius: "min(var(--sf-radius), 16px)" }}>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm sf-muted [overflow-wrap:anywhere]">
                       <span className="font-semibold" style={{ color: "var(--sf-fg)" }}>{kind}</span>
@@ -153,7 +155,7 @@ export function TransferBox({
       )}
 
       {status && (
-        <div className="mt-5 border-t sf-line pt-4">
+        <div className="mt-6 border-t sf-line pt-4">
           <p className="sf-muted text-sm">{t.status}</p>
           <p className="mt-1 flex items-start gap-2 font-semibold" role="status">
             <span className="mt-[0.55em] w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: dot }} aria-hidden />
@@ -167,7 +169,7 @@ export function TransferBox({
         <div className="mt-4 grid gap-3">
           {!knownPhone && (
             <label className="grid gap-1.5">
-              <span className="font-medium">{t.phone}</span>
+              <span className="sf-label">{t.phone}</span>
               <input
                 id="receipt-phone"
                 className={`sf-input ${dir === "rtl" ? "text-end" : ""}`}
@@ -201,10 +203,14 @@ export function TransferBox({
               disabled={!!phase}
               onChange={(e) => onFile(e.target.files?.[0])}
             />
+            {phase ? <span className="sf-spin" aria-hidden /> : <CameraIcon />}
             {phase === "preparing" ? t.preparing : phase === "uploading" ? t.uploading : state === "sent" ? t.replace : t.upload}
           </label>
           {done && !phase && (
-            <p role="status" className="text-sm font-medium">{t.uploaded}</p>
+            <p role="status" className="text-sm font-medium flex items-center gap-2">
+              <CheckIcon className="sf-tick w-4 h-4" />
+              {t.uploaded}
+            </p>
           )}
           {error && !phoneErr && (
             <p role="alert" className="sf-bad text-sm font-medium">{error.message}</p>

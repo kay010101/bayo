@@ -113,3 +113,55 @@
     transform: translateX(-120%);
   }
 }
+
+/* ---------- Wave 6 polish ---------- */
+@layer components {
+  /* The chat → order sequence is always readable: its rows are in place from the first paint and only settle
+     a few pixels when the section enters (globals.css used to hide them until then, which read as empty cards). */
+  html.rv[data-mode] .seq [data-step] {
+    opacity: 1;
+    transform: translateY(6px);
+    transition: transform 0.5s var(--ease-soft, cubic-bezier(0.2, 0.8, 0.2, 1));
+    transition-delay: calc(var(--i) * 0.07s);
+  }
+  html.rv[data-mode] .seq[data-in="1"] [data-step] {
+    transform: none;
+  }
+
+  /* Nav menu and FAQ answers: fade and rise 8px when opened. */
+  details[data-menu][open] > .lp-pop,
+  .lp-faq[open] > .lp-pop {
+    animation: lp-pop var(--dur-base, 200ms) var(--ease-soft, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
+  }
+  @keyframes lp-pop {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  /* Phones: the three theme mockups sit in one swipeable row instead of three screens of scrolling. */
+  .lp-snap {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .lp-snap::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Prices and counters line up. */
+  .lp-num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.rv[data-mode] .seq [data-step] {
+      transform: none;
+      transition: none;
+    }
+    details[data-menu][open] > .lp-pop,
+    .lp-faq[open] > .lp-pop {
+      animation: none;
+    }
+  }
+}

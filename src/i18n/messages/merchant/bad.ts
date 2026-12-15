@@ -381,6 +381,27 @@ const bad: typeof ar = {
       error: "دیارکرن سەرنەگرت. جارەکا دی تاقی بکە",
     },
   },
+  /** Settings page: the in-page section nav (sticky list on desktop, jump chips on phones). */
+  settingsNav: {
+    label: "پشکێن ڕێکخستنێ",
+    groups: {
+      store: "فرۆشگەه",
+      selling: "فرۆتن و گەهاندن",
+      alerts: "ئاگەهداری و بازارکرن",
+      plan: "پلان و تیم",
+    },
+    items: {
+      info: "پێزانین",
+      look: "شێوە",
+      languages: "زمان و ڕووکار",
+      delivery: "گەهاندن",
+      payments: "پارەدان",
+      telegram: "تێلیگرام",
+      app: "ئەپ",
+      marketing: "بازارکرن",
+      plan: "پلان و تیم",
+    },
+  },
 };
 
 export default bad;

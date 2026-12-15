@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { f } from "@/i18n/format";
 import { createCoupon, deleteCoupon, type CouponState } from "./actions";
+import { CARD, H2 } from "../_ui/kit";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O or 1/I, easy to read off a story
 
@@ -31,8 +32,8 @@ export function CreateCouponForm() {
   }, undefined);
 
   return (
-    <section className="panel p-5 md:p-7" aria-labelledby="new-coupon">
-      <h2 id="new-coupon" className="text-xl font-semibold">
+    <section className={CARD} aria-labelledby="new-coupon">
+      <h2 id="new-coupon" className={H2}>
         {t.newTitle}
       </h2>
       <form action={action} className="mt-5 grid gap-5" noValidate>
@@ -63,7 +64,7 @@ function Fields({ state }: { state: CouponState }) {
     err(field) ? { "aria-invalid": true as const, "aria-describedby": `cerr-${field}` } : {};
   const errLine = (field: string) =>
     err(field) ? (
-      <p id={`cerr-${field}`} role="alert" className="text-sm text-bad">
+      <p id={`cerr-${field}`} role="alert" className="text-sm font-medium text-bad">
         {err(field)}
       </p>
     ) : null;
@@ -103,8 +104,8 @@ function Fields({ state }: { state: CouponState }) {
             {(["percent", "fixed"] as const).map((k) => (
               <label
                 key={k}
-                className={`flex items-center gap-2 rounded-[14px] px-3 min-h-12 cursor-pointer ring-1 text-sm ${
-                  v.kind === k ? "ring-2 ring-bayo bg-chip font-semibold" : "ring-line bg-surface"
+                className={`flex items-center gap-2 rounded-[12px] px-3 min-h-12 cursor-pointer ring-1 text-sm transition-colors duration-(--dur-fast) ${
+                  v.kind === k ? "ring-2 ring-bayo bg-chip font-semibold" : "ring-field bg-surface hover:bg-chip"
                 }`}
               >
                 <input

@@ -160,6 +160,7 @@ const ckb: typeof ar = {
     logTitle: "تۆماری ئەم فرۆشگایە",
     noLog: "ئەدمین هیچ گۆڕانکارییەکی نەکردووە.",
     dangerTitle: "سڕینەوەی فرۆشگا",
+    dangerZone: "ناوچەی مەترسی",
   },
   payments: {
     title: "ئابوونەکان",

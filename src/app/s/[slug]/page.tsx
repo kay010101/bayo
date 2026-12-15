@@ -5,7 +5,7 @@ import { f, money, num } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
 import { imgSrcSet, imgUrl } from "@/lib/img";
 import { avgText, countText, ratingSummaries } from "@/lib/reviews";
-import { BagIcon, PhotoPlaceholder, WhatsAppIcon } from "./_ui/icons";
+import { BagIcon, CashIcon, PhotoPlaceholder, WhatsAppIcon } from "./_ui/icons";
 import { imageDims, loadStore, storeI18n } from "./store";
 
 type P = { params: Promise<{ slug: string }>; searchParams: Promise<{ c?: string }> };
@@ -39,8 +39,11 @@ export default async function StoreHome({ params, searchParams }: P) {
     from products where store_id = ${store.id} and is_visible and not is_draft order by sort desc, created_at desc`;
   const categories = [...new Set(all.map((p) => p.category).filter(Boolean))];
   const products = c ? all.filter((p) => p.category === c) : all;
-  const [dims, ratings] = await Promise.all([imageDims(products.map((p) => p.images[0])), ratingSummaries(store.id)]);
+  const [dims, ratings] = await Promise.all([imageDims([...products.map((p) => p.images[0]), store.cover_image_id]), ratingSummaries(store.id)]);
   const boutique = store.theme === "boutique";
+  // Optional cover photo (stores.cover_image_id): shown above the name on the home page only, not on category pages.
+  const cover = c ? null : store.cover_image_id;
+  const coverDims = cover ? dims(cover) : null;
   const wa = `https://wa.me/${store.whatsapp}?text=${encodeURIComponent(f(t.waHello, { store: store.name }))}`;
   // Structured data for search engines (schema.org OnlineStore, a kind of Organization). "<" escaped for the script tag.
   const base = (process.env.APP_URL ?? "").replace(/\/+$/, "");
@@ -58,15 +61,39 @@ export default async function StoreHome({ params, searchParams }: P) {
   return (
     <div className="mx-auto max-w-6xl px-4">
       {!c && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />}
-      <section className={`py-10 md:py-14 ${boutique ? "text-center" : ""}`}>
-        <h1 className={`sf-display font-bold leading-tight text-balance ${boutique ? "text-4xl md:text-6xl" : "text-3xl md:text-5xl"}`}>{store.name}</h1>
-        {store.tagline && <p className={`sf-muted mt-3 text-lg text-pretty ${boutique ? "mx-auto" : ""} max-w-xl`}>{store.tagline}</p>}
+      {cover && coverDims && (
+        <div className="sf-cover sf-ph mt-4 md:mt-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imgUrl(cover, 960)!}
+            srcSet={imgSrcSet(cover, coverDims.width)}
+            sizes="(min-width: 1152px) 1120px, calc(100vw - 32px)"
+            width={coverDims.width}
+            height={coverDims.height}
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+            className="sf-img w-full h-full object-cover"
+          />
+        </div>
+      )}
+      <section className={`${cover ? "pt-7 md:pt-9" : "pt-10 md:pt-16"} pb-8 md:pb-10 ${boutique ? "text-center" : ""}`}>
+        <h1 className="sf-display sf-hero-title text-balance">{store.name}</h1>
+        {store.tagline && <p className={`sf-muted mt-3 text-lg leading-relaxed text-pretty ${boutique ? "mx-auto" : ""} max-w-xl`}>{store.tagline}</p>}
+        <span className="sf-rule" aria-hidden />
+        {/* What every shopper asks first, and only when it is true for this store. */}
+        {store.cod_enabled && (
+          <p className={`mt-5 flex items-center gap-2 text-sm sf-muted ${boutique ? "justify-center" : ""}`}>
+            <CashIcon className="w-[18px] h-[18px]" />
+            {m.store.cart.cod}
+          </p>
+        )}
       </section>
 
       {categories.length > 1 && (
         // Scrolls sideways on phones; the edges fade so it is clear there is more.
         <nav aria-label={t.categories} className="sf-chips -mx-4">
-          <ul className={`flex gap-2 overflow-x-auto px-4 py-1 ${boutique ? "md:justify-center" : ""}`}>
+          <ul className={`flex gap-2 overflow-x-auto px-4 py-1.5 ${boutique ? "md:justify-center" : ""}`}>
             <li className="shrink-0">
               <Link href={`/s/${slug}`} className="sf-pill sf-chip" aria-current={!c ? "page" : undefined} scroll={false}>
                 {t.all}
@@ -89,19 +116,19 @@ export default async function StoreHome({ params, searchParams }: P) {
       )}
 
       {products.length === 0 ? (
-        <div className="sf-card mt-6 px-6 py-16 text-center grid justify-items-center gap-3">
-          <span className="w-14 h-14 rounded-full grid place-items-center sf-muted" style={{ background: "var(--sf-bg)" }}>
+        <div className="sf-card mt-6 px-6 py-16 text-center grid justify-items-center">
+          <span className="sf-icon-well" aria-hidden>
             <BagIcon className="w-7 h-7" />
           </span>
-          <p className="sf-muted text-lg max-w-sm text-pretty">{all.length === 0 ? t.empty : t.noneInCategory}</p>
+          <p className="sf-muted mt-4 text-lg max-w-sm text-pretty">{all.length === 0 ? t.empty : t.noneInCategory}</p>
           {all.length > 0 && (
-            <Link href={`/s/${slug}`} className="sf-btn sf-btn-outline mt-2">
+            <Link href={`/s/${slug}`} className="sf-btn sf-btn-outline mt-6">
               {t.showAll}
             </Link>
           )}
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
+        <ul className="mt-6 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-9 md:gap-x-6 md:gap-y-12">
           {products.map((p, i) => {
             const off = p.compare_price && p.compare_price > p.price ? Math.round((1 - p.price / p.compare_price) * 100) : 0;
             const img = p.images[0];
@@ -114,7 +141,7 @@ export default async function StoreHome({ params, searchParams }: P) {
             return (
               <li key={p.id}>
                 <Link href={`/s/${slug}/p/${p.id}`} className="sf-product group block rounded-[var(--sf-radius)]">
-                  <div className="sf-card sf-ph relative aspect-[4/5] overflow-hidden">
+                  <div className="sf-shot sf-card sf-ph relative aspect-[4/5] overflow-hidden">
                     {img ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -132,25 +159,18 @@ export default async function StoreHome({ params, searchParams }: P) {
                     ) : (
                       <PhotoPlaceholder />
                     )}
-                    {soldOut && (
-                      <span
-                        className="absolute top-2 start-2 rounded-full px-2.5 py-0.5 text-xs font-bold"
-                        style={{ background: "var(--sf-fg)", color: "var(--sf-bg)" }}
-                      >
-                        {st.soldOut}
-                      </span>
-                    )}
-                    {off > 0 && !soldOut && (
-                      <span className="absolute top-2 start-2 rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
-                        {f(t.discount, { n: off })}
-                      </span>
+                    {soldOut ? (
+                      <span className="sf-flag sf-flag-ink absolute top-2.5 start-2.5">{st.soldOut}</span>
+                    ) : (
+                      off > 0 && <span className="sf-flag absolute top-2.5 start-2.5">{f(t.discount, { n: off })}</span>
                     )}
                   </div>
-                  <h2 className={`mt-3 font-medium leading-snug line-clamp-2 ${soldOut ? "sf-muted" : ""}`}>{p.name}</h2>
-                  <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                    <span className={`sf-display font-bold whitespace-nowrap ${soldOut ? "sf-muted" : ""}`}>{money(p.price, locale)}</span>
+                  {/* One order on every card: name, price (+ old price), then rating and stock on their own quiet lines. */}
+                  <h2 className={`mt-3 text-[0.95rem] font-medium leading-snug line-clamp-2 ${soldOut ? "sf-muted" : ""} ${boutique ? "text-center" : ""}`}>{p.name}</h2>
+                  <div className={`mt-1.5 flex flex-wrap items-baseline gap-x-2 ${boutique ? "justify-center" : ""}`}>
+                    <span className={`sf-price ${soldOut ? "sf-muted" : ""}`}>{money(p.price, locale)}</span>
                     {off > 0 && (
-                      <s className="sf-muted text-sm whitespace-nowrap">
+                      <s className="sf-was text-sm">
                         <span className="sr-only">{t.oldPrice}: </span>
                         {money(p.compare_price!, locale)}
                       </s>
@@ -162,8 +182,8 @@ export default async function StoreHome({ params, searchParams }: P) {
                     if (!r || r.count < 1) return null;
                     const avg = avgText(r.avg, locale);
                     return (
-                      <p className="mt-0.5 text-sm flex items-center gap-1">
-                        <svg viewBox="0 0 24 24" aria-hidden className="w-3.5 h-3.5 shrink-0" fill="currentColor">
+                      <p className={`mt-1 text-sm flex items-center gap-1 tabular-nums ${boutique ? "justify-center" : ""}`}>
+                        <svg viewBox="0 0 24 24" aria-hidden className="w-3.5 h-3.5 shrink-0 -mt-px" fill="currentColor">
                           <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z" />
                         </svg>
                         <span aria-hidden className="font-semibold">{avg}</span>
@@ -172,7 +192,7 @@ export default async function StoreHome({ params, searchParams }: P) {
                       </p>
                     );
                   })()}
-                  {few && <p className="sf-bad mt-0.5 text-sm font-semibold">{f(st.left, { n: num(p.stock!, locale) })}</p>}
+                  {few && <p className={`sf-bad mt-1 text-sm font-semibold ${boutique ? "text-center" : ""}`}>{f(st.left, { n: num(p.stock!, locale) })}</p>}
                 </Link>
               </li>
             );

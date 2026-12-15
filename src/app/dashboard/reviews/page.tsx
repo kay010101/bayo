@@ -10,6 +10,7 @@ import { imgUrl } from "@/lib/img";
 import { REVIEW_STATUSES, type Review, type ReviewStatus } from "@/lib/reviews";
 import { setReviewStatus } from "./actions";
 import { DeleteReviewButton } from "./ReviewParts";
+import { EmptyState, PageHeader, pill, pillRow } from "../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -23,11 +24,6 @@ type Row = Pick<Review, "id" | "rating" | "body" | "image_id" | "author" | "stat
 };
 
 const LIMIT = 200;
-
-const pill = (on: boolean) =>
-  `shrink-0 rounded-full px-4 h-11 md:h-10 inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap ${
-    on ? "bg-ink text-paper dark:bg-bayo-solid dark:text-white" : "bg-surface ring-1 ring-line hover:bg-chip"
-  }`;
 
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { store } = await requireStore();
@@ -54,29 +50,28 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="grid gap-6">
-      <div>
-        <h1 className="text-3xl font-bold">{t.title}</h1>
-        <p className="mt-2 text-muted max-w-2xl leading-relaxed">{t.intro}</p>
-      </div>
+      <PageHeader title={t.title} sub={t.intro} back={{ href: "/dashboard/products", label: m.dashboard.products.back }} />
 
-      <nav aria-label={t.tabsLabel} className="flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 -mx-5 px-5 md:mx-0 md:px-0 md:flex-wrap md:overflow-visible">
+      <nav aria-label={t.tabsLabel} className={pillRow}>
         {REVIEW_STATUSES.map((s) => (
           <Link key={s} href={`/dashboard/reviews${s === "pending" ? "" : `?tab=${s}`}`} aria-current={tab === s ? "page" : undefined} className={pill(tab === s)}>
             {t.tabs[s]}
-            <span className={tab === s ? "opacity-80" : "text-muted"}>({num(countOf(s), locale)})</span>
+            <span className={`tabular-nums ${tab === s ? "opacity-80" : "text-muted"}`}>({num(countOf(s), locale)})</span>
           </Link>
         ))}
       </nav>
 
       {rows.length === 0 ? (
-        <div className="panel px-6 py-10 text-center">
-          <span aria-hidden className="mx-auto w-14 h-14 rounded-full bg-chip text-bayo grid place-items-center">
-            <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-              <path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z" />
-            </svg>
-          </span>
-          <p className="mt-4 text-muted max-w-md mx-auto leading-relaxed">{t.empty[tab]}</p>
-        </div>
+        <EmptyState
+          icon="star"
+          action={
+            <Link href={tab === "pending" ? "/dashboard/reviews?tab=published" : "/dashboard/reviews"} className="btn btn-sm btn-quiet min-h-11">
+              {tab === "pending" ? t.tabs.published : t.tabs.pending}
+            </Link>
+          }
+        >
+          {t.empty[tab]}
+        </EmptyState>
       ) : (
         <ul className="grid gap-4">
           {rows.map((r) => {
@@ -84,20 +79,20 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
             const thumb = imgUrl(r.product_image, 160);
             const photo = imgUrl(r.image_id);
             return (
-              <li key={r.id} className="panel p-4 sm:p-5">
+              <li key={r.id} className="panel p-5 md:p-6">
                 <div className="flex items-start gap-3">
                   {thumb ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={thumb} alt="" width={48} height={48} className="w-12 h-12 shrink-0 rounded-[10px] object-cover bg-paper" />
+                    <img src={thumb} alt="" width={48} height={48} className="w-12 h-12 shrink-0 rounded-[12px] object-cover bg-chip" />
                   ) : (
-                    <span aria-hidden className="w-12 h-12 shrink-0 rounded-[10px] bg-chip" />
+                    <span aria-hidden className="w-12 h-12 shrink-0 rounded-[12px] bg-chip" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold leading-snug line-clamp-2">{r.product_name}</p>
                     <p className="mt-0.5 text-sm text-muted flex flex-wrap gap-x-3">
                       <bdi className="text-ink font-medium">{name}</bdi>
                       <time dateTime={new Date(r.created_at).toISOString()}>{fmt.format(new Date(r.created_at))}</time>
-                      <Link href={`/dashboard/orders?q=${r.order_ref}`} className="text-bayo underline underline-offset-2">
+                      <Link href={`/dashboard/orders?q=${r.order_ref}`} className="text-bayo font-medium hover:underline underline-offset-4">
                         {f(t.order, { ref: r.order_ref })}
                       </Link>
                     </p>
@@ -106,7 +101,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
 
                 <p className="mt-3 flex items-center gap-2">
                   <Stars value={r.rating} size="w-5 h-5" className="text-ink" />
-                  <span className="text-sm font-medium">{f(t.stars, { n: num(r.rating, locale) })}</span>
+                  <span className="text-sm font-medium tabular-nums">{f(t.stars, { n: num(r.rating, locale) })}</span>
                 </p>
                 {r.body ? (
                   <p dir="auto" className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">
@@ -118,7 +113,7 @@ export default async function ReviewsPage({ searchParams }: { searchParams: Prom
                 {photo && (
                   <a href={photo} target="_blank" rel="noopener" className="mt-3 inline-block rounded-[12px] overflow-hidden" aria-label={t.photo}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={imgUrl(r.image_id, 320)!} alt="" width={112} height={112} loading="lazy" className="w-28 h-28 object-cover bg-paper" />
+                    <img src={imgUrl(r.image_id, 320)!} alt="" width={112} height={112} loading="lazy" className="w-28 h-28 object-cover bg-chip" />
                   </a>
                 )}
 

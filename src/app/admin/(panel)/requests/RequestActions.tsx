@@ -4,11 +4,13 @@ import { useActionState, useId, useState } from "react";
 import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { f } from "@/i18n/format";
+import { okText } from "../../tones";
 import { confirmSubscription, rejectSubscription, type RequestState } from "../../requests-actions";
 
-/** Success text: darker green in light mode for 4.5:1 on white. */
-const okText = "text-[#14653f] dark:text-ok";
 const dangerBtn = "btn btn-sm bg-bad text-white dark:text-paper hover:opacity-90 max-sm:min-h-11";
+/** The second step opens in place: tinted inner card, fades and rises 8px (not with reduced motion). */
+const stepCls =
+  "grid gap-3 rounded-[20px] bg-chip p-4 transition-[opacity,translate] duration-(--dur-base) ease-(--ease-soft) starting:opacity-0 starting:translate-y-2 motion-reduce:transition-none";
 
 /** Confirm (two steps, it extends the plan) or reject (optional reason) one pending transfer request. */
 export function RequestActions({ id, store, months }: { id: string; store: string; months: string }) {
@@ -23,8 +25,8 @@ export function RequestActions({ id, store, months }: { id: string; store: strin
   return (
     <div className="grid gap-3">
       {mode === "idle" && (
-        <div className="grid grid-cols-2 sm:flex gap-2">
-          <button type="button" className="btn btn-sm btn-primary max-sm:min-h-11" onClick={() => setMode("confirm")}>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn btn-sm btn-primary max-sm:min-h-11 max-sm:flex-1" onClick={() => setMode("confirm")}>
             {t.confirm}
           </button>
           <button type="button" className="btn btn-sm btn-quiet text-bad max-sm:min-h-11" onClick={() => setMode("reject")}>
@@ -34,9 +36,9 @@ export function RequestActions({ id, store, months }: { id: string; store: strin
       )}
 
       {mode === "confirm" && (
-        <form action={confirmAction} className="grid gap-3 rounded-[16px] bg-chip p-3">
+        <form action={confirmAction} className={stepCls}>
           <input type="hidden" name="id" value={id} />
-          <p className="text-sm">{f(t.confirmQ, { store, months })}</p>
+          <p className="text-sm font-medium">{f(t.confirmQ, { store, months })}</p>
           <div className="flex flex-wrap gap-2">
             <SubmitButton className="btn btn-sm btn-primary max-sm:min-h-11" pending={m.admin.forms.saving}>
               {t.confirmYes}
@@ -49,7 +51,7 @@ export function RequestActions({ id, store, months }: { id: string; store: strin
       )}
 
       {mode === "reject" && (
-        <form action={rejectAction} className="grid gap-3 rounded-[16px] bg-chip p-3">
+        <form action={rejectAction} className={stepCls}>
           <input type="hidden" name="id" value={id} />
           <div className="field">
             <label htmlFor={reasonId} className="text-sm font-medium">

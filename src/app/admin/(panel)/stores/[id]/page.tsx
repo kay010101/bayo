@@ -8,7 +8,8 @@ import { displayPhone } from "@/lib/iraq";
 import { getSettings, storeAccess } from "@/lib/platform";
 import { extendTrial, impersonate } from "../../../actions";
 import { DeleteStoreForm, NoteForm, PaymentForm, ResetPasswordForm, SlugForm, SuspendForm } from "../../../forms";
-import { plural, StoreBadge } from "../../../ui";
+import { iconProps, TONES } from "../../../tones";
+import { OrderBadge, plural, StoreBadge } from "../../../ui";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const [{ id }, { m }] = await Promise.all([params, getI18n()]);
@@ -17,12 +18,23 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: s?.name ?? m.admin.nav.stores };
 }
 
-function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
+function Section({ title, children, id, help }: { title: string; children: React.ReactNode; id?: string; help?: string }) {
   return (
     <section aria-labelledby={id} className="panel p-5 md:p-6">
       <h2 id={id} className="text-lg font-bold">{title}</h2>
+      {help && <p className="mt-1.5 text-sm text-muted">{help}</p>}
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+/** One fact in the summary header: muted label, the value, one muted line under it. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0 px-5 md:px-6 py-4">
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="mt-1 grid gap-0.5">{children}</dd>
+    </div>
   );
 }
 
@@ -61,126 +73,140 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
   const plan = (p: string) => m.common.plans[p] ?? p;
   const method = (k: string) => m.admin.methods[k] ?? k;
 
+  const external = (
+    <svg {...iconProps} className="w-4 h-4 rtl:-scale-x-100">
+      <path d="M14 5h5v5M19 5l-8 8M11 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-5" />
+    </svg>
+  );
+
   return (
     <div className="grid gap-6">
-      <nav aria-label={t.breadcrumb}>
-        <Link href="/admin/stores" className="inline-flex items-center gap-1.5 min-h-11 text-sm text-muted hover:text-ink">
+      <nav aria-label={t.breadcrumb} className="-mb-3">
+        <Link href="/admin/stores" className="inline-flex items-center gap-1.5 min-h-11 text-sm font-medium text-muted hover:text-ink transition-colors duration-(--dur-fast)">
           {/* Points to the start side: left in English, right in Arabic and Kurdish. */}
-          <svg viewBox="0 0 24 24" className="w-4 h-4 rtl:-scale-x-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg {...iconProps} className="w-4 h-4 rtl:-scale-x-100">
             <path d="M15 18l-6-6 6-6" />
           </svg>
           {t.back}
         </Link>
       </nav>
 
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold">{store.name}</h1>
-            <StoreBadge store={store} />
+      {/* Summary: who this is and where it stands, with the two everyday actions. The facts sit in the same panel. */}
+      <header className="panel">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 p-5 md:p-6">
+          <div className="flex items-start gap-4 min-w-0">
+            <span className="grid place-items-center w-14 h-14 shrink-0 rounded-[20px] bg-chip text-xl font-bold display" aria-hidden>
+              {store.name.trim().charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="text-2xl sm:text-3xl font-bold">{store.name}</h1>
+                <StoreBadge store={store} />
+              </div>
+              <p className="text-sm text-muted mt-1 tabular-nums">
+                <bdi dir="ltr">/s/{store.slug}</bdi> · {f(t.joined, { date: fmtDate.format(new Date(store.created_at)) })}
+              </p>
+            </div>
           </div>
-          <p className="text-muted mt-1">
-            <span dir="ltr">/s/{store.slug}</span> · {f(t.joined, { date: fmtDate.format(new Date(store.created_at)) })}
+          <div className="flex flex-wrap gap-2 max-sm:w-full">
+            <a href={`/s/${store.slug}`} target="_blank" rel="noopener" className="btn btn-sm btn-quiet min-h-11 max-sm:flex-1 active:scale-[0.98] motion-reduce:active:scale-100">
+              {t.openStore}
+              {external}
+              <span className="sr-only"> {m.admin.newTab}</span>
+            </a>
+            <form action={impersonate} className="max-sm:flex-1 flex">
+              <input type="hidden" name="storeId" value={store.id} />
+              <button className="btn btn-sm btn-primary min-h-11 w-full active:scale-[0.98] motion-reduce:active:scale-100">{t.impersonate}</button>
+            </form>
+          </div>
+        </div>
+        {access.state === "suspended" && store.suspended_reason && (
+          <p className={`mx-5 md:mx-6 mb-5 flex items-start gap-2.5 rounded-[12px] px-4 py-3 text-sm font-medium ${TONES.bad}`}>
+            <svg {...iconProps} className="w-5 h-5 shrink-0 mt-px">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7.5v5.5M12 16.5v.01" />
+            </svg>
+            <span>{f(t.suspendedReason, { reason: store.suspended_reason })}</span>
           </p>
-          {access.state === "suspended" && store.suspended_reason && (
-            <p className="mt-2 text-sm text-bad">{f(t.suspendedReason, { reason: store.suspended_reason })}</p>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <a href={`/s/${store.slug}`} target="_blank" rel="noopener" className="btn btn-sm btn-ghost min-h-11">
-            {t.openStore}
-            <span className="sr-only"> {m.admin.newTab}</span>
-          </a>
-          <form action={impersonate}>
-            <input type="hidden" name="storeId" value={store.id} />
-            <button className="btn btn-sm btn-primary min-h-11">{t.impersonate}</button>
-          </form>
-        </div>
+        )}
+        <dl className="grid lg:grid-cols-3 border-t border-line divide-y lg:divide-y-0 lg:divide-x divide-line">
+          <Fact label={t.owner}>
+            <span className="font-semibold">{store.owner ?? "—"}</span>
+            {store.phone && (
+              <span className="flex flex-wrap items-center gap-x-3 text-sm">
+                <bdi dir="ltr" className="tabular-nums">{displayPhone(store.phone)}</bdi>
+                <a href={`https://wa.me/${store.phone}`} target="_blank" rel="noopener" className="inline-flex items-center min-h-11 -my-2.5 text-bayo font-medium underline decoration-transparent hover:decoration-current underline-offset-4 transition-[text-decoration-color] duration-(--dur-fast)">
+                  {t.whatsapp}
+                  <span className="sr-only"> {m.admin.newTab}</span>
+                </a>
+              </span>
+            )}
+            {store.instagram && <span className="text-sm text-muted"><bdi dir="ltr">@{store.instagram}</bdi></span>}
+          </Fact>
+          <Fact label={t.subscription}>
+            <span className="font-semibold">{plan(store.plan)}</span>
+            <span className="text-sm text-muted tabular-nums">{endsAt ? f(t.endsOn, { date: fmtDate.format(new Date(endsAt)) }) : t.noEnd}</span>
+          </Fact>
+          <Fact label={t.activity}>
+            <span className="font-semibold tabular-nums">{plural(stats.orders, c.orders, locale)} · {money(Number(stats.gmv), locale)}</span>
+            <span className="text-sm text-muted tabular-nums">
+              {f(t.last30, { n: plural(stats.d30, c.orders, locale) })} · {f(t.visible, { visible: n(stats.visible), products: n(stats.products) })}
+            </span>
+          </Fact>
+        </dl>
       </header>
 
-      <div className="grid lg:grid-cols-3 gap-4">
-        <div className="panel p-5">
-          <p className="text-sm text-muted">{t.owner}</p>
-          <p className="mt-1 font-semibold">{store.owner ?? "—"}</p>
-          {store.phone && (
-            <p className="mt-1 flex items-center gap-3 text-sm">
-              <span dir="ltr">{displayPhone(store.phone)}</span>
-              <a href={`https://wa.me/${store.phone}`} target="_blank" rel="noopener" className="inline-flex items-center min-h-11 text-bayo font-medium underline underline-offset-4">
-                {t.whatsapp}
-                <span className="sr-only"> {m.admin.newTab}</span>
-              </a>
-            </p>
-          )}
-          {store.instagram && <p className="mt-1 text-sm text-muted"><span dir="ltr">@{store.instagram}</span></p>}
-        </div>
-        <div className="panel p-5">
-          <p className="text-sm text-muted">{t.subscription}</p>
-          <p className="mt-1 font-semibold">{plan(store.plan)}</p>
-          <p className="mt-1 text-sm text-muted">{endsAt ? f(t.endsOn, { date: fmtDate.format(new Date(endsAt)) }) : t.noEnd}</p>
-        </div>
-        <div className="panel p-5">
-          <p className="text-sm text-muted">{t.activity}</p>
-          <p className="mt-1 font-semibold">{plural(stats.orders, c.orders, locale)} · {money(Number(stats.gmv), locale)}</p>
-          <p className="mt-1 text-sm text-muted">
-            {f(t.last30, { n: plural(stats.d30, c.orders, locale) })} · {f(t.visible, { visible: n(stats.visible), products: n(stats.products) })}
-          </p>
-        </div>
-      </div>
-
+      {/* Start column: the subscription (money in, trial, history). End column: what the store did and admin tools. */}
       <div className="grid lg:grid-cols-2 gap-6 items-start">
-        <div className="grid gap-6">
-          <Section title={t.payTitle} id="pay">
-            <p className="text-sm text-muted mb-4">{t.payHelp}</p>
+        <div className="grid gap-6 min-w-0">
+          <Section title={t.payTitle} id="pay" help={t.payHelp}>
             <PaymentForm storeId={store.id} plan={store.plan} prices={{ basic: settings.price_basic, pro: settings.price_pro }} />
           </Section>
 
-          <Section title={t.trialTitle} id="trial">
-            <p className="text-sm text-muted mb-3">{t.trialHelp}</p>
+          <Section title={t.trialTitle} id="trial" help={t.trialHelp}>
             <div className="flex flex-wrap gap-2">
               {[3, 7, 14, 30].map((d) => (
                 <form key={d} action={extendTrial}>
                   <input type="hidden" name="storeId" value={store.id} />
                   <input type="hidden" name="days" value={d} />
-                  <button className="btn btn-sm btn-ghost min-h-11"><bdi>+{plural(d, c.days, locale)}</bdi></button>
+                  <button className="btn btn-sm btn-quiet min-h-11 tabular-nums active:scale-[0.98] motion-reduce:active:scale-100"><bdi>+{plural(d, c.days, locale)}</bdi></button>
                 </form>
               ))}
             </div>
-          </Section>
-
-          <Section title={t.suspendTitle} id="suspend">
-            <SuspendForm storeId={store.id} storeName={store.name} suspended={store.status === "suspended"} />
-          </Section>
-        </div>
-
-        <div className="grid gap-6">
-          <Section title={t.ordersTitle} id="orders">
-            {orders.length === 0 ? (
-              <p className="text-sm text-muted">{t.noOrders}</p>
-            ) : (
-              <ul className="divide-y divide-line -my-2">
-                {orders.map((o) => (
-                  <li key={o.id} className="py-2.5 flex items-center gap-3 text-sm">
-                    <span className="font-medium" dir="ltr">{o.ref}</span>
-                    <span className="text-muted truncate">{o.customer_name} · {m.common.governorates[o.governorate] ?? o.governorate}</span>
-                    <span className="ms-auto whitespace-nowrap">{money(o.total, locale)}</span>
-                    <span className="text-xs text-muted whitespace-nowrap">{m.common.orderStatus[o.status] ?? o.status}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </Section>
 
           <Section title={t.paymentsTitle} id="payments">
             {payments.length === 0 ? (
               <p className="text-sm text-muted">{t.noPayments}</p>
             ) : (
-              <ul className="divide-y divide-line -my-2">
+              <ul className="divide-y divide-line -my-3">
                 {payments.map((p) => (
-                  <li key={p.id} className="py-2.5 text-sm flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-medium">{money(p.amount, locale)}</span>
+                  <li key={p.id} className="py-3 text-sm flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                    <span className="font-semibold tabular-nums">{money(p.amount, locale)}</span>
                     <span className="text-muted">{plan(p.plan)} · {plural(p.months, c.months, locale)} · {method(p.method)}</span>
-                    <span className="ms-auto text-xs text-muted">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</span>
+                    <span className="ms-auto text-xs text-muted tabular-nums">{fmtDate.format(new Date(p.paid_at))}{p.admin ? ` · ${p.admin}` : ""}</span>
                     {p.note && <span className="w-full text-xs text-muted">{p.note}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+        </div>
+
+        <div className="grid gap-6 min-w-0">
+          <Section title={t.ordersTitle} id="orders">
+            {orders.length === 0 ? (
+              <p className="text-sm text-muted">{t.noOrders}</p>
+            ) : (
+              <ul className="divide-y divide-line -my-3">
+                {orders.map((o) => (
+                  <li key={o.id} className="py-3 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+                    <span className="min-w-0 truncate">
+                      <bdi dir="ltr" className="font-semibold tabular-nums">{o.ref}</bdi>
+                      <span className="text-muted"> · {o.customer_name} · {m.common.governorates[o.governorate] ?? o.governorate}</span>
+                    </span>
+                    <span className="font-medium whitespace-nowrap tabular-nums">{money(o.total, locale)}</span>
+                    <span className="col-span-2"><OrderBadge status={o.status} /></span>
                   </li>
                 ))}
               </ul>
@@ -188,9 +214,11 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
           </Section>
 
           <Section title={t.notesTitle} id="notes">
-            <div className="grid gap-5">
+            <div className="grid gap-6">
               <NoteForm storeId={store.id} note={store.admin_note} />
-              <SlugForm storeId={store.id} slug={store.slug} />
+              <div className="border-t border-line pt-5">
+                <SlugForm storeId={store.id} slug={store.slug} />
+              </div>
             </div>
           </Section>
 
@@ -202,12 +230,12 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
             {log.length === 0 ? (
               <p className="text-sm text-muted">{t.noLog}</p>
             ) : (
-              <ul className="grid gap-2 text-sm">
+              <ul className="divide-y divide-line -my-2.5 text-sm">
                 {log.map((l) => (
-                  <li key={l.id} className="flex flex-wrap gap-x-2">
+                  <li key={l.id} className="py-2.5 flex flex-wrap items-baseline gap-x-2">
                     <span className="font-medium">{l.admin ?? "—"}</span>
-                    <span>{m.admin.audit[l.action] ?? l.action}</span>
-                    <span className="ms-auto text-xs text-muted">{fmtDateTime.format(new Date(l.created_at))}</span>
+                    <span className="text-muted">{m.admin.audit[l.action] ?? l.action}</span>
+                    <span className="ms-auto text-xs text-muted tabular-nums">{fmtDateTime.format(new Date(l.created_at))}</span>
                   </li>
                 ))}
               </ul>
@@ -216,10 +244,27 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
         </div>
       </div>
 
-      <section aria-labelledby="danger" className="panel p-5 md:p-6 ring-1 ring-bad/30">
-        <h2 id="danger" className="text-lg font-bold text-bad">{t.dangerTitle}</h2>
-        <div className="mt-3 max-w-xl">
-          <DeleteStoreForm storeId={store.id} slug={store.slug} />
+      {/* Danger zone: set apart from everything else (space, red hairline, red label); suspend can be undone, delete cannot. */}
+      <section aria-labelledby="danger-zone" className="mt-6 rounded-[28px] border border-bad/40 bg-surface">
+        <h2 id="danger-zone" className="flex items-center gap-2 px-5 md:px-6 py-3.5 border-b border-bad/25 text-sm font-semibold text-bad">
+          <svg {...iconProps} className="w-[18px] h-[18px]">
+            <path d="M12 4.5 3.5 19h17zM12 10v4.5M12 17v.01" />
+          </svg>
+          {t.dangerZone}
+        </h2>
+        <div className="grid lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line">
+          <div className="p-5 md:p-6" role="group" aria-labelledby="suspend">
+            <h3 id="suspend" className="font-bold">{t.suspendTitle}</h3>
+            <div className="mt-3">
+              <SuspendForm storeId={store.id} storeName={store.name} suspended={store.status === "suspended"} />
+            </div>
+          </div>
+          <div className="p-5 md:p-6" role="group" aria-labelledby="danger">
+            <h3 id="danger" className="font-bold">{t.dangerTitle}</h3>
+            <div className="mt-3">
+              <DeleteStoreForm storeId={store.id} slug={store.slug} />
+            </div>
+          </div>
         </div>
       </section>
     </div>

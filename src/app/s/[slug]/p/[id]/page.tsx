@@ -8,7 +8,7 @@ import { imgUrl } from "@/lib/img";
 import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
 import { storeAccess } from "@/lib/platform";
 import { ratingSummaries } from "@/lib/reviews";
-import { PhotoPlaceholder } from "../../_ui/icons";
+import { CashIcon, ChatCheckIcon, PhotoPlaceholder } from "../../_ui/icons";
 import { imageDims, loadStore, storeI18n } from "../../store";
 import { Beacon } from "../../_ui/Beacon";
 import { TrackOnMount } from "../../_ui/pixel";
@@ -117,41 +117,40 @@ export default async function ProductPage({ params, searchParams }: P & { search
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 md:py-10">
+    <div className="mx-auto max-w-6xl px-4 pt-3 pb-6 md:pt-6 md:pb-10">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <TrackOnMount key={product.id} event="ViewContent" data={{ ids: [product.id], name: product.name, value: product.price }} />
       <Beacon slug={slug} productId={product.id} />
-      <Link href={`/s/${slug}`} className="sf-muted text-sm inline-flex items-center gap-1.5 min-h-11 hover:underline underline-offset-4">
+      <Link href={`/s/${slug}`} className="sf-muted text-sm inline-flex items-center gap-1.5 min-h-11 hover:underline underline-offset-4 transition-colors hover:text-[color:var(--sf-fg)]">
         {/* Points back toward the start edge: right in Arabic/Kurdish, left in English. */}
-        <svg viewBox="0 0 24 24" aria-hidden className={`w-4 h-4 ${dir === "rtl" ? "-scale-x-100" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" aria-hidden className={`w-4 h-4 ${dir === "rtl" ? "-scale-x-100" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M19 12H5M11 6l-6 6 6 6" />
         </svg>
         {t.back}
       </Link>
 
-      <div className="mt-2 grid md:grid-cols-2 gap-8 md:gap-12 items-start">
+      <div className="mt-1 grid md:grid-cols-2 gap-6 md:gap-12 lg:gap-16 items-start">
         {product.images.length > 0 ? (
           <Gallery name={product.name} images={product.images.map((id) => ({ id, dims: dims(id) }))} />
         ) : (
-          <div className="sf-card relative aspect-[4/5]">
+          <div className="sf-card relative aspect-[4/5] md:sticky md:top-20">
             <PhotoPlaceholder />
           </div>
         )}
 
-        <div className="md:pt-4">
-          <h1 className="sf-display text-3xl md:text-4xl font-bold leading-tight text-balance">{product.name}</h1>
+        <div className="md:pt-2">
+          {product.category && <p className="sf-eyebrow mb-2">{product.category}</p>}
+          <h1 className="sf-display text-[1.75rem] md:text-4xl font-bold leading-tight text-balance">{product.name}</h1>
           {rating && rating.count > 0 && <RatingLine summary={rating} m={m} locale={locale} href="#reviews" />}
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="sf-display text-2xl font-bold whitespace-nowrap">{money(product.price, locale)}</span>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <span className="sf-price text-[1.7rem] leading-none">{money(product.price, locale)}</span>
             {off > 0 && (
               <>
-                <s className="sf-muted whitespace-nowrap">
+                <s className="sf-was text-lg">
                   <span className="sr-only">{m.store.home.oldPrice}: </span>
                   {money(product.compare_price!, locale)}
                 </s>
-                <span className="rounded-full px-2.5 py-0.5 text-xs font-bold" style={{ background: "var(--accent)", color: "var(--accent-fg)" }}>
-                  {f(m.store.home.discount, { n: off })}
-                </span>
+                <span className="sf-flag">{f(m.store.home.discount, { n: off })}</span>
               </>
             )}
           </div>
@@ -163,10 +162,28 @@ export default async function ProductPage({ params, searchParams }: P & { search
             product={{ id: product.id, name: product.name, price: product.price, options: product.options, image: product.images[0] ?? null, stock: product.stock }}
           />
 
+          {/* How ordering works here, said once and only what is true for this store. */}
+          <ul className="sf-trust mt-6 border-t sf-line pt-6">
+            {store.cod_enabled && (
+              <li>
+                <CashIcon />
+                <span>
+                  <span className="font-semibold" style={{ color: "var(--sf-fg)" }}>{m.store.cart.cod}</span>
+                  {m.store.listSep}
+                  {m.store.cart.codHint}
+                </span>
+              </li>
+            )}
+            <li>
+              <ChatCheckIcon />
+              <span>{m.store.polish.trustWa}</span>
+            </li>
+          </ul>
+
           {product.description && (
-            <div className="mt-8 border-t sf-line pt-6">
-              <h2 className="font-semibold mb-2">{t.details}</h2>
-              <p className="sf-muted whitespace-pre-line text-pretty">{product.description}</p>
+            <div className="mt-6 border-t sf-line pt-6">
+              <h2 className="sf-display text-lg font-bold mb-2">{t.details}</h2>
+              <p className="sf-prose whitespace-pre-line text-pretty">{product.description}</p>
             </div>
           )}
         </div>

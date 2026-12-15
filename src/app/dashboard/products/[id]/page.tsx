@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { sql, type Product } from "@/lib/db";
 import { deleteProduct } from "../../actions";
 import { ProductForm } from "../ProductForm";
+import { SubmitButton } from "@/components/FormBits";
+import { Icon, PageHeader } from "../../_ui/kit";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { m } = await getI18n();
@@ -25,19 +26,15 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
 
   return (
     <div className="max-w-2xl">
-      <Link href="/dashboard/products" className="inline-flex items-center gap-1 min-h-11 -ms-1 pe-2 text-muted hover:text-ink">
-        {/* Points back toward where reading starts: left in English, right in RTL. */}
-        <svg viewBox="0 0 24 24" aria-hidden className="w-4 h-4 rtl:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M15 6l-6 6 6 6" />
-        </svg>
-        {t.back}
-      </Link>
-      <h1 className="mb-6 text-3xl font-bold [overflow-wrap:anywhere]">{product.name}</h1>
+      <PageHeader title={product.name} back={{ href: "/dashboard/products", label: t.back }} className="mb-6" />
       <ProductForm product={product} categories={cats.map((c) => c.category)} aiEnabled={Boolean(process.env.ANTHROPIC_API_KEY)} />
-      <form action={deleteProduct} className="mt-10 border-t border-line pt-6">
+      <form action={deleteProduct} className="mt-10 rounded-[20px] ring-1 ring-bad/25 bg-bad/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <input type="hidden" name="id" value={product.id} />
-        <p className="text-sm text-muted mb-3">{t.deleteNote}</p>
-        <button className="btn btn-sm max-sm:min-h-11 text-bad ring-1 ring-bad/40 hover:bg-bad hover:text-white dark:hover:text-paper">{t.deleteButton}</button>
+        <p className="text-sm flex-1 min-w-[12rem]">{t.deleteNote}</p>
+        <SubmitButton className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11 text-bad">
+          <Icon name="trash" />
+          {t.deleteButton}
+        </SubmitButton>
       </form>
     </div>
   );

@@ -8,6 +8,8 @@ import { useI18n } from "@/i18n/client";
 import { f, money } from "@/i18n/format";
 import type { TransferAccount } from "@/lib/db";
 import { startWaylPayment, type BillingState } from "./actions";
+import { Spinner } from "@/components/FormBits";
+import { Badge, CARD, H2, Icon, Notice } from "../_ui/kit";
 
 type Plan = "basic" | "pro";
 const MONTHS = [1, 3, 6, 12] as const;
@@ -30,7 +32,7 @@ export type CheckoutProps = {
 
 // The selected card/chip: a violet ring, plus a filled dot so the choice never rests on color alone.
 const choice =
-  "group relative cursor-pointer ring-1 ring-line has-[:checked]:ring-2 has-[:checked]:ring-bayo has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bayo";
+  "group relative cursor-pointer ring-1 ring-line transition-shadow duration-(--dur-base) ease-(--ease-soft) motion-reduce:transition-none hover:shadow-lift has-[:checked]:ring-2 has-[:checked]:ring-bayo has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-bayo";
 
 function Dot() {
   return (
@@ -53,10 +55,10 @@ export function Checkout(p: CheckoutProps) {
   return (
     <div className="grid gap-8">
       <fieldset>
-        <legend className="text-xl font-semibold">{t.plans.title}</legend>
+        <legend className={H2}>{t.plans.title}</legend>
         <div className="mt-4 grid sm:grid-cols-2 gap-4">
           {(["basic", "pro"] as const).map((key) => (
-            <label key={key} className={`${choice} panel p-5 md:p-6 grid gap-4 content-start`}>
+            <label key={key} className={`${choice} ${CARD} grid gap-4 content-start`}>
               <input type="radio" name="plan-choice" value={key} checked={plan === key} onChange={() => setPlan(key)} className="sr-only" />
               <span className="flex items-start justify-between gap-3">
                 <span className="grid gap-1">
@@ -64,7 +66,7 @@ export function Checkout(p: CheckoutProps) {
                   <span className="tag text-sm w-fit">{f(t.plans.perMonth, { price: money(p.prices[key], locale) })}</span>
                 </span>
                 <span className="flex items-center gap-2">
-                  {p.currentPlan === key && <span className="rounded-full bg-chip text-muted text-xs font-medium px-2.5 py-1">{t.plans.yours}</span>}
+                  {p.currentPlan === key && <Badge tone="neutral">{t.plans.yours}</Badge>}
                   <Dot />
                 </span>
               </span>
@@ -85,10 +87,10 @@ export function Checkout(p: CheckoutProps) {
       </fieldset>
 
       <fieldset>
-        <legend className="text-xl font-semibold">{t.months.title}</legend>
+        <legend className={H2}>{t.months.title}</legend>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {MONTHS.map((n) => (
-            <label key={n} className={`${choice} rounded-[18px] bg-surface px-4 min-h-12 flex items-center gap-3 font-medium`}>
+            <label key={n} className={`${choice} rounded-[20px] bg-surface px-4 min-h-14 flex items-center gap-3 font-medium`}>
               <input type="radio" name="months-choice" value={n} checked={months === n} onChange={() => setMonths(n)} className="sr-only" />
               <Dot />
               {monthLabel(n)}
@@ -97,10 +99,10 @@ export function Checkout(p: CheckoutProps) {
         </div>
       </fieldset>
 
-      <div className="panel p-5 md:p-6 flex flex-wrap items-end justify-between gap-3" aria-live="polite">
+      <div className={`${CARD} flex flex-wrap items-end justify-between gap-3`} aria-live="polite">
         <div>
           <p className="text-sm text-muted">{t.total}</p>
-          <p className="text-3xl font-bold tabular-nums">{money(total, locale)}</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums leading-tight">{money(total, locale)}</p>
         </div>
         <p className="text-sm text-muted">
           {m.common.plans[plan]} · {f(t.totalLine, { price: money(p.prices[plan], locale), months: monthLabel(months) })}
@@ -108,7 +110,7 @@ export function Checkout(p: CheckoutProps) {
       </div>
 
       <section aria-labelledby="pay-title" className="grid gap-4">
-        <h2 id="pay-title" className="text-xl font-semibold">
+        <h2 id="pay-title" className={H2}>
           {t.pay.title}
         </h2>
         {methods.length > 1 && (
@@ -116,7 +118,7 @@ export function Checkout(p: CheckoutProps) {
             <legend className="sr-only">{t.pay.title}</legend>
             <div className="grid sm:grid-cols-2 gap-3">
               {methods.map((key) => (
-                <label key={key} className={`${choice} rounded-[18px] bg-surface p-4 flex items-center gap-3`}>
+                <label key={key} className={`${choice} rounded-[20px] bg-surface p-4 flex items-center gap-3`}>
                   <input type="radio" name="method-choice" value={key} checked={method === key} onChange={() => setMethod(key)} className="sr-only" />
                   <Dot />
                   <span className="font-semibold">{key === "wayl" ? t.pay.wayl : t.pay.transfer}</span>
@@ -139,7 +141,7 @@ function WaylPay({ plan, months, total }: { plan: Plan; months: Months; total: n
   const t = m.dashboard.billing.pay;
   const [state, action] = useActionState<BillingState, FormData>(startWaylPayment, undefined);
   return (
-    <form action={action} className="panel p-5 md:p-6 grid gap-4">
+    <form action={action} className={`${CARD} grid gap-4`}>
       <p className="text-muted leading-relaxed">{t.waylHelp}</p>
       <input type="hidden" name="plan" value={plan} />
       <input type="hidden" name="months" value={months} />
@@ -199,14 +201,14 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
   }
 
   return (
-    <div className="panel p-5 md:p-6 grid gap-5">
+    <div className={`${CARD} grid gap-5`}>
       <p className="text-muted leading-relaxed">{t.pay.transferHelp}</p>
       {accounts.length > 0 ? (
         <div>
           <p className="font-medium">{t.pay.accountsTitle}</p>
           <ul className="mt-3 grid gap-3">
             {accounts.map((a, i) => (
-              <li key={i} className="rounded-[18px] bg-paper ring-1 ring-line p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <li key={i} className="rounded-[20px] bg-paper/70 ring-1 ring-line p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-muted">
                     {t.kinds[a.kind] ?? a.kind}
@@ -225,7 +227,8 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
         supportHref && (
           <div className="grid gap-3">
             <p>{t.pay.noAccounts}</p>
-            <a href={supportHref} target="_blank" rel="noopener" className="btn btn-ghost w-fit max-sm:w-full">
+            <a href={supportHref} target="_blank" rel="noopener" className="btn btn-quiet w-fit max-sm:w-full">
+              <Icon name="chat" />
               {t.pay.whatsapp}
             </a>
           </div>
@@ -233,13 +236,9 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
       )}
 
       {result?.ok ? (
-        <p role="status" className="rounded-[18px] bg-[#e3f4ec] text-[#17603f] dark:bg-[#123325] dark:text-[#8fe0b6] p-4 font-medium">
-          {t.pay.sent}
-        </p>
+        <Notice>{t.pay.sent}</Notice>
       ) : pending ? (
-        <p role="status" className="rounded-[18px] bg-chip p-4 text-sm">
-          {t.errors.pendingExists}
-        </p>
+        <Notice tone="warn">{t.errors.pendingExists}</Notice>
       ) : (
         <form ref={formRef} onSubmit={submit} className="grid gap-4 border-t border-line pt-5" noValidate>
           <div className="field">
@@ -259,13 +258,14 @@ function TransferPay({ plan, months, accounts, supportHref, pending }: {
               {t.pay.receiptHelp}
             </p>
             {fileErr && (
-              <p id="receipt-err" role="alert" className="text-sm text-bad">
+              <p id="receipt-err" role="alert" className="text-sm font-medium text-bad">
                 {result?.error}
               </p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button type="submit" className="btn btn-primary max-sm:w-full" disabled={busy} aria-busy={busy}>
+              {busy && <Spinner />}
               {busy ? t.pay.sending : t.pay.send}
             </button>
             {result?.error && !fileErr && (

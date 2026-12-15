@@ -381,6 +381,27 @@ const ckb: typeof ar = {
       error: "دیاریکردن سەری نەگرت. دووبارە هەوڵ بدەرەوە",
     },
   },
+  /** Settings page: the in-page section nav (sticky list on desktop, jump chips on phones). */
+  settingsNav: {
+    label: "بەشەکانی ڕێکخستن",
+    groups: {
+      store: "فرۆشگا",
+      selling: "فرۆشتن و گەیاندن",
+      alerts: "ئاگادارکردنەوە و بازاڕکردن",
+      plan: "پلان و تیم",
+    },
+    items: {
+      info: "زانیاری",
+      look: "شێوە",
+      languages: "زمان و ڕووکار",
+      delivery: "گەیاندن",
+      payments: "پارەدان",
+      telegram: "تێلیگرام",
+      app: "ئەپ",
+      marketing: "بازاڕکردن",
+      plan: "پلان و تیم",
+    },
+  },
 };
 
 export default ckb;
