@@ -1,16 +1,14 @@
 import type { Locale } from "@/i18n/config";
-import { dateFmt, f, num } from "@/i18n/format";
+import { count, dateFmt, type CountForms } from "@/i18n/format";
 import { getI18n } from "@/i18n/server";
 import { storeAccess } from "@/lib/platform";
 import type { Store } from "@/lib/db";
 import Link from "next/link";
 import { badgeCls, iconProps, TONES, type Tone } from "./tones";
 
-type Forms = { one: string; other: string };
-
-/** "{n} يوم" / "1 day" / "3 days": picks the form for n and fills it with a formatted number. */
-export function plural(n: number, forms: Forms, locale: Locale) {
-  return f(n === 1 ? forms.one : forms.other, { n: num(n, locale) });
+/** "{n} يوم" / "1 day" / "3 days": picks the form for n (Arabic dual/few aware, see count()) and fills it in. */
+export function plural(n: number, forms: CountForms, locale: Locale) {
+  return count(n, forms, locale);
 }
 
 type AccessFields = Pick<Store, "status" | "suspended_reason" | "plan" | "trial_ends_at" | "plan_ends_at">;
