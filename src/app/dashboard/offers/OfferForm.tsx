@@ -5,11 +5,22 @@ import { SubmitButton } from "@/components/FormBits";
 import { useI18n } from "@/i18n/client";
 import { count, f, money } from "@/i18n/format";
 import { parseIqd } from "@/lib/money";
-import { describeOffer, OFFER_LIMITS, type OfferKind } from "@/lib/order-hooks/offers";
+import { describeOffer, OFFER_LIMITS, parseOfferParams, type OfferKind } from "@/lib/order-hooks/offers";
 import { deleteOffer, saveOffer, type OfferState } from "./actions";
-import { CARD, H2, Icon } from "../_ui/kit";
+import { CARD, H2, Icon, Notice } from "../_ui/kit";
 
 export type PickProduct = { id: string; name: string; price: number; image: string | null; category: string };
+
+/** An offer already saved (running, paused or scheduled), to warn before adding the same rule twice. */
+export type ExistingOffer = { id: string; kind: OfferKind; params: unknown; label: string };
+
+/** One spelling per rule (ids sorted), so two offers that do the same thing compare equal. null = not a valid rule. */
+function ruleKey(kind: string, params: unknown) {
+  const p = parseOfferParams(kind, params);
+  if (!p) return null;
+  const ids = "product_ids" in p && p.product_ids ? [...p.product_ids].sort() : null;
+  return JSON.stringify({ kind, ...p, ...("product_ids" in p ? { product_ids: ids } : {}) });
+}
 
 /** What the edit form starts from (dates as Baghdad YYYY-MM-DD, "" = none). */
 export type OfferInitial = { id: string; kind: OfferKind; params: Record<string, unknown>; starts: string; ends: string };
@@ -69,7 +80,17 @@ function draftParams(v: V): Record<string, unknown> | null {
 }
 
 /** Create (no `initial`) or edit an offer. Controlled, so a refused save keeps everything typed. */
-export function OfferForm({ products, initial, onDone }: { products: PickProduct[]; initial?: OfferInitial; onDone?: () => void }) {
+export function OfferForm({
+  products,
+  initial,
+  onDone,
+  existing = [],
+}: {
+  products: PickProduct[];
+  initial?: OfferInitial;
+  onDone?: () => void;
+  existing?: ExistingOffer[];
+}) {
   const { m, locale } = useI18n();
   const t = m.dashboard.offers;
   const uid = useId();
@@ -94,6 +115,9 @@ export function OfferForm({ products, initial, onDone }: { products: PickProduct
 
   const params = draftParams(v);
   const label = params ? describeOffer(m.store.offers.labels, { kind: v.kind, params }, locale) : "";
+  // Same kind and same numbers as an offer already saved: say so (saving is still allowed, e.g. with other dates).
+  const key = params ? ruleKey(v.kind, params) : null;
+  const twin = key ? existing.find((o) => o.id !== initial?.id && ruleKey(o.kind, o.params) === key) : undefined;
   const picked = products.filter((p) => v.ids.includes(p.id));
   const full = picked.reduce((a, p) => a + p.price, 0);
   const bprice = parseIqd(v.bprice);
@@ -331,6 +355,11 @@ export function OfferForm({ products, initial, onDone }: { products: PickProduct
           <span>{f(t.preview, { label })}</span>
         </p>
       )}
+      {twin && (
+        <Notice tone="warn">
+          <span className="flex-1 min-w-[12rem]">{f(t.duplicate, { label: twin.label })}</span>
+        </Notice>
+      )}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
         <SubmitButton className={initial ? "btn btn-sm btn-primary max-sm:min-h-11" : "btn btn-primary max-sm:w-full"} pending={m.common.loading}>
@@ -455,11 +484,21 @@ export function DeleteOfferButton({ id, label }: { id: string; label: string }) 
 }
 
 /** "تعديل" link that opens the same builder inline, prefilled. */
-export function EditOffer({ products, initial, label }: { products: PickProduct[]; initial: OfferInitial; label: string }) {
+export function EditOffer({
+  products,
+  initial,
+  label,
+  existing,
+}: {
+  products: PickProduct[];
+  initial: OfferInitial;
+  label: string;
+  existing?: ExistingOffer[];
+}) {
   const { m } = useI18n();
   const t = m.dashboard.offers;
   const [open, setOpen] = useState(false);
-  if (open) return <OfferForm products={products} initial={initial} onDone={() => setOpen(false)} />;
+  if (open) return <OfferForm products={products} initial={initial} existing={existing} onDone={() => setOpen(false)} />;
   return (
     <button
       type="button"

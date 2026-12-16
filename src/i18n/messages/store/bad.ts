@@ -90,6 +90,7 @@ const bad: typeof ar = {
     remembered: "مە زانیاریێن تە ژ داخوازیا تە یا بەری تژی کرن.",
     forget: "پاقژ بکە",
     loading: "سەلکا تە ئامادە دکەین…",
+    restored: "مە سەلکا تە زڤڕاند، زانیاریێن خۆ تەمام بکە و پشتڕاست بکە.",
   },
   order: {
     pendingTitle: "داخوازیا تە ل هیڤیا پارەدانێیە",
@@ -174,6 +175,7 @@ const bad: typeof ar = {
     couponExpired: "دەمێ کۆدێ داشکاندنێ بۆری یە",
     couponUsedUp: "کۆدێ داشکاندنێ ب دوماهی هات",
     couponMin: "کۆد بۆ داخوازیا {min} و پتر کار دکەت",
+    couponMinAfterOffers: "کۆد بۆ داخوازیا {min} و پتر کار دکەت پشتی داشکاندنا ئۆفەران، داخوازیا تە پشتی ئۆفەران {amount} ە",
     soldOutItem: "«{product}» نەمایە. ژ سەلکێ دەربێخە و بەردەوام بە",
     outOfStock: "بتنێ {left} دانە ژ «{product}» مایە",
     notFound: "ئەڤ فرۆشگەهە نینە",
@@ -381,6 +383,7 @@ const bad: typeof ar = {
       qtyFixedAll: "{n} دانا یان پتر بکڕە و {amount} داشکاندن وەرگرە",
       bundlePrice: "ئۆفەرا پاکێجێ ب {price}",
       bundlePercent: "ئۆفەرا پاکێجێ ب {percent}% داشکاندن",
+      pieces: { one: "ئێک دانە", other: "{n} دانە" },
     },
     line: "ئۆفەر: {label}",
     free: "بێ بەرامبەر",
@@ -398,6 +401,7 @@ const bad: typeof ar = {
     choose: "هەلبژێرە",
     chooseLabel: "قەبارە یان ڕەنگێ {name} هەلبژێرە",
     saved: "تە {amount} پاشەکەفت کر",
+    bundleSave: "ب پاکێجێ {amount} پاشەکەفت دکەی",
   },
 };
 

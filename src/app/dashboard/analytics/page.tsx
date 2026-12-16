@@ -74,7 +74,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
     from orders o cross join lateral jsonb_array_elements(case when jsonb_typeof(o.items) = 'array' then o.items else '[]'::jsonb end) i
     where o.store_id = ${sid} and o.created_at >= ${since} and ${inScope}`;
 
-  const [days, products, [catalog], sourceVisits, sourceOrders] = await Promise.all([
+  const [days, products, [catalog], sourceVisits, sourceOrders, [waived]] = await Promise.all([
     sql<DayRow[]>`
       with d as (
         select generate_series(${start}, ${today}, interval '1 day')::date as day
@@ -129,6 +129,14 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
           select o.source, count(*)::int as orders, sum(o.total - o.delivery_fee)::float8 as revenue
           from orders o where o.store_id = ${sid} and o.created_at >= ${since} and ${inScope} group by 1`
       : Promise.resolve([] as { source: string | null; orders: number; revenue: number }[]),
+    // Delivery the merchant paid for: the fee each order's free-delivery offer waived (orders.offers keeps the amount).
+    pro
+      ? sql<{ amount: number }[]>`
+          select coalesce(sum((x->>'amount')::bigint), 0)::float8 as amount
+          from orders o cross join lateral jsonb_array_elements(case when jsonb_typeof(o.offers) = 'array' then o.offers else '[]'::jsonb end) x
+          where o.store_id = ${sid} and o.created_at >= ${since} and ${inScope}
+            and x->>'kind' = 'free_delivery_over' and (x->>'amount') ~ '^[0-9]{1,10}$'`
+      : Promise.resolve([{ amount: 0 }]),
   ]);
 
   // ---------------------------------------------------------------- basic figures (same rules as the home page)
@@ -320,6 +328,12 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
               <Figure label={t.profit.revenue} value={money(revenue, locale)} hint={t.profit.revenueHint} />
               <Figure label={t.profit.cost} value={money(cogs, locale)} />
             </div>
+            {waived.amount > 0 && (
+              <p className="text-sm text-muted flex items-start gap-2">
+                <Icon name="truck" className="w-4 h-4 mt-[0.2em] shrink-0" />
+                <span>{f(t.profit.freeDelivery, { amount: money(waived.amount, locale) })}</span>
+              </p>
+            )}
             {(uncosted > 0 || catalog.no_cost > 0) && (
               <Notice tone="info" className="justify-between">
                 <p className="flex-1 min-w-[12rem]">
@@ -374,7 +388,58 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
 
             <div className={`${CARD} min-w-0`}>
               <h3 className="font-semibold">{t.profit.table.title}</h3>
-              <div className="mt-3 overflow-x-auto -mx-5 px-5 md:mx-0 md:px-0">
+              {/* Phones: one card per product, profit and margin up front (a 6-column table would hide them off-screen). */}
+              <ul className="mt-3 sm:hidden divide-y divide-line">
+                {products.slice(0, PRODUCT_ROWS).map((p) => {
+                  const src = imgUrl(p.image, 160);
+                  const none = p.missing === p.lines;
+                  const pr = p.rc - p.cost;
+                  return (
+                    <li key={p.pid} className="py-3 flex items-start gap-3">
+                      {src ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={src} alt="" width={40} height={40} loading="lazy" className="w-10 h-10 shrink-0 rounded-[12px] object-cover bg-chip" />
+                      ) : (
+                        <span aria-hidden className="w-10 h-10 shrink-0 rounded-[12px] bg-chip" />
+                      )}
+                      <div className="flex-1 min-w-0 grid gap-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <span className="font-medium leading-snug line-clamp-2 [overflow-wrap:anywhere]">{p.name}</span>
+                          {!none && (
+                            <span className="shrink-0 text-end">
+                              <span className={`block font-bold tabular-nums whitespace-nowrap ${pr < 0 ? "text-bad" : ""}`}>{money(pr, locale)}</span>
+                              <span className="block text-xs text-muted tabular-nums whitespace-nowrap">
+                                {t.profit.table.margin} {margin(pr, p.rc)}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-muted tabular-nums">
+                          {[
+                            `${t.profit.table.units} ${num(p.units, locale)}`,
+                            `${t.profit.table.revenue} ${money(p.revenue, locale)}`,
+                            ...(none ? [] : [`${t.profit.table.cost} ${money(p.cost, locale)}`]),
+                          ].join(m.merchant.listSep)}
+                        </p>
+                        {!none && p.missing > 0 && <p className="text-xs text-muted">{t.profit.table.partial}</p>}
+                        {none &&
+                          (p.exists ? (
+                            <Link
+                              href={`/dashboard/products/${p.pid}`}
+                              aria-label={f(t.profit.table.addCost, { name: p.name })}
+                              className="text-sm text-bayo font-medium inline-flex items-center min-h-11 -my-2 hover:underline underline-offset-4 w-fit"
+                            >
+                              {t.profit.addCosts}
+                            </Link>
+                          ) : (
+                            <p className="text-xs text-muted">{t.profit.table.noCost}</p>
+                          ))}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-3 max-sm:hidden overflow-x-auto">
                 <table className="w-full text-sm min-w-[32rem]">
                   <thead className="text-muted">
                     <tr>

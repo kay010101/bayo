@@ -7,6 +7,8 @@ import { getI18n } from "@/i18n/server";
 import { requireStore } from "@/lib/auth";
 import { GOVERNORATES, displayPhone } from "@/lib/iraq";
 import { planFeatures } from "@/lib/plan";
+import { storeBaseUrl } from "@/lib/store-url";
+import { absoluteUrl } from "@/lib/store-url/request";
 import { ProLock } from "../_ui/ProLock";
 import { Avatar, Badge, EmptyState, Icon, PageHeader, pill, pillRow } from "../_ui/kit";
 import { GroupMessage } from "./GroupMessage";
@@ -35,7 +37,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   if (!planFeatures(store).customers) {
     const totals = await customerTotals(store.id);
     const body =
-      totals.customers > 0 ? f(t.lock.body, { customers: count(t.results, totals.customers), repeat: num(totals.repeat, locale) }) : t.lock.bodyNone;
+      totals.customers > 0
+        ? f(t.lock.body, {
+            customers: count(t.results, totals.customers),
+            repeat: totals.repeat > 0 ? count(t.lock.repeat, totals.repeat) : t.lock.repeatNone,
+          })
+        : t.lock.bodyNone;
     return (
       <div className="grid gap-6">
         {header}
@@ -52,7 +59,12 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const filter = parseCustomerFilter(sp);
   const shownMax = Math.min(1000, Math.max(STEP, Math.floor(Number(sp.n) / STEP) * STEP || STEP));
-  const [totals, rows] = await Promise.all([customerTotals(store.id), findCustomers(store.id, filter)]);
+  const [totals, rows, storeLink] = await Promise.all([
+    customerTotals(store.id),
+    findCustomers(store.id, filter),
+    // The store's link for the group message (its own domain when one is live).
+    absoluteUrl(storeBaseUrl(store)),
+  ]);
   const shown = rows.slice(0, shownMax);
   const filtered = filter.seg !== "all" || !!filter.gov || !!filter.q;
 
@@ -153,7 +165,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                 key={customerQuery(filter)}
                 recipients={recipients}
                 blocked={rows.length - recipients.length}
-                defaultText={messagesFor(storeLang).dashboard.customers.group.defaultText}
+                defaultText={f(messagesFor(storeLang).dashboard.customers.group.defaultText, { link: storeLink })}
                 csvHeader={[t.csv.name, t.csv.phone, t.csv.governorate, t.csv.orders, t.csv.spent, t.csv.first, t.csv.last]}
                 csvRows={csvRows}
                 fileName={`${store.slug}-customers.csv`}

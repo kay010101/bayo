@@ -17,7 +17,12 @@ export type CartRow = {
   /** "Shirt (Red) × 2، Shoes × 1 +2 more", in the dashboard's language. */
   items: string;
   value: string;
-  subtotal: number;
+  /** Small label under the value ("قيمة الطلب" on recovered carts), "" for none. */
+  valueLabel: string;
+  /** Products after the store's automatic offers: the amount a coupon's minimum is checked against at checkout. */
+  afterOffers: number;
+  /** Recovered after the merchant's WhatsApp message. */
+  afterMessage: boolean;
   ago: string;
   status: "new" | "contacted" | "recovered";
   orderRef: string | null;
@@ -44,7 +49,8 @@ export function CartsList({ tab, rows, coupons }: { tab: "open" | "recovered"; r
     );
 
   const waHref = (r: CartRow) => {
-    const extra = picked && r.subtotal >= picked.min ? `\n${picked.line}` : "";
+    // Same rule as the checkout: the coupon's minimum counts after automatic offers.
+    const extra = picked && r.afterOffers >= picked.min ? `\n${picked.line}` : "";
     return `https://wa.me/${r.phone}?text=${encodeURIComponent(`${r.message.before}${extra}\n${r.message.after}`)}`;
   };
 
@@ -85,22 +91,26 @@ export function CartsList({ tab, rows, coupons }: { tab: "open" | "recovered"; r
                     <Badge tone={TONE[status]} dot={status === "new"}>
                       {t.status[status]}
                     </Badge>
+                    {r.afterMessage && <Badge tone="info">{t.afterMessage}</Badge>}
                   </div>
-                  <p className="mt-0.5 text-sm text-muted flex flex-wrap gap-x-2">
+                  {/* Phone and governorate on one line (the dot belongs to the governorate, so it never dangles), time below. */}
+                  <p className="mt-0.5 text-sm text-muted">
                     <bdi dir="ltr" className="tabular-nums">
                       {r.phoneText}
                     </bdi>
                     {r.gov && (
-                      <>
-                        <span aria-hidden>·</span>
-                        <span>{r.gov}</span>
-                      </>
+                      <span className="whitespace-nowrap">
+                        <span aria-hidden className="mx-1.5">·</span>
+                        {r.gov}
+                      </span>
                     )}
-                    <span aria-hidden>·</span>
-                    <span>{r.ago}</span>
                   </p>
+                  <p className="text-sm text-muted">{r.ago}</p>
                 </div>
-                <span className="shrink-0 font-bold tabular-nums whitespace-nowrap">{r.value}</span>
+                <span className="shrink-0 text-end">
+                  <span className="block font-bold tabular-nums whitespace-nowrap">{r.value}</span>
+                  {r.valueLabel && <span className="block text-xs text-muted">{r.valueLabel}</span>}
+                </span>
               </div>
               <p className="text-sm leading-relaxed text-ink/85 line-clamp-2 [overflow-wrap:anywhere]">{r.items}</p>
               <div className="flex flex-wrap gap-2">

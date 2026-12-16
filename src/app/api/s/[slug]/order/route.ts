@@ -262,7 +262,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
             const msg =
               c.reason === "expired" ? t.couponExpired
               : c.reason === "used_up" ? t.couponUsedUp
-              : c.reason === "min_subtotal" ? f(t.couponMin, { min: money(c.min ?? 0, locale) })
+              : c.reason === "min_subtotal"
+                ? // The minimum counts after automatic offers: say so when offers lowered the amount.
+                  offers.discount > 0
+                  ? f(t.couponMinAfterOffers, { min: money(c.min ?? 0, locale), amount: money(afterOffers, locale) })
+                  : f(t.couponMin, { min: money(c.min ?? 0, locale) })
               : t.couponInvalid;
             throw new Refused(bad(msg, "coupon"));
           }

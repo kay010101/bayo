@@ -90,6 +90,7 @@ const en: typeof ar = {
     remembered: "We filled in your details from your last order.",
     forget: "Clear",
     loading: "Loading your cart…",
+    restored: "We brought your cart back. Fill in your details and confirm.",
   },
   order: {
     pendingTitle: "Your order is waiting for payment",
@@ -174,6 +175,7 @@ const en: typeof ar = {
     couponExpired: "That discount code has expired",
     couponUsedUp: "That discount code has been used up",
     couponMin: "This code works on orders of {min} or more",
+    couponMinAfterOffers: "This code works on orders of {min} or more after offers; your order after offers is {amount}",
     soldOutItem: "“{product}” is sold out. Remove it from your cart to continue",
     outOfStock: "Only {left} left of “{product}”",
     notFound: "Store not found",
@@ -381,6 +383,7 @@ const en: typeof ar = {
       qtyFixedAll: "Buy {n} or more, get {amount} off",
       bundlePrice: "Bundle deal for {price}",
       bundlePercent: "Bundle deal: {percent}% off",
+      pieces: { one: "1 item", other: "{n} items" },
     },
     line: "Offer: {label}",
     free: "Free",
@@ -398,6 +401,7 @@ const en: typeof ar = {
     choose: "Choose",
     chooseLabel: "Choose a size or colour for {name}",
     saved: "You save {amount}",
+    bundleSave: "Save {amount} as a bundle",
   },
 };
 

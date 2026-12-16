@@ -8,7 +8,7 @@ import { count, dateFmt, f, money } from "@/i18n/format";
 import { describeOffer, offerProductIds, parseOfferParams, type OfferKind } from "@/lib/order-hooks/offers";
 import { planFeatures } from "@/lib/plan";
 import { setOfferActive, setUpsell } from "./actions";
-import { DeleteOfferButton, EditOffer, OfferForm, type OfferInitial, type PickProduct } from "./OfferForm";
+import { DeleteOfferButton, EditOffer, OfferForm, type ExistingOffer, type OfferInitial, type PickProduct } from "./OfferForm";
 import { ProLock } from "../_ui/ProLock";
 import { Badge, CARD, EmptyState, H2, Icon, PageHeader } from "../_ui/kit";
 
@@ -70,22 +70,28 @@ export default async function OffersPage() {
       where store_id = ${store.id} and not is_draft
       order by sort, created_at desc
       limit 500`,
-    // How many (not cancelled) orders got each offer.
-    sql<{ id: string; n: number }[]>`
-      select x->>'id' as id, count(*)::int as n
+    // How many (not cancelled) orders got each offer, and (free delivery) the delivery fees it waived.
+    sql<{ id: string; n: number; waived: number }[]>`
+      select x->>'id' as id, count(*)::int as n,
+             coalesce(sum((x->>'amount')::bigint) filter (where x->>'kind' = 'free_delivery_over' and (x->>'amount') ~ '^[0-9]{1,10}$'), 0)::float8 as waived
       from orders o, jsonb_array_elements(case when jsonb_typeof(o.offers) = 'array' then o.offers else '[]'::jsonb end) x
       where o.store_id = ${store.id} and o.status <> 'cancelled'
       group by 1`,
     sql<{ upsell: boolean }[]>`select upsell_enabled as upsell from stores where id = ${store.id}`,
   ]);
   const used = new Map(usage.map((u) => [u.id, u.n]));
+  const waivedBy = new Map(usage.map((u) => [u.id, u.waived]));
+  // Offers still in play (running, paused or not started yet): the form warns before adding the same one again.
+  const existing: ExistingOffer[] = offers
+    .filter((o) => o.state !== "ended")
+    .map((o) => ({ id: o.id, kind: o.kind, params: o.params, label: describeOffer(m.store.offers.labels, o, locale) || t.kinds[o.kind] }));
   const nameOf = new Map(products.map((p) => [p.id.toLowerCase(), p.name]));
 
   return (
     <div className="grid gap-8">
       <PageHeader title={t.title} sub={t.intro} />
 
-      <OfferForm products={products} />
+      <OfferForm products={products} existing={existing} />
 
       <section aria-labelledby="offer-list">
         <h2 id="offer-list" className={H2}>
@@ -131,9 +137,12 @@ export default async function OffersPage() {
                         .join(m.merchant.listSep)}
                     </li>
                     <li>{n > 0 ? count(n, t.usedCount, locale) : t.notUsed}</li>
+                    {o.kind === "free_delivery_over" && (waivedBy.get(o.id) ?? 0) > 0 && (
+                      <li className="sm:col-span-2">{f(t.waivedSoFar, { amount: money(waivedBy.get(o.id) ?? 0, locale) })}</li>
+                    )}
                   </ul>
                   <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-4">
-                    {valid && <EditOffer products={products} initial={initial} label={label} />}
+                    {valid && <EditOffer products={products} initial={initial} label={label} existing={existing} />}
                     <form action={setOfferActive} className="sm:ms-auto">
                       <input type="hidden" name="id" value={o.id} />
                       <input type="hidden" name="active" value={o.active ? "0" : "1"} />

@@ -3,22 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
-import { f, num } from "@/i18n/format";
+import { count, num } from "@/i18n/format";
 
-import { items, SHOWN, type Key } from "./nav-items";
+import { items, moreActive, navLabel, SHOWN, type Key } from "./nav-items";
 
 export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number; variant: "side" | "bottom"; role?: "owner" | "staff" }) {
   const path = usePathname();
   const { m, locale } = useI18n();
   const t = m.dashboard.nav;
   const active = (href: string) =>
-    href === "/dashboard"
-      ? path === href
-      : path.startsWith(href) || (variant === "bottom" && href === "/dashboard/settings" && path.startsWith("/dashboard/design"));
+    href === "/dashboard/more"
+      ? moreActive(role, path)
+      : href === "/dashboard"
+        ? path === href
+        : path.startsWith(href) || (variant === "bottom" && href === "/dashboard/settings" && path.startsWith("/dashboard/design"));
   const shown = items.filter((it) => SHOWN[role][variant].includes(it.key));
-  const label = (key: Key) =>
-    key === "coupons" ? m.dashboard.coupons.nav : key === "app" ? (variant === "side" ? t.appLong : t.app) : t[key];
-  const badgeLabel = f(newOrders === 1 ? t.newOrders.one : t.newOrders.other, { n: num(newOrders, locale) });
+  const label = (key: Key) => navLabel(m, key, variant === "side");
+  const badgeLabel = count(newOrders, t.newOrders, locale);
 
   if (variant === "side")
     return (

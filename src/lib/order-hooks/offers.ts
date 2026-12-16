@@ -1,7 +1,7 @@
 // Owned by the automatic-offers feature (Pro). Pure: no database, no server-only imports, so the checkout runs the
 // very same math in the browser that the order API runs on the server (the server's answer is the one that counts).
 import type { Locale } from "@/i18n/config";
-import { f, money, num } from "@/i18n/format";
+import { count, f, money, num, type CountForms } from "@/i18n/format";
 import type { Store } from "@/lib/db";
 import { planFeatures } from "@/lib/plan";
 
@@ -264,10 +264,12 @@ export type OfferLabelTexts = {
   qtyFixedAll: string;
   bundlePrice: string;
   bundlePercent: string;
+  /** "{n} pieces" with the language's count forms (Arabic: قطعتين / 3 قطع …), used as {pieces} in the qty labels. */
+  pieces: CountForms;
 };
 
 /**
- * One short line for an offer, e.g. "توصيل مجاني للطلبات فوق 50,000 د.ع", "اشتري 2 وخذ خصم 10%", "باقة بـ 45,000 د.ع".
+ * One short line for an offer, e.g. "توصيل مجاني للطلبات فوق 50,000 د.ع", "اشتري قطعتين وخذ خصم 10%", "باقة بـ 45,000 د.ع".
  * `short` drops the minimum from free delivery ("توصيل مجاني"), for order lines where the minimum no longer matters.
  */
 export function describeOffer(t: OfferLabelTexts, o: { kind: string; params: unknown }, locale: Locale, short = false): string {
@@ -279,7 +281,12 @@ export function describeOffer(t: OfferLabelTexts, o: { kind: string; params: unk
   }
   if (o.kind === "qty_discount") {
     const q = p as QtyParams;
-    const vars = { n: num(q.min_qty, locale), percent: num(q.percent ?? 0, locale), amount: money(q.fixed ?? 0, locale) };
+    const vars = {
+      n: num(q.min_qty, locale),
+      pieces: count(q.min_qty, t.pieces, locale),
+      percent: num(q.percent ?? 0, locale),
+      amount: money(q.fixed ?? 0, locale),
+    };
     if (q.product_ids === null) return f(q.percent !== undefined ? t.qtyPercentAll : t.qtyFixedAll, vars);
     return f(q.percent !== undefined ? t.qtyPercent : t.qtyFixed, vars);
   }

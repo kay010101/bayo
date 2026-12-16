@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireStore } from "@/lib/auth";
 import { getI18n } from "@/i18n/server";
-import { moreItems } from "../nav-items";
+import { moreItems, navLabel } from "../nav-items";
 import { PageHeader } from "../_ui/kit";
 
 /** Phone "more" tab: every dashboard section the role can open, as big tap targets. */
@@ -9,8 +9,6 @@ export default async function MorePage() {
   const me = await requireStore();
   const { m } = await getI18n();
   const t = m.dashboard.nav;
-  const label = (key: string) =>
-    key === "coupons" ? m.dashboard.coupons.nav : key === "app" ? t.appLong : (t as Record<string, unknown>)[key] as string;
   return (
     <div className="flex flex-col gap-5">
       <PageHeader title={t.moreTitle} />
@@ -21,7 +19,7 @@ export default async function MorePage() {
               <svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d={it.icon} />
               </svg>
-              <span className="font-medium">{label(it.key)}</span>
+              <span className="font-medium">{navLabel(m, it.key, true)}</span>
             </Link>
           </li>
         ))}

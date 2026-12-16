@@ -90,6 +90,7 @@ const ar = {
     remembered: "عبّينا معلوماتك من طلبك السابق.",
     forget: "امسحها",
     loading: "نجهّز سلتك…",
+    restored: "رجّعنا سلتك، كمّل معلوماتك وأكّد.",
   },
   order: {
     pendingTitle: "طلبك بانتظار الدفع",
@@ -177,6 +178,7 @@ const ar = {
     couponExpired: "كود الخصم منتهي",
     couponUsedUp: "كود الخصم خلص استخدامه",
     couponMin: "كود الخصم يشتغل على طلب من {min} وفوگ",
+    couponMinAfterOffers: "كود الخصم يشتغل على طلب من {min} وفوگ بعد خصم العروض، وطلبك بعد العروض {amount}",
     soldOutItem: "«{product}» نفد. شيله من السلة وكمّل",
     outOfStock: "«{product}» باقي منه {left} بس",
     notFound: "المتجر مو موجود",
@@ -380,12 +382,13 @@ const ar = {
     labels: {
       freeDelivery: "توصيل مجاني",
       freeDeliveryOver: "توصيل مجاني للطلبات فوق {min}",
-      qtyPercent: "اشتري {n} وخذ خصم {percent}%",
-      qtyFixed: "اشتري {n} وخذ خصم {amount}",
-      qtyPercentAll: "اشتري {n} قطع أو أكثر وخذ خصم {percent}%",
-      qtyFixedAll: "اشتري {n} قطع أو أكثر وخذ خصم {amount}",
+      qtyPercent: "اشتري {pieces} وخذ خصم {percent}%",
+      qtyFixed: "اشتري {pieces} وخذ خصم {amount}",
+      qtyPercentAll: "اشتري {pieces} أو أكثر وخذ خصم {percent}%",
+      qtyFixedAll: "اشتري {pieces} أو أكثر وخذ خصم {amount}",
       bundlePrice: "عرض الباقة بـ {price}",
       bundlePercent: "عرض الباقة بخصم {percent}%",
+      pieces: { one: "قطعة وحدة", two: "قطعتين", few: "{n} قطع", other: "{n} قطعة" } as { one?: string; two?: string; few?: string; other: string },
     },
     line: "عرض: {label}",
     free: "مجاني",
@@ -403,6 +406,7 @@ const ar = {
     choose: "اختار",
     chooseLabel: "اختار المقاس أو اللون لـ {name}",
     saved: "وفّرت {amount}",
+    bundleSave: "توفّر {amount} بالباقة",
   },
 };
 

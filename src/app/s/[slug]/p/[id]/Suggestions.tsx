@@ -34,6 +34,8 @@ export function Suggestions({
   className = "",
   /** Inside a padded card (the cart summary): the strip bleeds to the card's edges. */
   inCard = false,
+  /** IQD this product would save by completing a bundle offer with the cart (0 = none). The cart passes it. */
+  saving,
 }: {
   slug: string;
   items: SuggestItem[];
@@ -41,6 +43,7 @@ export function Suggestions({
   max?: number;
   className?: string;
   inCard?: boolean;
+  saving?: (p: SuggestItem) => number;
 }) {
   const { m, locale } = useI18n();
   const t = m.store.offers;
@@ -76,6 +79,7 @@ export function Suggestions({
       <ul className={`sf-strip mt-3 ${inCard ? "-mx-5 !px-5 [scroll-padding-inline:1.25rem]" : "-mx-4"}`}>
         {shown.map((p) => {
           const added = justAdded === p.id;
+          const save = saving?.(p) ?? 0;
           return (
             <li key={p.id} className="flex-none w-[8.75rem] snap-start grid content-start gap-2">
               <Link href={`/s/${slug}/p/${p.id}`} className="sf-product group grid gap-2">
@@ -98,6 +102,7 @@ export function Suggestions({
                       </s>
                     )}
                   </span>
+                  {save > 0 && <span className="text-xs font-semibold leading-snug">{f(t.bundleSave, { amount: money(save, locale) })}</span>}
                 </span>
               </Link>
               {p.hasOptions ? (

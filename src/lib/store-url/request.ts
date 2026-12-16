@@ -24,3 +24,16 @@ export async function customDomainStore(): Promise<DomainStoreRow | null> {
     from stores where custom_domain = any(${candidates}::text[]) and domain_status = 'active' limit 1`;
   return row && activeCustomDomain(row) ? row : null;
 }
+
+/**
+ * `storeBaseUrl()` is relative ("/s/<slug>") when APP_URL is unset (local runs). Links that leave the app (WhatsApp
+ * messages) must be absolute: prefix this request's own origin then.
+ */
+export async function absoluteUrl(url: string): Promise<string> {
+  if (!url.startsWith("/")) return url;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
+  if (!host) return url;
+  const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || (/^(localhost|127\.|\[::1\])/.test(host) ? "http" : "https");
+  return `${proto}://${host}${url}`;
+}

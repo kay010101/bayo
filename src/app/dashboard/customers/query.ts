@@ -51,7 +51,7 @@ export type CustomerRow = {
 
 /**
  * Per-phone aggregates of a store's orders. "Big spenders" = the top 20% of customers by money spent (at least one).
- * Sorted by the latest order, newest first.
+ * Sorted by the latest order, newest first; "big spenders" by money spent, most first.
  */
 export async function findCustomers(storeId: string, f: CustomerFilter, limit = MAX_CUSTOMERS) {
   const segment =
@@ -89,7 +89,7 @@ export async function findCustomers(storeId: string, f: CustomerFilter, limit = 
     )
     select phone, name, governorate, orders, spent, first_at, last_at, blocked from r
     where true ${segment} ${gov} ${search}
-    order by last_at desc
+    order by ${f.seg === "big" ? sql`spent desc, last_at desc` : sql`last_at desc`}
     limit ${limit}`;
 }
 

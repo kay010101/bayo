@@ -9,7 +9,8 @@ import { couponDiscount, normalizeCouponCode } from "@/lib/order-hooks/coupons";
  * the order transaction, with the same rules). Answers the discount for the given subtotal plus the coupon's rule
  * (kind, value, minimum), so the checkout can follow quantity changes without asking again.
  *
- * Body: {"code": "EID10", "subtotal": 50000, "locale": "ar"}.
+ * Body: {"code": "EID10", "subtotal": 50000, "locale": "ar", "afterOffers": true}. subtotal is after automatic offers;
+ * afterOffers says offers lowered it (the "minimum" message then says the minimum counts after offers).
  * OK:   {"ok": true, "code": "EID10", "kind": "percent", "value": 10, "min": 0, "discount": 5000}
  * No:   {"ok": false, "error": "<message in the checkout's language>"}
  */
@@ -42,7 +43,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ ok: false }, 413);
   const raw = await req.text().catch(() => "");
   if (raw.length > MAX_BODY) return json({ ok: false }, 413);
-  let b: { code?: unknown; subtotal?: unknown; locale?: unknown } = {};
+  let b: { code?: unknown; subtotal?: unknown; locale?: unknown; afterOffers?: unknown } = {};
   try {
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) b = parsed;
@@ -75,7 +76,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (!c) return json({ ok: false, error: t.couponInvalid });
   if (c.expired) return json({ ok: false, error: t.couponExpired });
   if (c.max_uses != null && c.used >= c.max_uses) return json({ ok: false, error: t.couponUsedUp });
-  if (subtotal < c.min_subtotal) return json({ ok: false, error: f(t.couponMin, { min: money(c.min_subtotal, locale) }) });
+  if (subtotal < c.min_subtotal) {
+    // `subtotal` is what is left after automatic offers; when offers lowered it, the message says the minimum counts after them.
+    const error =
+      b.afterOffers === true
+        ? f(t.couponMinAfterOffers, { min: money(c.min_subtotal, locale), amount: money(subtotal, locale) })
+        : f(t.couponMin, { min: money(c.min_subtotal, locale) });
+    return json({ ok: false, error, min: c.min_subtotal });
+  }
 
   return json({ ok: true, code: c.code, kind: c.kind, value: c.value, min: c.min_subtotal, discount: couponDiscount(c.kind, c.value, subtotal) });
 }

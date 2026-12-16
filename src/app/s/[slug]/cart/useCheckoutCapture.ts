@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_LINES, MAX_QTY, readCart, useCart, type CartLine } from "@/lib/cart";
 import { normalizeIraqiPhone } from "@/lib/iraq";
 import { inDesignPreview } from "../_ui/designPreview";
@@ -96,8 +96,10 @@ const isRestored = (x: unknown): x is Restored => {
   return typeof r.productId === "string" && typeof r.name === "string" && Number.isFinite(r.price) && Number.isFinite(r.qty);
 };
 
+/** Returns true once a restore link has refilled the cart (the checkout then says "we brought your cart back"). */
 export function useCartRestore(slug: string) {
   const { replace } = useCart(slug);
+  const [restored, setRestored] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -130,9 +132,11 @@ export function useCartRestore(slug: string) {
             next.push({ key, productId: it.productId, name: it.name, price: it.price, image: it.image, choices: it.choices, qty });
         }
         replace(next);
+        setRestored(true);
       })
       .catch(() => {
         /* offline: the customer can still add the items by hand */
       });
   }, [slug, replace]);
+  return restored;
 }

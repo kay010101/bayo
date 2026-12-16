@@ -60,6 +60,9 @@ export type DraftRow = {
   updated_at: Date;
   contacted_at: Date | null;
   order_ref: string | null;
+  /** The recovered order's total (IQD) and whether the merchant's message went out before it was placed. */
+  order_total: number | null;
+  after_message: boolean;
   /** Minutes since the last change (computed in the database, so the page needs no clock). */
   idle_min: number;
 };
@@ -67,7 +70,8 @@ export type DraftRow = {
 export async function listDrafts(storeId: string, recovered: boolean): Promise<DraftRow[]> {
   return sql<DraftRow[]>`
     select d.id, d.phone, d.name, d.governorate, d.items, d.subtotal, d.token, d.updated_at, d.contacted_at,
-           o.ref as order_ref, floor(extract(epoch from now() - d.updated_at) / 60)::int as idle_min
+           o.ref as order_ref, o.total::float8 as order_total,
+           coalesce(d.contacted_at < o.created_at, false) as after_message, floor(extract(epoch from now() - d.updated_at) / 60)::int as idle_min
     from checkout_drafts d
     left join orders o on o.id = d.recovered_order_id
     where d.store_id = ${storeId}

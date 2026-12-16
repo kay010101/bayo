@@ -90,6 +90,7 @@ const ckb: typeof ar = {
     remembered: "زانیارییەکانت لە داواکاریی پێشووتەوە پڕ کرانەوە.",
     forget: "پاکی بکەرەوە",
     loading: "سەبەتەکەت ئامادە دەکەین…",
+    restored: "سەبەتەکەتمان گەڕاندەوە، زانیارییەکانت تەواو بکە و پشتڕاستی بکەرەوە.",
   },
   order: {
     pendingTitle: "داواکارییەکەت چاوەڕێی پارەدانە",
@@ -174,6 +175,7 @@ const ckb: typeof ar = {
     couponExpired: "کۆدی داشکاندن بەسەرچووە",
     couponUsedUp: "کۆدی داشکاندن تەواو بووە",
     couponMin: "کۆدەکە بۆ داواکاری {min} و زیاتر کار دەکات",
+    couponMinAfterOffers: "کۆدەکە بۆ داواکاری {min} و زیاتر کار دەکات دوای داشکاندنی ئۆفەرەکان، داواکارییەکەت دوای ئۆفەر {amount}ە",
     soldOutItem: "«{product}» نەماوە. لە سەبەتەکە لای ببە و بەردەوام بە",
     outOfStock: "تەنها {left} دانە لە «{product}» ماوە",
     notFound: "فرۆشگاکە نەدۆزرایەوە",
@@ -381,6 +383,7 @@ const ckb: typeof ar = {
       qtyFixedAll: "{n} دانە یان زیاتر بکڕە و {amount} داشکاندن وەربگرە",
       bundlePrice: "ئۆفەری پاکێج بە {price}",
       bundlePercent: "ئۆفەری پاکێج بە {percent}% داشکاندن",
+      pieces: { one: "یەک دانە", other: "{n} دانە" },
     },
     line: "ئۆفەر: {label}",
     free: "بێبەرامبەر",
@@ -398,6 +401,7 @@ const ckb: typeof ar = {
     choose: "هەڵبژێرە",
     chooseLabel: "قەبارە یان ڕەنگ بۆ {name} هەڵبژێرە",
     saved: "{amount} پاشەکەوت کرد",
+    bundleSave: "{amount} بە پاکێج پاشەکەوت دەکەیت",
   },
 };
 

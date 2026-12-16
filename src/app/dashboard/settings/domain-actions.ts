@@ -8,7 +8,11 @@ import { getI18n } from "@/i18n/server";
 import { planFeatures } from "@/lib/plan";
 import { addDomainAliases, netlifyConfigured, removeDomainAliases, requestCertificate } from "@/lib/netlify-domains";
 import type { DomainColumns } from "@/lib/store-url";
+import { domainToUnicode } from "node:url";
 import { normalizeDomain, pairHost } from "@/lib/store-url/host";
+
+/** Arabic (IDN) domains in messages as people write them, not as "xn--…". */
+const shown = (host: string) => domainToUnicode(host) || host;
 import { checkDns, probeHttps, SITE_DOMAIN } from "./domain-dns";
 
 /**
@@ -105,10 +109,10 @@ export async function checkDomain(): Promise<DomainState> {
     // A lookup failure says nothing about the records: keep the current status (an active domain stays active).
     if (dns.problem === "lookup") return { error: t.errors.lookup };
     await set("pending_dns", `dns_${dns.problem}${found ? `|${found}` : ""}`);
-    return { error: f(t.errors[dns.problem], { host, found }) };
+    return { error: f(t.errors[dns.problem], { host: shown(host), found }) };
   }
   const pairOk = !!(pair && pairDns?.ok);
-  const live = pairOk ? f(t.results.activePair, { host, pair: pair! }) : t.results.active;
+  const live = pairOk ? f(t.results.activePair, { host: shown(host), pair: shown(pair!) }) : t.results.active;
 
   if (netlifyConfigured()) {
     const res = await addDomainAliases(pairOk ? [host, pair!] : [host]);

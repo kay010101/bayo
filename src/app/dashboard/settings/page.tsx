@@ -140,7 +140,7 @@ export default async function Settings() {
                 )}
               </p>
               {store.plan !== "pro" && (
-                <Link href="/dashboard/billing" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 mt-1">
+                <Link href="/dashboard/billing?plan=pro" className="btn btn-sm btn-quiet min-h-11 sm:min-h-10 mt-1">
                   <Icon name="card" />
                   {m.dashboard.plan.plans}
                 </Link>

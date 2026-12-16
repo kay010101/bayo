@@ -7,16 +7,20 @@ import { dateFmt, f } from "@/i18n/format";
 import { Badge, H2, Icon, INNER, Notice, type Tone } from "../_ui/kit";
 import { checkDomain, removeDomain, saveDomain, type DomainState } from "./domain-actions";
 
-export type DnsRecord = { type: "A" | "CNAME"; name: string; value: string; host: string; required: boolean; apex: boolean };
+/** host: ASCII (punycode) as DNS stores it; hostShown: the same name as people write it (Arabic domains). */
+export type DnsRecord = { type: "A" | "CNAME"; name: string; value: string; host: string; hostShown: string; required: boolean; apex: boolean };
 type Status = "pending_dns" | "verifying" | "active" | "error";
 export type DomainProps = {
   host: string | null;
+  /** The host in Unicode ("مثال.com" for an Arabic domain); equal to host for ASCII ones. */
+  hostShown: string | null;
   status: Status | null;
   /** stores.domain_error code (see domain-actions.ts). */
   error: string | null;
   checkedAt: string | null;
   records: DnsRecord[];
   pair: string | null;
+  pairShown: string | null;
   apexTarget: string;
   /** The proxy serves the store on this host right now. */
   live: boolean;
@@ -51,7 +55,7 @@ export function DomainForm(p: DomainProps) {
   const stored = (() => {
     if (!p.host || !p.error) return null;
     const [code, found = ""] = p.error.split("|");
-    const vars = { host: p.host, found };
+    const vars = { host: p.hostShown ?? p.host, found };
     if (code === "dns_none") return { tone: "warn" as const, text: f(t.errors.none, vars) };
     if (code === "dns_wrong") return { tone: "bad" as const, text: f(t.errors.wrong, vars) };
     if (code === "dns_aaaa") return { tone: "bad" as const, text: f(t.errors.aaaa, vars) };
@@ -130,23 +134,45 @@ export function DomainForm(p: DomainProps) {
     );
   } else {
     const status: Status = p.status ?? "pending_dns";
+    const hostShown = p.hostShown ?? p.host;
+    const idn = hostShown !== p.host;
+    // Everything the registrar's support needs, as plain text (for "send this to whoever sold you the domain").
+    const instructions = [
+      f(t.copyIntro, { host: idn ? `${hostShown} (${p.host})` : p.host }),
+      "",
+      ...p.records.flatMap((r) => [
+        `${f(t.recordFor, { host: r.hostShown !== r.host ? `${r.hostShown} (${r.host})` : r.host })} (${r.required ? t.required : t.optional})`,
+        `${t.type}: ${r.type}`,
+        `${t.name}: ${r.name}`,
+        `${t.value}: ${r.value}`,
+        ...(r.apex ? [f(t.apexAlt, { target: p.apexTarget })] : []),
+        "",
+      ]),
+      t.cloudflare,
+    ].join("\n");
     const checked = p.checkedAt ? dateFmt(locale, { dateStyle: "medium", timeStyle: "short" }).format(new Date(p.checkedAt)) : null;
     body = (
       <div className="grid gap-5">
         {/* Domain + status */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <bdi dir="ltr" className="font-semibold text-base break-all">{p.host}</bdi>
+          <bdi dir="auto" className="font-semibold text-base break-all">{hostShown}</bdi>
           <Badge tone={p.live ? "good" : STATUS_TONE[status]} dot={p.live}>
             {p.live ? t.status.active : t.status[status === "active" ? "verifying" : status]}
           </Badge>
           {checked && <span className="text-xs text-muted tabular-nums">{f(t.lastCheck, { time: checked })}</span>}
         </div>
+        {/* An Arabic domain: DNS settings and registrars show it in its ASCII ("xn--") form. */}
+        {idn && (
+          <p className="-mt-3 text-xs text-muted">
+            {t.asciiLabel} <bdi dir="ltr" className="font-mono break-all">{p.host}</bdi>
+          </p>
+        )}
 
         {p.live ? (
           <div className="grid gap-3">
-            <p className="text-sm">{f(t.activeNote, { host: `\u2068${p.host}\u2069` })}</p>
+            <p className="text-sm">{f(t.activeNote, { host: `\u2068${hostShown}\u2069` })}</p>
             <p className="text-sm text-muted">{t.tls}</p>
-            {p.pair && p.error === "pair_missing" && <p className="text-sm text-muted">{f(t.pairMissing, { host: `\u2068${p.pair}\u2069` })}</p>}
+            {p.pair && p.error === "pair_missing" && <p className="text-sm text-muted">{f(t.pairMissing, { host: `\u2068${p.pairShown ?? p.pair}\u2069` })}</p>}
             <div className="flex flex-wrap gap-2">
               <a href={`https://${p.host}`} target="_blank" rel="noopener noreferrer" className="btn btn-primary max-sm:w-full">
                 <Icon name="external" />
@@ -166,8 +192,13 @@ export function DomainForm(p: DomainProps) {
               {p.records.map((r) => (
                 <li key={`${r.type}-${r.host}`} className={`${INNER} p-4 grid gap-3`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold break-all">{f(t.recordFor, { host: `\u2068${r.host}\u2069` })}</span>
+                    <span className="text-sm font-semibold break-all">{f(t.recordFor, { host: `\u2068${r.hostShown}\u2069` })}</span>
                     <Badge tone={r.required ? "info" : "neutral"}>{r.required ? t.required : t.optional}</Badge>
+                    {r.hostShown !== r.host && (
+                      <span className="basis-full text-xs text-muted">
+                        {t.asciiLabel} <bdi dir="ltr" className="font-mono break-all">{r.host}</bdi>
+                      </span>
+                    )}
                   </div>
                   <dl className="grid gap-2 sm:grid-cols-[auto_auto_minmax(0,1fr)] sm:gap-x-6 text-sm">
                     <div className="grid gap-1 content-start">
@@ -197,6 +228,10 @@ export function DomainForm(p: DomainProps) {
                 </li>
               ))}
             </ul>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <CopyButton text={instructions} label={t.copyAll} done={t.copiedAll} className="btn btn-sm btn-quiet max-sm:w-full max-sm:min-h-11" />
+              <span className="text-xs text-muted">{t.copyAllHint}</span>
+            </div>
             <ul className="grid gap-1.5 text-sm text-muted list-disc ps-5">
               <li>{t.wait}</li>
               <li>{t.cloudflare}</li>
