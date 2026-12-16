@@ -82,7 +82,7 @@ export default async function Team() {
           <span className="tag tag-flat text-sm">{m.common.plans.pro}</span>
           <h2 id="team-upgrade" className={H2}>{t.upgrade.title}</h2>
           <p className="text-muted">{f(t.upgrade.body, { n: num(planFeatures({ plan: "pro" }).staffSeats, locale) })}</p>
-          <Link href="/dashboard/billing" className="btn btn-primary max-sm:w-full mt-1">
+          <Link href="/dashboard/billing?plan=pro" className="btn btn-primary max-sm:w-full mt-1">
             {t.upgrade.cta}
           </Link>
         </section>

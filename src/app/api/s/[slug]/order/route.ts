@@ -3,6 +3,7 @@ import { customAlphabet } from "nanoid";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config";
 import { f, money, num } from "@/i18n/format";
 import { messagesFor } from "@/i18n/messages";
+import { planFeatures } from "@/lib/plan";
 import { storeAccess } from "@/lib/platform";
 import { appSecret, decryptSecret } from "@/lib/auth";
 import { getStoreBySlug, isUuid, sql, type OrderItem, type Product, type Store } from "@/lib/db";
@@ -10,6 +11,7 @@ import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/iraq";
 import { createWaylLink } from "@/lib/wayl";
 import { isBlocked } from "@/lib/order-hooks/blocklist";
 import { redeemCoupon } from "@/lib/order-hooks/coupons";
+import { applyOffers, describeOffer, type Offer } from "@/lib/order-hooks/offers";
 import { notifyNewOrder } from "@/lib/order-hooks/notify";
 import { reserveStock } from "@/lib/order-hooks/stock";
 
@@ -126,7 +128,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
       : isLocale(store.default_lang)
         ? store.default_lang
         : DEFAULT_LOCALE;
-  const { common, store: { api: t } } = messagesFor(locale);
+  const { common, store: { api: t, offers: tOffers, track: tTrack } } = messagesFor(locale);
   const govName = (g: string) => common.governorates[g] ?? g;
 
   if (storeAccess(store).state !== "open") return bad(t.paused, undefined, 403);
@@ -212,8 +214,21 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     items.push({ productId: p.id, name: p.name, price: p.price, qty: ri.qty, choices, image: p.images[0] ?? null });
   }
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
-  let total = subtotal + zone.fee;
-  if (!Number.isSafeInteger(total) || total > MAX_TOTAL) return bad(t.cartTooBig);
+  if (!Number.isSafeInteger(subtotal) || subtotal + zone.fee > MAX_TOTAL) return bad(t.cartTooBig);
+
+  // Automatic offers (Pro / trial only; a Basic store's offers stay in the database but don't apply). Same function the
+  // checkout previews with. Offers come first; the coupon (below) is then taken off what is left of the subtotal.
+  const offerRows = planFeatures(store).autoOffers
+    ? await sql<Offer[]>`
+        select id, kind, active, starts_at, ends_at, params, created_at from offers
+        where store_id = ${store.id} and active and (ends_at is null or ends_at > now())`
+    : [];
+  const offers = applyOffers(store, items, subtotal, zone.fee, offerRows, {
+    describe: (o) => describeOffer(tOffers.labels, o, locale),
+  });
+  const fee = offers.deliveryFee;
+  const afterOffers = subtotal - offers.discount;
+  let total = afterOffers + fee;
 
   // Without a nonce (old checkout), still catch an identical order from the same phone within 2 minutes.
   if (!nonceRef) {
@@ -240,31 +255,38 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
     try {
       await sql.begin(async (tx) => {
         let code: string | null = null;
-        discount = 0;
+        let couponOff = 0;
         if (couponCode) {
-          const c = await redeemCoupon(tx, store.id, couponCode, subtotal);
+          const c = await redeemCoupon(tx, store.id, couponCode, afterOffers);
           if (!c.ok) {
             const msg =
               c.reason === "expired" ? t.couponExpired
               : c.reason === "used_up" ? t.couponUsedUp
-              : c.reason === "min_subtotal" ? f(t.couponMin, { min: money(c.min ?? 0, locale) })
+              : c.reason === "min_subtotal"
+                ? // The minimum counts after automatic offers: say so when offers lowered the amount.
+                  offers.discount > 0
+                  ? f(t.couponMinAfterOffers, { min: money(c.min ?? 0, locale), amount: money(afterOffers, locale) })
+                  : f(t.couponMin, { min: money(c.min ?? 0, locale) })
               : t.couponInvalid;
             throw new Refused(bad(msg, "coupon"));
           }
           code = c.code;
-          discount = Math.min(c.discount, subtotal);
+          couponOff = Math.min(c.discount, afterOffers);
         }
+        discount = offers.discount + couponOff;
         const stock = await reserveStock(tx, store.id, items);
         if (!stock.ok)
           throw new Refused(
             bad(stock.left > 0 ? f(t.outOfStock, { product: stock.productName, left: num(stock.left, locale) }) : f(t.soldOutItem, { product: stock.productName })),
           );
-        total = subtotal - discount + zone.fee;
+        // orders.discount = offers + coupon; orders.delivery_fee is after free delivery; orders.offers keeps what applied.
+        total = subtotal - discount + fee;
         const [row] = await tx<{ id: string }[]>`
           insert into orders (store_id, ref, customer_name, phone, governorate, address, landmark, note, items, subtotal, delivery_fee,
-                              discount, coupon_code, total, payment_method, payment_status)
+                              discount, coupon_code, total, payment_method, payment_status, offers)
           values (${store.id}, ${ref}, ${name}, ${phone}, ${governorate}, ${address}, ${landmark}, ${note}, ${tx.json(items)}, ${subtotal},
-                  ${zone.fee}, ${discount}, ${code}, ${total}, ${method}, ${method === "cod" ? "unpaid" : "pending"})
+                  ${fee}, ${discount}, ${code}, ${total}, ${method}, ${method === "cod" ? "unpaid" : "pending"},
+                  ${tx.json(offers.applied)})
           returning id`;
         orderId = row.id;
       });
@@ -284,7 +306,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   // Alerts (Telegram etc.) never block or fail the order.
   void notifyNewOrder(store, { id: orderId, ref, customer_name: name, phone, governorate, total, items, payment_method: method }).catch(() => {});
 
-  if (method === "wayl") return startWayl(req, store, slug, orderId, ref, total, items, zone.fee, f(t.waylDelivery, { gov: govName(governorate) }), t.waylFailed);
+  if (method === "wayl")
+    return startWayl(req, store, slug, orderId, ref, total, items, fee, f(t.waylDelivery, { gov: govName(governorate) }), t.waylFailed, {
+      amount: discount,
+      label: tTrack.discount,
+    });
   return json({ ref });
 }
 
@@ -299,6 +325,7 @@ async function startWayl(
   fee: number,
   deliveryLabel: string,
   failedTemplate: string,
+  discount: { amount: number; label: string },
 ) {
   const base = process.env.APP_URL || new URL(req.url).origin;
   let token: string;
@@ -317,6 +344,8 @@ async function startWayl(
     lineItem: [
       ...items.map((i) => ({ label: `${i.name} × ${i.qty}`, amount: i.price * i.qty, type: "increase" as const })),
       { label: deliveryLabel, amount: fee, type: "increase" as const },
+      // Offers + coupon: the lines add up to the total Wayl charges.
+      ...(discount.amount > 0 ? [{ label: discount.label, amount: discount.amount, type: "decrease" as const }] : []),
     ],
     webhookUrl: `${base}/api/wayl/webhook/${store.id}`,
     webhookSecret: store.wayl_webhook_secret,

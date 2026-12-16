@@ -22,13 +22,13 @@ type Row = SubscriptionRequest & { reason: string | null; fresh: boolean; just_d
 
 const STATUS_TONE: Record<SubscriptionRequest["status"], Tone> = STATE_TONE.request;
 
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paid?: string; plan?: string }> }) {
   // Owner only, like settings and team: staff go to the products page with the owner-only notice.
   const { store } = await requireOwner();
   const { m, locale } = await getI18n();
   const t = m.dashboard.billing;
 
-  const [settings, rows, { paid }] = await Promise.all([
+  const [settings, rows, { paid, plan: askedPlan }] = await Promise.all([
     getSettings(),
     sql<Row[]>`
       select r.*,
@@ -78,9 +78,17 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       p.hideBranding ? t.features.hideBranding : t.features.showBranding,
       p.staffSeats > 0 ? f(p.staffSeats === 1 ? t.features.staff.one : t.features.staff.other, { n: num(p.staffSeats, locale) }) : t.features.noStaff,
       f(t.features.ai, { n: num(p.aiPerMonth, locale) }),
+      ...(p.abandonedCarts ? [t.features.abandonedCarts] : []),
+      ...(p.autoOffers ? [t.features.autoOffers] : []),
+      ...(p.customers ? [t.features.customers] : []),
+      ...(p.profitReport ? [t.features.profitReport] : []),
+      ...(p.customDomain ? [t.features.customDomain] : []),
     ];
   };
   const currentPlan = !isTrial && (store.plan === "basic" || store.plan === "pro") ? store.plan : null;
+  // "?plan=pro" from an upgrade button (Pro teasers) picks that plan; without it a paying store sees its own plan
+  // (renewal) and a trial store sees Pro.
+  const initialPlan = askedPlan === "pro" || askedPlan === "basic" ? askedPlan : (currentPlan ?? "pro");
 
   // ----- Back from Wayl -----
   const lastWayl = rows.find((r) => r.method === "wayl");
@@ -139,7 +147,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
         <Checkout
           prices={{ basic: settings.price_basic, pro: settings.price_pro }}
           features={{ basic: featureLines("basic"), pro: featureLines("pro") }}
-          initialPlan={currentPlan ?? "pro"}
+          initialPlan={initialPlan}
           currentPlan={currentPlan}
           wayl={wayl}
           transfer={transfer}

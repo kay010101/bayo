@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { f, money } from "@/i18n/format";
-import { sql, type Product } from "@/lib/db";
+import { f, money, num } from "@/i18n/format";
+import type { Locale } from "@/i18n/config";
+import type { Messages } from "@/i18n/messages";
+import { sql, type Product, type Store } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
 import { OG_SIZE, ogImageUrl } from "@/lib/og/url";
 import { storeAccess } from "@/lib/platform";
 import { ratingSummaries } from "@/lib/reviews";
+import { storeBaseUrl } from "@/lib/store-url";
+import { describeOffer, parseOfferParams, type BundleParams, type QtyParams } from "@/lib/order-hooks/offers";
+import { liveOffers, suggestionsFor } from "@/app/api/s/[slug]/offers/data";
 import { CashIcon, ChatCheckIcon, PhotoPlaceholder } from "../../_ui/icons";
 import { imageDims, loadStore, storeI18n } from "../../store";
 import { Beacon } from "../../_ui/Beacon";
@@ -15,6 +20,7 @@ import { TrackOnMount } from "../../_ui/pixel";
 import { Gallery } from "./Gallery";
 import { ProductBuy } from "./ProductBuy";
 import { RatingLine, ReviewList, type PublicReview } from "./Reviews";
+import { Suggestions } from "./Suggestions";
 
 type P = { params: Promise<{ slug: string; id: string }> };
 /** Published reviews shown at first; ?reviews=all shows up to REVIEWS_ALL. */
@@ -44,9 +50,12 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
     ...OG_SIZE,
     alt: data.product.name,
   };
+  // Canonical: the product on the store's own domain when it has a live one, else on its Bayo link.
+  const home = storeBaseUrl(st);
   return {
     title: data.product.name,
     description,
+    ...(/^https?:\/\//.test(home) ? { alternates: { canonical: `${home}/p/${pr.id}` } } : {}),
     openGraph: {
       title: data.product.name,
       description,
@@ -62,7 +71,7 @@ export default async function ProductPage({ params, searchParams }: P & { search
   if (!data) notFound();
   const { store, product } = data;
   const allReviews = (await searchParams).reviews === "all";
-  const [{ m, locale, dir }, dims, summaries, reviews] = await Promise.all([
+  const [{ m, locale, dir }, dims, summaries, reviews, offers] = await Promise.all([
     storeI18n(store),
     imageDims(product.images),
     ratingSummaries(store.id, [product.id]),
@@ -71,7 +80,9 @@ export default async function ProductPage({ params, searchParams }: P & { search
       where product_id = ${product.id} and store_id = ${store.id} and status = 'published'
       order by created_at desc, id
       limit ${allReviews ? REVIEWS_ALL : REVIEWS_FIRST}`,
+    liveOffers(store), // [] unless the store is Pro / trial
   ]);
+  const { hints, pairs } = await offerHints(store, product, offers, m, locale);
   const rating = summaries.get(product.id) ?? null;
   const t = m.store.product;
   const off = product.compare_price && product.compare_price > product.price ? Math.round((1 - product.price / product.compare_price) * 100) : 0;
@@ -88,7 +99,7 @@ export default async function ProductPage({ params, searchParams }: P & { search
     brand: { "@type": "Brand", name: store.name },
     offers: {
       "@type": "Offer",
-      url: `${base}/s/${slug}/p/${product.id}`,
+      url: `${storeBaseUrl(store)}/p/${product.id}`,
       price: product.price,
       priceCurrency: "IQD",
       availability: product.stock !== null && product.stock <= 0 ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
@@ -155,6 +166,20 @@ export default async function ProductPage({ params, searchParams }: P & { search
             )}
           </div>
 
+          {/* Automatic offers that touch this product (Pro): "اشتري 2 وخذ خصم 10%", bundles, free delivery over X. */}
+          {hints.length > 0 && (
+            <ul className="mt-4 grid gap-2">
+              {hints.map((h) => (
+                <li key={h} className="flex items-start gap-2 text-[0.95rem] font-medium text-pretty">
+                  <svg viewBox="0 0 24 24" aria-hidden className="w-[1.15rem] h-[1.15rem] mt-[0.2em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 12V4h8l10 10-8 8zM7.5 7.5h.01" />
+                  </svg>
+                  <span>{h}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
           <ProductBuy
             slug={slug}
             storeName={store.name}
@@ -180,6 +205,9 @@ export default async function ProductPage({ params, searchParams }: P & { search
             </li>
           </ul>
 
+          {/* "يكمّلها": bundle partners and products from the same category (Pro, when suggestions are on). */}
+          {pairs.length > 0 && <Suggestions slug={slug} items={pairs} title={m.store.offers.pairsTitle} className="mt-6 border-t sf-line pt-6" />}
+
           {product.description && (
             <div className="mt-6 border-t sf-line pt-6">
               <h2 className="sf-display text-lg font-bold mb-2">{t.details}</h2>
@@ -200,4 +228,54 @@ export default async function ProductPage({ params, searchParams }: P & { search
       )}
     </div>
   );
+}
+
+/**
+ * The offer lines shown under the price, and the "يكمّلها" suggestions. Bundle lines name the other products and
+ * show the bundle price against today's prices; they're left out when a partner product can't be bought now.
+ */
+async function offerHints(
+  store: Store,
+  product: Product,
+  offers: Awaited<ReturnType<typeof liveOffers>>,
+  m: Messages,
+  locale: Locale,
+) {
+  const labels = m.store.offers.labels;
+  const id = product.id.toLowerCase();
+  const bundles = offers.flatMap((o) => {
+    if (o.kind !== "bundle") return [];
+    const p = parseOfferParams(o.kind, o.params) as BundleParams | null;
+    return p && p.product_ids.includes(id) ? [p] : [];
+  });
+  const partnerIds = [...new Set(bundles.flatMap((b) => b.product_ids).filter((x) => x !== id))];
+  const [partners, pairs] = await Promise.all([
+    partnerIds.length
+      ? sql<{ id: string; name: string; price: number }[]>`
+          select id, name, price from products
+          where store_id = ${store.id} and is_visible and not is_draft and (stock is null or stock > 0) and id = any(${partnerIds}::uuid[])`
+      : Promise.resolve([] as { id: string; name: string; price: number }[]),
+    suggestionsFor(store, [product.id], offers, 8),
+  ]);
+  const byId = new Map(partners.map((p) => [p.id.toLowerCase(), p]));
+
+  const hints: string[] = [];
+  for (const o of offers) {
+    if (o.kind === "qty_discount") {
+      const q = parseOfferParams(o.kind, o.params) as QtyParams | null;
+      if (q && (q.product_ids === null || q.product_ids.includes(id))) hints.push(describeOffer(labels, o, locale));
+    } else if (o.kind === "free_delivery_over") {
+      hints.push(describeOffer(labels, o, locale));
+    }
+  }
+  for (const b of bundles) {
+    const others = b.product_ids.filter((x) => x !== id).map((x) => byId.get(x));
+    if (others.some((x) => !x)) continue;
+    const names = others.map((x) => x!.name).join(m.store.listSep);
+    const full = product.price + others.reduce((a, x) => a + x!.price, 0);
+    if (b.price !== undefined) {
+      if (b.price < full) hints.push(f(m.store.offers.bundleWith, { names, price: money(b.price, locale), full: money(full, locale) }));
+    } else hints.push(f(m.store.offers.bundleWithPercent, { names, percent: num(b.percent ?? 0, locale) }));
+  }
+  return { hints: [...new Set(hints.filter(Boolean))], pairs };
 }

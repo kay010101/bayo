@@ -121,7 +121,7 @@ export function AiDescribe({ textareaId, enabled }: { textareaId: string; enable
           <p role="alert" className="text-sm text-bad">
             {error.text}{" "}
             {error.upgrade && (
-              <Link href="/dashboard/billing" className="text-bayo underline underline-offset-2">
+              <Link href="/dashboard/billing?plan=pro" className="text-bayo underline underline-offset-2">
                 {t.upgrade}
               </Link>
             )}
@@ -129,7 +129,7 @@ export function AiDescribe({ textareaId, enabled }: { textareaId: string; enable
         ) : remaining === 0 ? (
           <p className="text-sm text-muted">
             {f(t.quotaOver, { n: num(status?.limit ?? 0, locale) })}{" "}
-            <Link href="/dashboard/billing" className="text-bayo underline underline-offset-2">
+            <Link href="/dashboard/billing?plan=pro" className="text-bayo underline underline-offset-2">
               {t.upgrade}
             </Link>
           </p>

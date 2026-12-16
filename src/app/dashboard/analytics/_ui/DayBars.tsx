@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { useI18n } from "@/i18n/client";
-import { num } from "@/i18n/format";
+import { INTL_LOCALE } from "@/i18n/config";
+import { money, num } from "@/i18n/format";
 
 export type DayPoint = {
   /** YYYY-MM-DD */
@@ -12,61 +13,65 @@ export type DayPoint = {
   /** Full date for the tooltip and the table. */
   date: string;
   value: number;
-  /** The value with its unit, e.g. "3 طلب" / "3 orders". */
-  text: string;
 };
 
-/** Round y-axis ticks for whole counts: 0 and 2–4 steps of 1/2/5 × 10^k. */
-function ticks(max: number): number[] {
-  if (max <= 0) return [0, 1];
-  const raw = max / 3;
+/** Round ticks over [min, max] (min ≤ 0 ≤ max): 0 always on the scale, 2–4 steps of 1/2/5 × 10^k. */
+function ticks(min: number, max: number): number[] {
+  const span = max - min;
+  if (span <= 0) return [0, 1];
+  const raw = span / 3;
   const p = 10 ** Math.floor(Math.log10(raw));
   const step = Math.max(1, [1, 2, 5, 10].map((x) => x * p).find((s) => s >= raw) ?? p * 10);
-  const top = Math.ceil(max / step) * step;
+  const lo = Math.floor(min / step) * step;
+  const hi = Math.ceil(max / step) * step;
   const out: number[] = [];
-  for (let v = 0; v <= top; v += step) out.push(v);
+  for (let v = lo; v <= hi + step / 2; v += step) out.push(Math.round(v));
   return out;
 }
 
 /**
- * Daily columns for one measure (single series, so no legend: the title names it).
- * Thin bars (≤24px, 4px rounded top, square at the baseline), hairline grid, hover/focus tooltip per day,
- * arrow keys move between days, and a table view under it so no value is hover-only.
- * Days run from the start edge (oldest) to the end edge (today) in both RTL and LTR.
+ * Daily columns for one measure (single series, so no legend: the title names it). Values may go below zero
+ * (a day sold at a loss): those columns hang from the zero line in the "bad" tone.
+ * Thin bars (≤24px, 4px rounded data end, square at the baseline), hairline grid, hover/tap/keyboard tooltip,
+ * and a table view under it so no value is hover-only. Time runs left → right in every language.
  */
 export function DayBars({
   title,
   data,
-  size = "lg",
+  unit = "count",
   tableLabel,
   dayHead,
   valueHead,
 }: {
   title: string;
   data: DayPoint[];
-  size?: "lg" | "sm";
+  unit?: "count" | "money";
   tableLabel: string;
   dayHead: string;
   valueHead: string;
 }) {
-  const { locale, dir } = useI18n();
+  const { locale } = useI18n();
   const [active, setActive] = useState<number | null>(null);
   const id = useId();
-  const max = Math.max(0, ...data.map((d) => d.value));
-  const scale = size === "sm" ? [0, ticks(max).at(-1)!] : ticks(max);
-  const top = scale.at(-1)!;
+  const values = data.map((d) => d.value);
+  const scale = ticks(Math.min(0, ...values), Math.max(0, ...values));
+  const lo = scale[0];
+  const hi = scale.at(-1)!;
+  const span = hi - lo || 1;
+  const pos = (v: number) => ((v - lo) / span) * 100; // % from the bottom
+  const zero = pos(0);
   const n = data.length;
-  const plotH = size === "sm" ? "h-20" : "h-36 md:h-44";
-  const label = (v: number) => num(v, locale);
+  const compact = new Intl.NumberFormat(INTL_LOCALE[locale], { notation: "compact", maximumFractionDigits: 1 });
+  const big = Math.max(Math.abs(lo), Math.abs(hi)) >= 10_000;
+  const tick = (v: number) => (big ? compact.format(v) : num(v, locale));
+  const full = (v: number) => (unit === "money" ? money(v, locale) : num(v, locale));
 
+  // The plot is dir="ltr" (time left → right), so arrows map directly.
   const move = (e: React.KeyboardEvent) => {
-    const rtl = dir === "rtl";
-    const fwd = rtl ? "ArrowLeft" : "ArrowRight";
-    const back = rtl ? "ArrowRight" : "ArrowLeft";
     const cur = active ?? n - 1;
     let next: number | null = null;
-    if (e.key === fwd) next = Math.min(n - 1, cur + 1);
-    else if (e.key === back) next = Math.max(0, cur - 1);
+    if (e.key === "ArrowRight") next = Math.min(n - 1, cur + 1);
+    else if (e.key === "ArrowLeft") next = Math.max(0, cur - 1);
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = n - 1;
     else if (e.key === "Escape") next = null;
@@ -76,16 +81,17 @@ export function DayBars({
   };
 
   const now = active != null ? data[active] : null;
+  const plotH = "h-40 md:h-48";
 
   return (
     <figure className="min-w-0">
       <figcaption className="font-semibold">{title}</figcaption>
-      <div className="mt-3 flex gap-2">
-        {/* Y ticks sit at the start edge, in text ink, tabular so they line up. */}
-        <div className={`relative ${plotH} shrink-0 w-8 text-xs text-muted tabular-nums`} aria-hidden>
+      <div className="mt-3 flex gap-2" dir="ltr">
+        {/* Y ticks, tabular so they line up. */}
+        <div className={`relative ${plotH} shrink-0 w-10 text-xs text-muted tabular-nums`} aria-hidden>
           {scale.map((v) => (
-            <span key={v} className="absolute end-0 translate-y-1/2 leading-none" style={{ bottom: `${(v / top) * 100}%` }}>
-              {label(v)}
+            <span key={v} className="absolute end-0 translate-y-1/2 leading-none" style={{ bottom: `${pos(v)}%` }}>
+              {tick(v)}
             </span>
           ))}
         </div>
@@ -101,36 +107,47 @@ export function DayBars({
             onPointerLeave={() => setActive(null)}
             className={`relative ${plotH} rounded-md outline-none focus-visible:ring-2 focus-visible:ring-bayo focus-visible:ring-offset-4 focus-visible:ring-offset-surface`}
           >
-            {/* Hairline grid, recessive. */}
+            {/* Hairline grid, recessive; the zero line a step stronger when the scale goes negative. */}
             {scale.map((v) => (
-              <div key={v} aria-hidden className="absolute inset-x-0 border-t border-line" style={{ bottom: `${(v / top) * 100}%` }} />
+              <div
+                key={v}
+                aria-hidden
+                className={`absolute inset-x-0 border-t ${v === 0 && lo < 0 ? "border-muted/50" : "border-line"}`}
+                style={{ bottom: `${pos(v)}%` }}
+              />
             ))}
             <ol className="absolute inset-0 flex items-stretch">
               {data.map((d, i) => {
-                const h = top > 0 ? (d.value / top) * 100 : 0;
                 const on = active === i;
-                // Keep the tooltip inside the plot near the edges.
-                const pos = i < n * 0.2 ? "start-0" : i >= n * 0.8 ? "end-0" : "left-1/2 -translate-x-1/2";
+                const h = (Math.abs(d.value) / span) * 100;
+                const neg = d.value < 0;
+                const tipPos = i < n * 0.2 ? "left-0" : i >= n * 0.8 ? "right-0" : "left-1/2 -translate-x-1/2";
                 return (
                   <li
                     key={d.key}
-                    className={`relative flex-1 min-w-0 flex items-end justify-center px-px ${on ? "bg-chip/70" : ""}`}
+                    className={`relative flex-1 min-w-0 px-px ${on ? "bg-chip/70" : ""}`}
                     onPointerEnter={() => setActive(i)}
                     onPointerDown={() => setActive(i)}
                   >
-                    {d.value > 0 && (
+                    {d.value !== 0 && (
                       <span
                         aria-hidden
-                        className={`block w-full max-w-6 rounded-t-[4px] bg-bayo transition-opacity duration-(--dur-fast) motion-reduce:transition-none ${active != null && !on ? "opacity-60" : ""}`}
-                        style={{ height: `max(${h}%, 3px)` }}
+                        className={`absolute left-1/2 -translate-x-1/2 block w-[calc(100%-2px)] max-w-6 ${
+                          neg ? "rounded-b-[4px] bg-bad" : "rounded-t-[4px] bg-bayo"
+                        } transition-opacity duration-(--dur-fast) motion-reduce:transition-none ${active != null && !on ? "opacity-60" : ""}`}
+                        style={
+                          neg
+                            ? { top: `${100 - zero}%`, height: `max(${h}%, 3px)` }
+                            : { bottom: `${zero}%`, height: `max(${h}%, 3px)` }
+                        }
                       />
                     )}
                     {on && (
                       <span
                         aria-hidden
-                        className={`pointer-events-none absolute top-0 z-10 ${pos} whitespace-nowrap rounded-[12px] bg-surface px-3 py-2 text-start shadow-float ring-1 ring-line`}
+                        className={`pointer-events-none absolute top-0 z-10 ${tipPos} whitespace-nowrap rounded-[12px] bg-surface px-3 py-2 text-start shadow-float ring-1 ring-line`}
                       >
-                        <span className="block font-semibold leading-tight tabular-nums">{d.text}</span>
+                        <span className={`block font-semibold leading-tight tabular-nums ${neg ? "text-bad" : ""}`}>{full(d.value)}</span>
                         <span className="block text-xs text-muted leading-tight">{d.date}</span>
                       </span>
                     )}
@@ -139,12 +156,12 @@ export function DayBars({
               })}
             </ol>
           </div>
-          {/* X labels: a few dates only, never one per bar on 30 days. */}
+          {/* X labels: a few dates only, never one per bar on 30+ days. */}
           <div className="mt-1.5 flex text-xs text-muted" aria-hidden>
             {data.map((d, i) => (
               <span key={d.key} className="relative flex-1 min-w-0 h-4">
                 {d.axis && (
-                  <span className={`absolute whitespace-nowrap tabular-nums ${n > 7 && i === 0 ? "start-0" : n > 7 && i === n - 1 ? "end-0" : "left-1/2 -translate-x-1/2"}`}>
+                  <span className={`absolute whitespace-nowrap tabular-nums ${n > 7 && i === 0 ? "left-0" : n > 7 && i === n - 1 ? "right-0" : "left-1/2 -translate-x-1/2"}`}>
                     {d.axis}
                   </span>
                 )}
@@ -152,7 +169,7 @@ export function DayBars({
             ))}
           </div>
           <p id={`${id}-live`} className="sr-only" aria-live="polite">
-            {now ? `${now.date}: ${now.text}` : ""}
+            {now ? `${now.date}: ${full(now.value)}` : ""}
           </p>
         </div>
       </div>
@@ -171,7 +188,7 @@ export function DayBars({
               {[...data].reverse().map((d) => (
                 <tr key={d.key}>
                   <td className="px-3 py-1.5">{d.date}</td>
-                  <td className="px-3 py-1.5 text-end tabular-nums">{label(d.value)}</td>
+                  <td className={`px-3 py-1.5 text-end tabular-nums ${d.value < 0 ? "text-bad" : ""}`}>{full(d.value)}</td>
                 </tr>
               ))}
             </tbody>

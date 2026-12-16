@@ -17,6 +17,13 @@ export const sql =
 if (process.env.NODE_ENV !== "production") globalThis.__bayoSql = sql;
 
 export type Store = {
+  /** Pro: suggestions strip on product page and cart. */
+  upsell_enabled?: boolean;
+  /** Pro: merchant's own domain (see src/lib/store-url). */
+  custom_domain?: string | null;
+  domain_status?: "pending_dns" | "verifying" | "active" | "error" | null;
+  domain_checked_at?: Date | null;
+  domain_error?: string | null;
   id: string;
   slug: string;
   name: string;
@@ -58,6 +65,8 @@ export type TransferAccount = { kind: "zaincash" | "fib" | "qi" | "asiahawala" |
 export type ProductOption = { name: string; values: string[] };
 
 export type Product = {
+  /** What the merchant paid; never shown to customers. Snapshotted into orders.costs on insert. */
+  cost_price?: number | null;
   id: string;
   store_id: string;
   name: string;
@@ -84,6 +93,12 @@ export type OrderItem = {
 };
 
 export type Order = {
+  /** Applied automatic offers [{id, kind, label, amount, params}]. */
+  offers?: unknown;
+  /** product id → unit cost at order time (merchant-only). */
+  costs?: unknown;
+  /** First-touch traffic source of the ordering tab. */
+  source?: string | null;
   id: string;
   store_id: string;
   ref: string;

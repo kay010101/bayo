@@ -74,6 +74,10 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   // Money goes through the shared parser: "15 الف" is 15,000, and a bare "15" is refused with a hint, never saved as 15 IQD.
   const priceRead = readPrice(form.get("price"), m.dashboard.priceInput, locale, { max: MAX_PRICE });
   const compareRead = readPrice(form.get("compare_price"), m.dashboard.priceInput, locale, { max: MAX_PRICE });
+  // Cost price (profit report): optional, never shown to customers; 0 is allowed (a free gift). A form without the
+  // field leaves the saved cost alone.
+  const hasCost = form.has("cost_price");
+  const costRead = readPrice(form.get("cost_price"), m.dashboard.priceInput, locale, { max: MAX_PRICE, allowZero: true });
   const category = text(form.get("category"), 40);
   const description = text(form.get("description"), 4000);
   const images = idList(form.get("images"));
@@ -93,6 +97,8 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
   if (compareRead.error !== undefined) return { error: compareRead.error, field: "compare_price" };
   const compare = compareRead.value;
   if (compare !== null && compare <= price) return { error: e.comparePrice, field: "compare_price" };
+  if (hasCost && costRead.error !== undefined) return { error: costRead.error, field: "cost_price" };
+  const cost = hasCost ? costRead.value : null;
   if (!images.length) return { error: e.productImages, field: "images" };
   if (images.length > MAX_IMAGES) return { error: e.tooManyImages, field: "images" };
 
@@ -106,15 +112,15 @@ export async function saveProduct(_: ActionState, form: FormData): Promise<Actio
       update products set name = ${name}, price = ${price}, compare_price = ${compare}, category = ${category},
         description = ${description}, images = ${images}::uuid[], options = ${sql.json(options)},
         is_visible = (${is_visible}::boolean or is_draft), is_draft = false,
-        stock = ${stock}
+        stock = ${stock}, cost_price = case when ${hasCost} then ${cost}::int else cost_price end
       where id = ${id} and store_id = ${store.id}
       returning id`;
     if (!updated.length) return { error: e.productMissing };
   } else {
     await sql`
-      insert into products (store_id, name, price, compare_price, category, description, images, options, is_visible, stock, sort)
+      insert into products (store_id, name, price, compare_price, category, description, images, options, is_visible, stock, cost_price, sort)
       values (${store.id}, ${name}, ${price}, ${compare}, ${category}, ${description}, ${images}::uuid[],
-              ${sql.json(options)}, ${is_visible}, ${stock},
+              ${sql.json(options)}, ${is_visible}, ${stock}, ${cost},
               (select coalesce(max(sort), 0) + 1 from products where store_id = ${store.id}))`;
   }
   revalidatePath("/dashboard", "layout");

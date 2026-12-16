@@ -13,7 +13,7 @@ PUBLIC = ["/", "/login", "/signup", "/s/demo", "/s/demo/cart", "/s/demo/track", 
           # seeded by sweep_seed.sql: a courier link and the product with a published review
           "/c/qaSweepCourierToken00000000001", "/s/demo/p/5a0ac322-925b-4ff6-b7a7-778497656d35"]
 MERCHANT = ["/dashboard", "/dashboard/products", "/dashboard/products/new", "/dashboard/orders", "/dashboard/orders/blocked", "/dashboard/coupons", "/dashboard/settings", "/dashboard/welcome", "/dashboard/orders/print",
-            "/dashboard/billing", "/dashboard/team", "/dashboard/products/bulk", "/dashboard/reviews", "/dashboard/couriers", "/dashboard/app", "/dashboard/design"]
+            "/dashboard/billing", "/dashboard/team", "/dashboard/products/bulk", "/dashboard/reviews", "/dashboard/couriers", "/dashboard/app", "/dashboard/design", "/dashboard/carts", "/dashboard/customers", "/dashboard/offers", "/dashboard/analytics", "/dashboard/more"]
 ADMIN = ["/admin", "/admin/stores", "/admin/orders", "/admin/payments", "/admin/requests", "/admin/activity", "/admin/settings"]
 ARABIC_ONLY = re.compile(r"[ةيكىأإؤ]")  # letters Kurdish/English UI text should not contain
 

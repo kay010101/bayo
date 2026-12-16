@@ -6,6 +6,8 @@ import { requireStore } from "@/lib/auth";
 import { sql, type Order } from "@/lib/db";
 import { imgUrl } from "@/lib/img";
 import { storeAccess } from "@/lib/platform";
+import { planFeatures } from "@/lib/plan";
+import { abandonedToday } from "./carts/data";
 import { Badge, CARD, EmptyState, H2, Icon, PageHeader, pill, toneOf } from "./_ui/kit";
 import { QuickActions } from "./_home/LinkActions";
 import { Alerts, Checklist, Today, type HomeAlert, type SetupItem, type TodayFigure } from "./_home/sections";
@@ -160,6 +162,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       count: num(misc.reviews, locale),
       tone: "sky",
       icon: { kit: "star" },
+    });
+  // Pro: shoppers who left their cart today and weren't messaged yet (Basic sees its teaser on /dashboard/carts).
+  const cartsToday = planFeatures(store).abandonedCarts ? await abandonedToday(sid) : 0;
+  if (cartsToday > 0)
+    alerts.push({
+      key: "carts",
+      href: "/dashboard/carts",
+      label: cartsToday === 1 ? m.dashboard.carts.homeAlert.one : m.dashboard.carts.homeAlert.other,
+      count: num(cartsToday, locale),
+      tone: "warn",
+      icon: { kit: "bag" },
     });
   // Renewing is the owner's job (billing is owner only).
   if (owner && access.state === "open" && access.daysLeft != null && access.daysLeft <= PLAN_WARN_DAYS)

@@ -6,6 +6,7 @@ import { f, money, num } from "@/i18n/format";
 import { sql, type Product } from "@/lib/db";
 import { imgSrcSet, imgUrl } from "@/lib/img";
 import { GOVERNORATES } from "@/lib/iraq";
+import { storeBaseUrl } from "@/lib/store-url";
 import { avgText, countText, ratingSummaries } from "@/lib/reviews";
 import { parseDesign, sectionOrder, sectionVisible, type SectionKey, type StoreDesign } from "@/lib/store-design";
 import { BagIcon, BankIcon, CardIcon, CashIcon, ChatCheckIcon, InstagramIcon, PhotoPlaceholder, TruckIcon, WhatsAppIcon } from "./_ui/icons";
@@ -18,8 +19,13 @@ export async function generateMetadata({ params, searchParams }: P): Promise<Met
   if (!store) return {};
   const { c } = await searchParams;
   const { m } = await storeI18n(store);
+  // One canonical address per page: the store's own domain when it has a live one, else its Bayo link.
+  const home = storeBaseUrl(store);
+  const alternates = /^https?:\/\//.test(home) ? { canonical: c ? `${home}?c=${encodeURIComponent(c)}` : home } : undefined;
   // The layout's default title is the store name; a category page puts the category first.
-  return c ? { title: c } : { title: { absolute: store.tagline ? `${store.name}${m.store.listSep}${store.tagline}` : store.name } };
+  return c
+    ? { title: c, alternates }
+    : { title: { absolute: store.tagline ? `${store.name}${m.store.listSep}${store.tagline}` : store.name }, alternates };
 }
 
 /** At or below this many left, the card and product page show "only {n} left". */
@@ -107,7 +113,7 @@ export default async function StoreHome({ params, searchParams }: P) {
     "@context": "https://schema.org",
     "@type": "OnlineStore",
     name: store.name,
-    url: `${base}/s/${slug}`,
+    url: storeBaseUrl(store),
     ...(store.tagline ? { description: store.tagline } : {}),
     ...(store.logo_image_id ? { logo: `${base}${imgUrl(store.logo_image_id, 320)}` } : {}),
     ...(store.instagram ? { sameAs: [`https://instagram.com/${store.instagram}`] } : {}),

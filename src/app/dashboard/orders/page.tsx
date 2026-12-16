@@ -4,6 +4,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { requireStore } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { displayPhone } from "@/lib/iraq";
+import { describeOffer, storedOffers } from "@/lib/order-hooks/offers";
 import { getI18n } from "@/i18n/server";
 import { dateFmt, f, money, num } from "@/i18n/format";
 import { assignCourier, blockOrderPhone, markFake, unflagOrder } from "./actions";
@@ -160,6 +161,10 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                 f(t.waMessage, { name: o.customer_name, ref: o.ref, store: store.name, total: money(o.total, locale) }),
               )}`;
               const isBlocked = blocked.has(o.phone);
+              // Automatic offers: discount = item offers + coupon; free delivery is stored as fee 0 + the waived fee.
+              const oOffers = storedOffers((o as typeof o & { offers?: unknown }).offers);
+              const oWaived = oOffers.reduce((a, x) => a + (x.kind === "free_delivery_over" ? x.amount : 0), 0);
+              const oCoupon = Math.max(0, o.discount - oOffers.reduce((a, x) => a + (x.kind === "free_delivery_over" ? 0 : x.amount), 0));
               return (
                 <li key={o.id} id={o.ref} className={`panel p-5 md:p-6 scroll-mt-24 target:ring-2 target:ring-bayo/50 ${o.flagged ? "border-bad/60 ring-1 ring-bad/30" : ""}`}>
                   <div className="flex items-start justify-between gap-3">
@@ -217,13 +222,23 @@ export default async function Orders({ searchParams }: { searchParams: Promise<S
                       <div className="flex gap-2"><dt className="text-muted shrink-0">{tt.landmark}</dt><dd dir="auto" className="min-w-0 [overflow-wrap:anywhere]">{o.landmark}</dd></div>
                     )}
                     <div className="flex gap-2"><dt className="text-muted shrink-0">{t.payment}</dt><dd className="min-w-0">{o.payment_method === "wayl" ? f(t.paymentOnline, { status: m.common.paymentStatus[o.payment_status] ?? o.payment_status }) : o.payment_method === "transfer" ? f(m.merchant.transfer.payment, { status: transferStatus(o, m) }) : t.paymentCod}</dd></div>
-                    <div className="flex gap-2"><dt className="text-muted shrink-0">{t.delivery}</dt><dd className="min-w-0">{money(o.delivery_fee, locale)}</dd></div>
-                    {o.discount > 0 && (
+                    <div className="flex gap-2"><dt className="text-muted shrink-0">{t.delivery}</dt><dd className="min-w-0">{money(o.delivery_fee + oWaived, locale)}</dd></div>
+                    {oOffers.map((x, k) => (
+                      <div key={`${x.id}-${k}`} className="flex gap-2">
+                        <dt className="text-muted shrink-0">
+                          {f(m.store.offers.line, { label: describeOffer(m.store.offers.labels, x, locale, true) || x.label })}
+                        </dt>
+                        <dd className="min-w-0">
+                          <bdi dir="ltr">−{money(x.amount, locale)}</bdi>
+                        </dd>
+                      </div>
+                    ))}
+                    {oCoupon > 0 && (
                       <div className="flex gap-2">
                         <dt className="text-muted shrink-0">{tt.discount}</dt>
                         <dd className="min-w-0">
                           {/* Shown as a minus in both directions: the amount is isolated LTR. */}
-                          <bdi dir="ltr">−{money(o.discount, locale)}</bdi>
+                          <bdi dir="ltr">−{money(oCoupon, locale)}</bdi>
                           {o.coupon_code && (
                             <span className="text-muted">
                               {sep}

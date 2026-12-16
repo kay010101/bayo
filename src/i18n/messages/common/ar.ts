@@ -52,8 +52,8 @@ const ar = {
   } as Record<string, string>,
   plans: {
     trial: "تجربة",
-    basic: "أساسي",
-    pro: "برو",
+    basic: "الأساسية",
+    pro: "الاحترافية",
   } as Record<string, string>,
 };
 

@@ -3,44 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/i18n/client";
-import { f, num } from "@/i18n/format";
+import { count, num } from "@/i18n/format";
 
-const items = [
-  { href: "/dashboard", key: "home", icon: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" },
-  { href: "/dashboard/products", key: "products", icon: "M4 7h16l-1.5 13h-13zM8 7a4 4 0 0 1 8 0" },
-  { href: "/dashboard/orders", key: "orders", icon: "M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6" },
-  { href: "/dashboard/coupons", key: "coupons", icon: "M4 6h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM9.5 14.5l5-5M9.5 9.5h.01M14.5 14.5h.01" },
-  // Bell: the app & notifications page (staff reach it here; owners also from settings and the phone header).
-  { href: "/dashboard/app", key: "app", icon: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" },
-  // Palette: the store design editor (owners; on phones it is reached from settings).
-  { href: "/dashboard/design", key: "design", icon: "M12 21a9 9 0 1 1 9-9c0 2.2-1.8 3.5-3.8 3.5h-1.7a1.8 1.8 0 0 0-1.3 3.1c.9.9.3 2.4-2.2 2.4zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01" },
-  { href: "/dashboard/settings", key: "settings", icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" },
-] as const;
-
-type Key = (typeof items)[number]["key"];
-
-/**
- * Staff never see settings (owner only, it would just bounce them). The phone bar keeps five items:
- * owners get settings there (the app page is in the header and in settings), staff get the app page instead.
- * The design editor is in the owner's side nav; on phones it opens from settings, so settings stays lit there.
- */
-const SHOWN: Record<"owner" | "staff", Record<"side" | "bottom", Key[]>> = {
-  owner: { side: ["home", "products", "orders", "coupons", "design", "settings", "app"], bottom: ["home", "products", "orders", "coupons", "settings"] },
-  staff: { side: ["home", "products", "orders", "app"], bottom: ["home", "products", "orders", "app"] },
-};
+import { items, moreActive, navLabel, SHOWN, type Key } from "./nav-items";
 
 export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number; variant: "side" | "bottom"; role?: "owner" | "staff" }) {
   const path = usePathname();
   const { m, locale } = useI18n();
   const t = m.dashboard.nav;
   const active = (href: string) =>
-    href === "/dashboard"
-      ? path === href
-      : path.startsWith(href) || (variant === "bottom" && href === "/dashboard/settings" && path.startsWith("/dashboard/design"));
+    href === "/dashboard/more"
+      ? moreActive(role, path)
+      : href === "/dashboard"
+        ? path === href
+        : path.startsWith(href) || (variant === "bottom" && href === "/dashboard/settings" && path.startsWith("/dashboard/design"));
   const shown = items.filter((it) => SHOWN[role][variant].includes(it.key));
-  const label = (key: Key) =>
-    key === "coupons" ? m.dashboard.coupons.nav : key === "app" ? (variant === "side" ? t.appLong : t.app) : t[key];
-  const badgeLabel = f(newOrders === 1 ? t.newOrders.one : t.newOrders.other, { n: num(newOrders, locale) });
+  const label = (key: Key) => navLabel(m, key, variant === "side");
+  const badgeLabel = count(newOrders, t.newOrders, locale);
 
   if (variant === "side")
     return (
@@ -108,3 +87,4 @@ export function Nav({ newOrders, variant, role = "owner" }: { newOrders: number;
     </nav>
   );
 }
+
